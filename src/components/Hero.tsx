@@ -5,6 +5,9 @@ import {
   playCardiacLubDub,
   playDoctorMonitorBeep,
 } from '../utils/surgicalAudio';
+import scissorsImg from '../assets/images/surgical_scissors_tc_1790249619939.jpg';
+import needleHolderImg from '../assets/images/needle_holder_tc_1790249639288.jpg';
+import forcepsImg from '../assets/images/tissue_forceps_adson_1790249663906.jpg';
 
 interface HeroProps {
   onOpenEnquiry: () => void;
@@ -588,203 +591,49 @@ export const Hero: React.FC<HeroProps> = ({
 
               {/* Central Tactile Actuation Chamber */}
               <div
-                className="specimen-chamber"
+                className="specimen-chamber group/chamber relative"
                 onClick={handleTriggerActuation}
                 title="Click to actuate surgical blades & test tactile spring response"
               >
-                {/* Calibrated Millimeter Scale in Chamber Background */}
-                <div className="absolute top-1 left-2 text-[8px] font-mono text-slate-400/60 select-none">
-                  [ 0mm ────┼──── 50mm ────┼──── 100mm ]
-                </div>
+                {/* Real High-Resolution Studio Instrument Specimen */}
+                <div className="relative w-full h-full overflow-hidden flex items-center justify-center bg-slate-950">
+                  <img
+                    src={
+                      activeSpecimen === 'scissors'
+                        ? scissorsImg
+                        : activeSpecimen === 'holder'
+                        ? needleHolderImg
+                        : forcepsImg
+                    }
+                    alt={specimenData.name}
+                    className={`w-full h-full object-contain p-2.5 select-none transition-all duration-300 ${
+                      isActuating
+                        ? 'scale-105 brightness-110 rotate-[-1deg]'
+                        : 'scale-100 group-hover/chamber:scale-105'
+                    }`}
+                  />
 
-                {/* SVG Surgical Instrument Visual Representation */}
-                {activeSpecimen === 'scissors' && (
-                  <svg
-                    viewBox="0 0 160 80"
-                    fill="none"
-                    className="specimen-instrument-svg"
-                    style={{
-                      transform: isActuating ? 'scale(1.04) rotate(-2deg)' : 'scale(1)',
-                    }}
-                  >
-                    <defs>
-                      <linearGradient id="steelBladeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#f8fafc" />
-                        <stop offset="50%" stopColor="#cbd5e1" />
-                        <stop offset="100%" stopColor="#94a3b8" />
-                      </linearGradient>
-                      <linearGradient id="goldRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#fef08a" />
-                        <stop offset="50%" stopColor="#f59e0b" />
-                        <stop offset="100%" stopColor="#b45309" />
-                      </linearGradient>
-                    </defs>
+                  {/* Operating Room Spot Luminaire Beam */}
+                  <div
+                    className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${
+                      illumMode === 'sapphire'
+                        ? 'bg-radial from-cyan-400/20 via-transparent to-slate-950/60'
+                        : illumMode === 'tcgold'
+                        ? 'bg-radial from-amber-400/25 via-transparent to-slate-950/60'
+                        : 'bg-radial from-white/15 via-transparent to-slate-950/60'
+                    }`}
+                  />
 
-                    {/* Upper Blade Arm (Actuating) */}
-                    <g
-                      style={{
-                        transformOrigin: '82px 40px',
-                        transform: isActuating ? 'rotate(-10deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.15s ease-out',
-                      }}
-                    >
-                      {/* Upper Curved Blade */}
-                      <path
-                        d="M82 40 C60 38, 40 32, 16 28 C26 36, 50 42, 82 40 Z"
-                        fill="url(#steelBladeGrad)"
-                        stroke="#475569"
-                        strokeWidth="1"
-                      />
-                      {/* Gold TC Edge insert */}
-                      <path d="M22 30 C38 34, 55 38, 75 39" stroke="#f59e0b" strokeWidth="1.8" strokeLinecap="round" />
-                      {/* Upper Handle & Finger Ring */}
-                      <path d="M82 40 L120 28" stroke="#64748b" strokeWidth="4.5" strokeLinecap="round" />
-                      <circle cx="138" cy="24" r="14" stroke="url(#steelBladeGrad)" strokeWidth="3.5" fill="none" />
-                    </g>
+                  {/* Specular Glint Sheen sweep */}
+                  <div className="juicy-glint" />
 
-                    {/* Lower Blade Arm (Actuating) */}
-                    <g
-                      style={{
-                        transformOrigin: '82px 40px',
-                        transform: isActuating ? 'rotate(10deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.15s ease-out',
-                      }}
-                    >
-                      {/* Lower Curved Blade */}
-                      <path
-                        d="M82 40 C60 42, 40 48, 16 52 C26 44, 50 38, 82 40 Z"
-                        fill="url(#steelBladeGrad)"
-                        stroke="#475569"
-                        strokeWidth="1"
-                      />
-                      {/* Lower Handle & Signature TC Gold Finger Ring */}
-                      <path d="M82 40 L120 52" stroke="#64748b" strokeWidth="4.5" strokeLinecap="round" />
-                      <circle cx="138" cy="56" r="14" stroke="url(#goldRingGrad)" strokeWidth="4" fill="none" />
-                      {/* TC Ring Hallmark */}
-                      <circle cx="138" cy="56" r="11" stroke="#fef08a" strokeWidth="0.8" strokeDasharray="1 2" fill="none" opacity="0.8" />
-                    </g>
-
-                    {/* Center Box-Lock Pivot Screw */}
-                    <circle cx="82" cy="40" r="5" fill="#334155" stroke="#f8fafc" strokeWidth="1.2" />
-                    <circle cx="82" cy="40" r="2.2" fill="#f59e0b" />
-                  </svg>
-                )}
-
-                {activeSpecimen === 'holder' && (
-                  <svg
-                    viewBox="0 0 160 80"
-                    fill="none"
-                    className="specimen-instrument-svg"
-                    style={{
-                      transform: isActuating ? 'scale(1.04)' : 'scale(1)',
-                    }}
-                  >
-                    <defs>
-                      <linearGradient id="holderSteel" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#f8fafc" />
-                        <stop offset="50%" stopColor="#cbd5e1" />
-                        <stop offset="100%" stopColor="#64748b" />
-                      </linearGradient>
-                    </defs>
-
-                    {/* Castroviejo Spring Body */}
-                    <path
-                      d="M148 40 C148 24, 110 20, 80 24 L35 34 C30 35, 20 38, 12 38"
-                      stroke="url(#holderSteel)"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M148 40 C148 56, 110 60, 80 56 L35 46 C30 45, 20 42, 12 42"
-                      stroke="url(#holderSteel)"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
-                    />
-
-                    {/* Textured Micro-Spring Grip Ribs */}
-                    <line x1="88" y1="23" x2="88" y2="28" stroke="#475569" strokeWidth="1.2" />
-                    <line x1="96" y1="22" x2="96" y2="27" stroke="#475569" strokeWidth="1.2" />
-                    <line x1="104" y1="21" x2="104" y2="26" stroke="#475569" strokeWidth="1.2" />
-                    <line x1="88" y1="57" x2="88" y2="52" stroke="#475569" strokeWidth="1.2" />
-                    <line x1="96" y1="58" x2="96" y2="53" stroke="#475569" strokeWidth="1.2" />
-                    <line x1="104" y1="59" x2="104" y2="54" stroke="#475569" strokeWidth="1.2" />
-
-                    {/* Tungsten-Carbide Micro Jaw Inserts (Actuating) */}
-                    <g
-                      style={{
-                        transformOrigin: '25px 40px',
-                        transform: isActuating ? 'scaleY(0.55)' : 'scaleY(1)',
-                        transition: 'transform 0.12s ease-out',
-                      }}
-                    >
-                      <rect x="12" y="37" width="16" height="2.8" rx="1" fill="#f59e0b" stroke="#334155" strokeWidth="0.8" />
-                      <rect x="12" y="40.2" width="16" height="2.8" rx="1" fill="#f59e0b" stroke="#334155" strokeWidth="0.8" />
-                    </g>
-
-                    {/* Central Catch Mechanism */}
-                    <rect x="52" y="36" width="3" height="8" rx="1" fill="#f59e0b" />
-                    <circle cx="148" cy="40" r="4.5" fill="#0284c7" stroke="#ffffff" strokeWidth="1" />
-                  </svg>
-                )}
-
-                {activeSpecimen === 'forceps' && (
-                  <svg
-                    viewBox="0 0 160 80"
-                    fill="none"
-                    className="specimen-instrument-svg"
-                    style={{
-                      transform: isActuating ? 'scale(1.04)' : 'scale(1)',
-                    }}
-                  >
-                    <defs>
-                      <linearGradient id="forcepsSteel" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#ffffff" />
-                        <stop offset="50%" stopColor="#e2e8f0" />
-                        <stop offset="100%" stopColor="#94a3b8" />
-                      </linearGradient>
-                    </defs>
-
-                    {/* Upper Forceps Arm */}
-                    <path
-                      d="M148 40 L130 32 C100 24, 60 28, 20 36 L12 37"
-                      stroke="url(#forcepsSteel)"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
-                    {/* Lower Forceps Arm */}
-                    <path
-                      d="M148 40 L130 48 C100 56, 60 52, 20 44 L12 43"
-                      stroke="url(#forcepsSteel)"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
-
-                    {/* DeBakey Atraumatic Micro-Ribbing Jaws (Actuating) */}
-                    <g
-                      style={{
-                        transformOrigin: '20px 40px',
-                        transform: isActuating ? 'scaleY(0.4)' : 'scaleY(1)',
-                        transition: 'transform 0.12s ease-out',
-                      }}
-                    >
-                      <line x1="12" y1="37" x2="26" y2="37" stroke="#0284c7" strokeWidth="2.2" strokeLinecap="round" />
-                      <line x1="12" y1="43" x2="26" y2="43" stroke="#0284c7" strokeWidth="2.2" strokeLinecap="round" />
-                      {/* Atraumatic Fluting lines */}
-                      <line x1="15" y1="38" x2="15" y2="42" stroke="#06b6d4" strokeWidth="0.8" />
-                      <line x1="18" y1="38" x2="18" y2="42" stroke="#06b6d4" strokeWidth="0.8" />
-                      <line x1="21" y1="38" x2="21" y2="42" stroke="#06b6d4" strokeWidth="0.8" />
-                    </g>
-
-                    {/* Ribbed Finger Grip Pad */}
-                    <rect x="75" y="24" width="22" height="6" rx="2" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.8" />
-                    <rect x="75" y="50" width="22" height="6" rx="2" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.8" />
-                    <circle cx="148" cy="40" r="4" fill="#334155" stroke="#ffffff" strokeWidth="1" />
-                  </svg>
-                )}
-
-                {/* Tactile Action Prompt Badge */}
-                <div className="specimen-actuate-pill">
-                  {isActuating ? '⚡ BLADE ACTUATED (68 HRC)' : '⚡ CLICK / TAP TO ACTUATE JAWS'}
+                  {/* Actuation Ping Crosshair */}
+                  {isActuating && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                      <div className="w-14 h-14 border border-cyan-400/80 rounded-full animate-ping" />
+                      <div className="w-2.5 h-2.5 bg-amber-400 rounded-full shadow-[0_0_12px_#f59e0b]" />
+                    </div>
+                  )}
                 </div>
               </div>
 

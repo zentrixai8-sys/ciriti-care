@@ -30,13 +30,29 @@
 
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 4rem;
+  }
+
+  html.lenis, html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: hidden;
   }
 
   /* Sleek Surgical Operating-Room Scrollbar */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: #071326;
@@ -44,7 +60,7 @@
   ::-webkit-scrollbar-thumb {
     background: linear-gradient(180deg, #0ea5e9, #0284c7);
     border-radius: 9999px;
-    border: 2px solid #071326;
+    border: 1.5px solid #071326;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: #38bdf8;
@@ -712,22 +728,24 @@
 
 .specimen-chamber {
   position: relative;
-  height: calc(125 * var(--u));
+  height: calc(155 * var(--u));
   margin: calc(7 * var(--u)) 0;
   border-radius: calc(16 * var(--u));
-  background: radial-gradient(circle at 50% 50%, rgba(2, 132, 199, 0.08) 0%, rgba(241, 245, 249, 0.5) 100%);
-  border: calc(1 * var(--u)) dashed rgba(2, 132, 199, 0.25);
+  background: #071326;
+  border: calc(1.2 * var(--u)) solid rgba(6, 182, 212, 0.35);
+  box-shadow: inset 0 0 calc(20 * var(--u)) rgba(0, 0, 0, 0.6), 0 calc(4 * var(--u)) calc(12 * var(--u)) rgba(7, 19, 38, 0.15);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.2s ease;
+  transition: all 0.25s ease;
 }
 
 .specimen-chamber:hover {
-  border-color: rgba(6, 182, 212, 0.6);
+  border-color: rgba(6, 182, 212, 0.8);
+  box-shadow: inset 0 0 calc(24 * var(--u)) rgba(6, 182, 212, 0.15), 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(6, 182, 212, 0.25);
 }
 
 .specimen-instrument-svg {
@@ -742,15 +760,17 @@
   bottom: calc(7 * var(--u));
   padding: calc(2.5 * var(--u)) calc(8 * var(--u));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(7, 19, 38, 0.88);
+  backdrop-filter: blur(calc(8 * var(--u)));
   font-family: var(--font-mono);
   font-size: calc(8 * var(--u));
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #0284c7;
-  border: calc(1 * var(--u)) solid rgba(2, 132, 199, 0.25);
-  box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(7, 19, 38, 0.06);
+  color: #38bdf8;
+  border: calc(1 * var(--u)) solid rgba(6, 182, 212, 0.4);
+  box-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.4);
   pointer-events: none;
+  z-index: 10;
 }
 
 .specimen-specs-grid {

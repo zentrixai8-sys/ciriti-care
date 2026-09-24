@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import Lenis from 'lenis';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { TrustStrip } from './components/TrustStrip';
@@ -30,45 +31,72 @@ export default function App() {
   // Quote Tray state
   const [trayItems, setTrayItems] = useState<TrayItem[]>([]);
   const [isTrayDrawerOpen, setIsTrayDrawerOpen] = useState<boolean>(false);
+  const lenisRef = useRef<Lenis | null>(null);
+
+  // Luxury Smooth Scroll Engine
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.25,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      orientation: 'vertical',
+      gestureOrientation: 'vertical',
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.6,
+    });
+    lenisRef.current = lenis;
+
+    let animId: number;
+    function raf(time: number) {
+      lenis.raf(time);
+      animId = requestAnimationFrame(raf);
+    }
+    animId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  const smoothScrollToElement = (el: HTMLElement | null) => {
+    if (!el) return;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(el, { offset: -55, duration: 1.2 });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
 
   const handleOpenEnquiry = (productName?: string) => {
     if (productName) {
       setEnquiryProductName(productName);
     }
     const enquiryEl = document.getElementById('enquiry');
-    if (enquiryEl) {
-      enquiryEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    smoothScrollToElement(enquiryEl);
   };
 
   const handleExploreProducts = () => {
     const productsEl = document.getElementById('products');
-    if (productsEl) {
-      productsEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    smoothScrollToElement(productsEl);
   };
 
   const handleOpenTrayBuilder = () => {
     const trayEl = document.getElementById('tray-builder');
-    if (trayEl) {
-      trayEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    smoothScrollToElement(trayEl);
   };
 
   const handleSelectCategory = (categoryId: string | null) => {
     setSelectedCategoryId(categoryId);
     const productsEl = document.getElementById('products');
-    if (productsEl) {
-      productsEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    smoothScrollToElement(productsEl);
   };
 
   const handleProductEnquiry = (product: Instrument) => {
     setEnquiryProductName(`${product.name} (${product.category})`);
     const enquiryEl = document.getElementById('enquiry');
-    if (enquiryEl) {
-      enquiryEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    smoothScrollToElement(enquiryEl);
   };
 
   const handleAddToTray = (product: Instrument) => {
