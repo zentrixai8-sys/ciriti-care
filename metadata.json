@@ -1,0 +1,6 @@
+{
+  "name": "Ciriti Care - Surgical & Medical Instruments",
+  "description": "Premium surgical and medical instruments supplier for hospitals, clinics, and surgeons in Raipur, Chhattisgarh. Precision surgical tools, forceps, retractors, scissors, and custom sets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
