@@ -203,16 +203,16 @@ export const Footer: React.FC<FooterProps> = ({
               © {currentYear} {BUSINESS_INFO.name}. All rights reserved. Raipur & Bilaspur, Chhattisgarh.
             </p>
             <span className="hidden sm:inline text-slate-700">|</span>
-            {/* Powered By Zentrixs */}
+            {/* Designed By zentrixs.in */}
             <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-1 rounded-full border border-slate-800">
-              <span className="text-slate-400">Powered By</span>
+              <span className="text-slate-400">Designed By</span>
               <a
-                href="https://github.com/zentrixai8-sys"
+                href="https://zentrixs.in"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 hover:from-cyan-300 hover:to-indigo-300 tracking-wider transition-all"
               >
-                Zentrixs
+                zentrixs.in
               </a>
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_6px_#38bdf8]" />
             </div>
