@@ -197,23 +197,50 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* Bottom Legal Copyright Bar */}
-        <div className="mt-8 pt-6 border-t border-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-400 text-xs">
-          <p>
-            © {currentYear} {BUSINESS_INFO.name}. All rights reserved. Raipur & Bilaspur, Chhattisgarh.
-          </p>
-          <div className="flex items-center gap-5">
+        <div className="mt-8 pt-6 border-t border-slate-900/60 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-400 text-xs">
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
+            <p>
+              © {currentYear} {BUSINESS_INFO.name}. All rights reserved. Raipur & Bilaspur, Chhattisgarh.
+            </p>
+            <span className="hidden sm:inline text-slate-700">|</span>
+            {/* Powered By Zentrixs */}
+            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-1 rounded-full border border-slate-800">
+              <span className="text-slate-400">Powered By</span>
+              <a
+                href="https://github.com/zentrixai8-sys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 hover:from-cyan-300 hover:to-indigo-300 tracking-wider transition-all"
+              >
+                Zentrixs
+              </a>
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_6px_#38bdf8]" />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
             <button
               onClick={onOpenPrivacy}
               className="hover:text-cyan-400 transition-colors cursor-pointer"
             >
               Privacy Policy
             </button>
-            <span>·</span>
+            <span className="text-slate-700">·</span>
             <button
               onClick={onOpenTerms}
               className="hover:text-cyan-400 transition-colors cursor-pointer"
             >
               Terms of Supply
+            </button>
+            <span className="text-slate-700">·</span>
+            <button
+              onClick={() => {
+                localStorage.removeItem('criti_cookie_consent');
+                window.dispatchEvent(new Event('open-cookie-banner'));
+              }}
+              className="hover:text-cyan-400 transition-colors cursor-pointer inline-flex items-center gap-1 text-slate-400"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Cookies & Security</span>
             </button>
           </div>
         </div>

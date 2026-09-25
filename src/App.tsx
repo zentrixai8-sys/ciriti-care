@@ -21,6 +21,7 @@ import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { LegalModal } from './components/LegalModals';
+import { CookieSecurityBanner } from './components/CookieSecurityBanner';
 import { TrayDrawer, TrayItem } from './components/TrayDrawer';
 import { Instrument } from './data/instrumentsData';
 
@@ -313,6 +314,11 @@ export default function App() {
       <LegalModal
         type={legalModalType}
         onClose={() => setLegalModalType(null)}
+      />
+
+      {/* Security & Cookie Consent Banner */}
+      <CookieSecurityBanner
+        onOpenPrivacy={() => setLegalModalType('privacy')}
       />
     </div>
   );
