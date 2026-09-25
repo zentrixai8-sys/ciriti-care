@@ -10,9 +10,18 @@ import retractorImg from '../assets/images/surgical_retractor_weitlaner_17902497
 import scalpelImg from '../assets/images/surgical_scalpel_handles_1790249797766.jpg';
 import trayImg from '../assets/images/surgical_or_tray_stage_1790249738670.jpg';
 
+// ── Flagship Medical Systems & OT Equipment Images (from Product folder) ──
+import otSuiteImg from '../assets/products/robotic_integrated_ot_suite.jpg';
+import endoscopyImg from '../assets/products/video_endoscopy_ultrasound_tower.jpg';
+import ultrasoundImg from '../assets/products/acuson_automated_breast_ultrasound.jpg';
+import cathLabImg from '../assets/products/hybrid_cath_lab_c_arm_suite.jpg';
+import cArmImg from '../assets/products/mobile_c_arm_surgical_suite.jpg';
+import biomedicalImg from '../assets/products/biomedical_calibration_workstation.jpg';
+
 interface InstrumentArtworkProps {
   id: string;
   category: string;
+  imageUrl?: string;
   className?: string;
   isDetailed?: boolean;
   finish?: 'satin' | 'mirror' | 'tc-gold' | 'ceramic';
@@ -22,6 +31,7 @@ interface InstrumentArtworkProps {
 export const InstrumentArtwork: React.FC<InstrumentArtworkProps> = ({
   id,
   category,
+  imageUrl,
   className = "w-full h-52",
   isDetailed = false,
   finish = 'satin',
@@ -35,8 +45,18 @@ export const InstrumentArtwork: React.FC<InstrumentArtworkProps> = ({
 
   // Map instrument ID or category to high-fidelity studio asset
   const getProductImage = (productId: string, cat: string) => {
+    if (imageUrl) return imageUrl;
+
     const pId = productId.toLowerCase();
     const c = cat.toLowerCase();
+
+    // Check flagship medical systems & OT equipment lines first
+    if (pId.includes('robotic') || pId.includes('ot-suite')) return otSuiteImg;
+    if (pId.includes('endoscopy') || pId.includes('video-endoscopy')) return endoscopyImg;
+    if (pId.includes('ultrasound') || pId.includes('breast') || pId.includes('abvs')) return ultrasoundImg;
+    if (pId.includes('cath-lab') || pId.includes('hybrid')) return cathLabImg;
+    if (pId.includes('carm') || pId.includes('c-arm') || pId.includes('fluoroscopy')) return cArmImg;
+    if (pId.includes('biomedical') || pId.includes('calibration') || pId.includes('workstation')) return biomedicalImg;
 
     if (pId.includes('scissors') || c.includes('scissors')) return scissorsImg;
     if (pId.includes('needle-holder') || c.includes('needle')) return needleHolderImg;

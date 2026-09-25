@@ -92,6 +92,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <InstrumentArtwork
                   id={product.id}
                   category={product.category}
+                  imageUrl={product.imageUrl}
                   finish={selectedFinish}
                   forceActuate={isActuated}
                   className="w-full h-64 sm:h-72 object-contain"

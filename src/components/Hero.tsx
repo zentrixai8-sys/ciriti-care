@@ -299,55 +299,36 @@ export const Hero: React.FC<HeroProps> = ({
           <div className="row">
             <a
               className="hero-brand l t"
-              style={{ ['--x' as any]: 68, ['--y' as any]: 45 }}
+              style={{ ['--x' as any]: 68, ['--y' as any]: 50 }}
               href="#home"
-              aria-label="Ciriti Care Surgical Home"
+              aria-label="Criti Care Medical Equipments Home"
             >
-              {/* Surgical Precision Diamond Insignia Mark */}
-              <svg className="hero-mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="ciritiRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#071326" />
-                    <stop offset="50%" stopColor="#0369a1" />
-                    <stop offset="100%" stopColor="#06b6d4" />
-                  </linearGradient>
-                  <linearGradient id="ciritiGemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#38bdf8" />
-                    <stop offset="50%" stopColor="#0284c7" />
-                    <stop offset="100%" stopColor="#0369a1" />
-                  </linearGradient>
-                </defs>
-                {/* Outer Calibrated Ring */}
-                <circle cx="22" cy="22" r="20" stroke="url(#ciritiRingGrad)" strokeWidth="1.8" />
-                <circle cx="22" cy="22" r="17" stroke="#06b6d4" strokeWidth="0.6" strokeDasharray="2 2" opacity="0.65" />
-                {/* Cardinal Precision Markers */}
-                <line x1="22" y1="2" x2="22" y2="5.5" stroke="#06b6d4" strokeWidth="1.6" strokeLinecap="round" />
-                <line x1="22" y1="38.5" x2="22" y2="42" stroke="#06b6d4" strokeWidth="1.6" strokeLinecap="round" />
-                <line x1="2" y1="22" x2="5.5" y2="22" stroke="#06b6d4" strokeWidth="1.6" strokeLinecap="round" />
-                <line x1="38.5" y1="22" x2="42" y2="22" stroke="#06b6d4" strokeWidth="1.6" strokeLinecap="round" />
-                {/* Surgical Faceted Diamond Star */}
-                <path d="M22 7 L26.5 17.5 L37 22 L26.5 26.5 L22 37 L17.5 26.5 L7 22 L17.5 17.5 Z" fill="url(#ciritiGemGrad)" />
-                <path d="M22 12 L24.8 19.2 L32 22 L24.8 24.8 L22 32 L19.2 24.8 L12 22 L19.2 19.2 Z" fill="#ffffff" opacity="0.85" />
-                {/* TC-Gold Pivot Rivet */}
-                <circle cx="22" cy="22" r="2.8" fill="#f59e0b" stroke="#ffffff" strokeWidth="0.8" />
-              </svg>
+              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
+              <div className="relative flex items-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-rose-700 border-2 border-white shadow-sm flex items-center justify-center text-white font-['Outfit'] font-black text-xs tracking-tighter">
+                  Cc
+                </div>
+                <svg className="w-4 h-3 text-red-500 -ml-0.5 stroke-current fill-none stroke-2 hidden sm:block" viewBox="0 0 24 16">
+                  <path d="M0 8h5l2.5-6 3 12 3-8 2 4 2.5-2H24" />
+                </svg>
+              </div>
 
               <div className="hero-brand-text">
                 <div className="hero-brand-name">
-                  <span className="hero-brand-ciriti">CIRITI</span>
+                  <span className="hero-brand-ciriti">CRITI</span>
                   <span className="hero-brand-care">
                     CARE
                     <span className="hero-brand-dot" />
                   </span>
                 </div>
-                <span className="hero-brand-sub">SURGICAL INSTRUMENTS · RAIPUR</span>
+                <span className="hero-brand-sub">MEDICAL EQUIPMENTS · RAIPUR</span>
               </div>
             </a>
 
             {/* Operative Field Lighting Mode Selector */}
             <div
               className="hero-illum-bar l t hidden sm:inline-flex"
-              style={{ ['--x' as any]: 68, ['--y' as any]: 104 }}
+              style={{ ['--x' as any]: 68, ['--y' as any]: 112 }}
               title="Select Operating Room Illumination Mode"
             >
               <button
@@ -421,7 +402,7 @@ export const Hero: React.FC<HeroProps> = ({
 
               <button
                 className="hero-cta l t r cursor-pointer"
-                style={{ ['--x' as any]: 58, ['--y' as any]: 30 }}
+                style={{ ['--x' as any]: 58, ['--y' as any]: 50 }}
                 onClick={() => {
                   handleLinkClick();
                   onOpenEnquiry();
@@ -525,155 +506,6 @@ export const Hero: React.FC<HeroProps> = ({
                 Passivated Metallurgy. Flawless Tactile Balance.
               </span>
             </div>
-
-            {/* ── INTERACTIVE SURGICAL SPECIMEN CONSOLE ── */}
-            <aside
-              className="hero-panel hero-specimen-console l c r juicy-specimen-card overflow-hidden"
-              style={{ ['--x' as any]: 58, ['--y' as any]: -165 }}
-            >
-              <div className="juicy-glint" />
-
-              {/* Console Header */}
-              <div>
-                <div className="specimen-header">
-                  <div className="specimen-badge">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
-                    <span>68 HRC TC SPECIMEN</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-semibold text-slate-400 uppercase tracking-wider">
-                    DIN EN ISO 13485
-                  </span>
-                </div>
-
-                {/* Instrument Selector Tabs */}
-                <div className="specimen-nav-tabs" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSpecimen === 'scissors'}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSpecimen('scissors');
-                      handleTriggerActuation();
-                    }}
-                    className={`specimen-tab-btn ${activeSpecimen === 'scissors' ? 'active' : ''}`}
-                  >
-                    TC Scissors
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSpecimen === 'holder'}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSpecimen('holder');
-                      handleTriggerActuation();
-                    }}
-                    className={`specimen-tab-btn ${activeSpecimen === 'holder' ? 'active' : ''}`}
-                  >
-                    Micro Holder
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSpecimen === 'forceps'}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSpecimen('forceps');
-                      handleTriggerActuation();
-                    }}
-                    className={`specimen-tab-btn ${activeSpecimen === 'forceps' ? 'active' : ''}`}
-                  >
-                    DeBakey Forceps
-                  </button>
-                </div>
-              </div>
-
-              {/* Central Tactile Actuation Chamber */}
-              <div
-                className="specimen-chamber group/chamber relative"
-                onClick={handleTriggerActuation}
-                title="Click to actuate surgical blades & test tactile spring response"
-              >
-                {/* Real High-Resolution Studio Instrument Specimen */}
-                <div className="relative w-full h-full overflow-hidden flex items-center justify-center bg-slate-950">
-                  <img
-                    src={
-                      activeSpecimen === 'scissors'
-                        ? scissorsImg
-                        : activeSpecimen === 'holder'
-                        ? needleHolderImg
-                        : forcepsImg
-                    }
-                    alt={specimenData.name}
-                    className={`w-full h-full object-contain p-2.5 select-none transition-all duration-300 ${
-                      isActuating
-                        ? 'scale-105 brightness-110 rotate-[-1deg]'
-                        : 'scale-100 group-hover/chamber:scale-105'
-                    }`}
-                  />
-
-                  {/* Operating Room Spot Luminaire Beam */}
-                  <div
-                    className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${
-                      illumMode === 'sapphire'
-                        ? 'bg-radial from-cyan-400/20 via-transparent to-slate-950/60'
-                        : illumMode === 'tcgold'
-                        ? 'bg-radial from-amber-400/25 via-transparent to-slate-950/60'
-                        : 'bg-radial from-white/15 via-transparent to-slate-950/60'
-                    }`}
-                  />
-
-                  {/* Specular Glint Sheen sweep */}
-                  <div className="juicy-glint" />
-
-                  {/* Actuation Ping Crosshair */}
-                  {isActuating && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-                      <div className="w-14 h-14 border border-cyan-400/80 rounded-full animate-ping" />
-                      <div className="w-2.5 h-2.5 bg-amber-400 rounded-full shadow-[0_0_12px_#f59e0b]" />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Specimen Live Metallurgical Telemetry */}
-              <div className="specimen-specs-grid">
-                <div className="spec-item">
-                  <span className="spec-k">ALLOY GRADE</span>
-                  <span className="spec-v">{specimenData.alloy.split(' ')[0]}</span>
-                </div>
-                <div className="spec-item">
-                  <span className="spec-k">HARDNESS</span>
-                  <span className="spec-v text-cyan-600">{specimenData.hardness.split(' ')[0]} {specimenData.hardness.split(' ')[1]}</span>
-                </div>
-                <div className="spec-item">
-                  <span className="spec-k">PASSIVATION</span>
-                  <span className="spec-v">ASTM A967</span>
-                </div>
-              </div>
-
-              {/* Specimen Console Footer Actions */}
-              <div className="specimen-footer-action">
-                <div className="text-[10.5px] font-bold text-slate-800 tracking-tight leading-tight">
-                  {specimenData.name}
-                  <span className="block text-[8.5px] font-mono font-medium text-slate-500">
-                    {specimenData.type}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const labEl = document.getElementById('metallurgy-lab');
-                    if (labEl) labEl.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="specimen-action-btn"
-                >
-                  Inspect Lab →
-                </button>
-              </div>
-            </aside>
           </div>
 
           {/* Stats Row: 450+ Hospitals, 2,500+ Cycles, and Meet Tray Builder Pill */}

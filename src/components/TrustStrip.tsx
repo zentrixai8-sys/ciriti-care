@@ -1,41 +1,57 @@
 import React from 'react';
-import { Award, ShieldCheck, Layers, Headphones, Activity, Sparkles, CheckCircle2 } from 'lucide-react';
-import { TRUST_PILLARS } from '../data/instrumentsData';
+import { Award, ShieldCheck, Layers, Headphones, Activity, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { TRUST_PILLARS, PARTNER_BRANDS, BUSINESS_INFO } from '../data/instrumentsData';
 
 export const TrustStrip: React.FC = () => {
   const icons = [Award, ShieldCheck, Layers, Headphones];
 
-  const surgicalDisciplines = [
-    { name: 'General & Laparoscopic OT', count: '42+ Instruments', icon: '🩺' },
-    { name: 'Cardiovascular & Vascular', count: '38+ Instruments', icon: '🫀' },
-    { name: 'Neurosurgery & Spine', count: '29+ Instruments', icon: '🧠' },
-    { name: 'Orthopedic & Trauma', count: '35+ Instruments', icon: '🦴' },
-    { name: 'Ophthalmic & Micro-Vascular', count: '24+ Instruments', icon: '👁️' },
-  ];
-
   return (
     <section className="relative border-y border-slate-200 bg-white shadow-xs">
-      {/* Surgical Operative Specialty Quick Ribbon */}
-      <div className="border-b border-slate-100 bg-gradient-to-r from-slate-900 via-[#071326] to-slate-900 text-white py-3.5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-cyan-400 font-mono tracking-wider text-[11px] font-semibold uppercase">
-            <Activity className="w-3.5 h-3.5 animate-pulse text-cyan-400" />
-            <span>Operative Field Specialities · Ready For Immediate OT Dispatch</span>
+      
+      {/* ── AUTHORISED GLOBAL BRANDS PRESTIGE TICKER STRIP ── */}
+      <div className="bg-gradient-to-r from-[#071326] via-[#0c1f3d] to-[#071326] text-white py-4 px-4 sm:px-6 lg:px-8 border-b-2 border-amber-400/40 shadow-lg relative overflow-hidden">
+        {/* Subtle Ambient Light Ribbon */}
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-500/10 to-transparent pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4 relative z-10">
+          
+          <div className="flex items-center gap-2.5 text-amber-400 font-mono tracking-widest text-xs font-black shrink-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+            <span className="uppercase flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-amber-400" />
+              OFFICIAL AUTHORISED HEALTHCARE PARTNERS
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
-            {surgicalDisciplines.map((d) => (
+          {/* Partner Brands Pills Strip */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5">
+            {PARTNER_BRANDS.map((brand) => (
               <a
-                key={d.name}
-                href="#products"
-                className="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-md bg-white/5 hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 transition-colors"
+                key={brand.id}
+                href="#clients-partners"
+                className="group flex items-center gap-2 py-1.5 px-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-400 shadow-sm hover:shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all text-xs hover:scale-105"
               >
-                <span>{d.icon}</span>
-                <span className="font-medium text-slate-100">{d.name}</span>
-                <span className="text-[9px] font-mono text-cyan-400 opacity-80">({d.count.split(' ')[0]})</span>
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: brand.accent }}
+                />
+                <span className="font-extrabold text-white group-hover:text-amber-400 transition-colors font-display tracking-tight">
+                  {brand.name}
+                </span>
+                <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-cyan-300 border border-cyan-400/25">
+                  {brand.isServicePartner ? 'Service Partner' : 'Authorised'}
+                </span>
               </a>
             ))}
           </div>
+
+          <a
+            href="#clients-partners"
+            className="hidden xl:inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-white transition-colors font-mono shrink-0 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 rounded-lg border border-amber-400/30"
+          >
+            <span>View All Partners</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
 

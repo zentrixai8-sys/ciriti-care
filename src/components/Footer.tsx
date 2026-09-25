@@ -1,6 +1,6 @@
 import React from 'react';
-import { Phone, MapPin, Mail, ArrowUpRight, ShieldCheck } from 'lucide-react';
-import { BUSINESS_INFO, CATEGORIES } from '../data/instrumentsData';
+import { Phone, MapPin, Mail, ArrowUpRight, ShieldCheck, Award, Building, Globe } from 'lucide-react';
+import { BUSINESS_INFO, CATEGORIES, PARTNER_BRANDS } from '../data/instrumentsData';
 
 interface FooterProps {
   onOpenPrivacy: () => void;
@@ -16,17 +16,18 @@ export const Footer: React.FC<FooterProps> = ({
   const currentYear = new Date().getFullYear();
 
   const seoKeywords = [
-    'Surgical Instruments in Raipur',
-    'Surgical Tools in Raipur',
-    'Operation Instruments in Raipur',
-    'Medical Instruments Supplier Raipur',
-    'Surgical Equipment Raipur',
-    'Surgical Tools Supplier Chhattisgarh',
-    'Medical Instruments Chhattisgarh',
+    'Authorised FUJIFILM Partner Raipur',
+    'Fisher & Paykel Healthcare Chhattisgarh',
+    'Cardiolabs ECG Machines Bilaspur',
+    'Zeal Medical Infant Radiant Warmers',
+    'Plenumtek Medical Devices Raipur',
+    'Criti Care Medical Equipments Raipur',
+    'Criti Care Bilaspur Branch',
+    'Surgical Equipment Supplier Chhattisgarh',
   ];
 
   return (
-    <footer className="bg-slate-950 text-white border-t border-slate-800">
+    <footer className="bg-slate-950 text-white border-t border-slate-800 font-sans">
       
       {/* Main Footer Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -35,78 +36,72 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Brand & Purpose (Cols 4) */}
           <div className="lg:col-span-4 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="relative w-9 h-9 shrink-0">
-                <svg viewBox="0 0 44 44" fill="none" className="w-full h-full drop-shadow-md">
-                  <circle cx="22" cy="22" r="20" stroke="#0ea5e9" strokeWidth="1.8" opacity="0.9" />
-                  <path d="M22 7 L26.5 17.5 L37 22 L26.5 26.5 L22 37 L17.5 26.5 L7 22 L17.5 17.5 Z" fill="#0284c7" />
-                  <path d="M22 12 L24.8 19.2 L32 22 L24.8 24.8 L22 32 L19.2 24.8 L12 22 L19.2 19.2 Z" fill="#ffffff" opacity="0.9" />
-                  <circle cx="22" cy="22" r="2.8" fill="#f59e0b" />
-                </svg>
+              <div className="relative w-10 h-10 shrink-0 rounded-full bg-red-600 flex items-center justify-center text-white font-black text-base shadow-md font-['Outfit'] border-2 border-white/20">
+                <span>Cc</span>
               </div>
               <div className="flex flex-col">
                 <div className="flex items-baseline gap-1.5 leading-none">
                   <span className="font-['Outfit'] font-black text-xl tracking-wide text-white">
-                    CIRITI
+                    CRITI
                   </span>
-                  <span className="font-['Outfit'] font-bold text-xl tracking-wider text-cyan-400 flex items-center">
+                  <span className="font-['Outfit'] font-extrabold text-xl tracking-wider text-red-500 flex items-center">
                     CARE
-                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 ml-1 shadow-[0_0_8px_#06b6d4]" />
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 ml-1 shadow-[0_0_8px_#ef4444]" />
                   </span>
                 </div>
-                <span className="font-mono text-[8.5px] tracking-[0.18em] text-slate-400 uppercase font-semibold mt-0.5">
-                  SURGICAL INSTRUMENTS · RAIPUR
+                <span className="font-mono text-[8px] tracking-[0.16em] text-slate-300 uppercase font-semibold mt-0.5">
+                  MEDICAL EQUIPMENTS · HEALTHCARE SOLUTIONS
                 </span>
               </div>
             </div>
 
-            <p className="text-xs font-mono text-cyan-400">
-              Professional Surgical & Medical Instruments
+            <p className="text-xs font-mono text-amber-400 font-semibold">
+              Leadership: {BUSINESS_INFO.executive} ({BUSINESS_INFO.designation})
             </p>
 
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              Supplying precision operating theater instruments, microsurgical forceps, needle holders, retractors, and complete surgical sets to hospitals, clinics, and surgeons across Raipur and Chhattisgarh.
+              Authorised medical equipment distributor and healthcare solutions partner representing global leaders in medical imaging, respiratory care, cardiac diagnostics, neonatal equipment, and surgical instruments.
             </p>
 
-            <div className="pt-2 flex items-center gap-2 text-xs text-slate-400">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
-              <span>Certified Alloys · ASTM Passivation · 134°C Autoclavable</span>
+            <div className="pt-2 flex flex-col gap-1.5 text-xs text-slate-300">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Authorised Service Partner: FUJIFILM</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Award className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Fisher & Paykel, Cardiolabs, Zeal Medical, Plenumtek</span>
+              </div>
             </div>
           </div>
 
-          {/* Quick Links (Cols 2) */}
-          <div className="lg:col-span-2 space-y-3">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
-              Quick Links
+          {/* Authorised Partner Brands (Cols 3) */}
+          <div className="lg:col-span-3 space-y-3">
+            <h4 className="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold">
+              Authorised Brands
             </h4>
-            <ul className="space-y-2 text-xs text-slate-400">
-              <li>
-                <a href="#home" className="hover:text-cyan-400 transition-colors">Home</a>
-              </li>
-              <li>
-                <a href="#products" className="hover:text-cyan-400 transition-colors">Products</a>
-              </li>
-              <li>
-                <a href="#categories" className="hover:text-cyan-400 transition-colors">Categories</a>
-              </li>
-              <li>
-                <a href="#about" className="hover:text-cyan-400 transition-colors">About Us</a>
-              </li>
-              <li>
-                <a href="#why-us" className="hover:text-cyan-400 transition-colors">Why Ciriti Care</a>
-              </li>
-              <li>
-                <a href="#contact" className="hover:text-cyan-400 transition-colors">Contact</a>
-              </li>
-            </ul>
+            <div className="space-y-2 text-xs text-slate-300">
+              {PARTNER_BRANDS.map((brand) => (
+                <div key={brand.id} className="pb-1.5 border-b border-slate-900 last:border-0">
+                  <div className="font-bold text-white flex items-center gap-1.5">
+                    <span>{brand.name}</span>
+                    <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-white/10 text-cyan-300">
+                      {brand.badge.split(' ')[0]}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400">{brand.category}</div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Product Categories (Cols 3) */}
-          <div className="lg:col-span-3 space-y-3">
+          {/* Quick Categories Links (Cols 2) */}
+          <div className="lg:col-span-2 space-y-3">
             <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
               Instruments
             </h4>
-            <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-400">
-              {CATEGORIES.slice(0, 7).map((cat) => (
+            <div className="flex flex-col space-y-1.5 text-xs text-slate-400">
+              {CATEGORIES.slice(0, 6).map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => {
@@ -125,24 +120,46 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Contact Details (Cols 3) */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
-              Office & Contact
+              Head & Branch Offices
             </h4>
             
             <div className="space-y-3 text-xs text-slate-300">
+              {/* Head Office */}
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                <span className="leading-snug text-slate-400">
-                  {BUSINESS_INFO.location}
-                </span>
+                <div className="leading-snug text-slate-400">
+                  <strong className="text-slate-200 block text-[11px]">Head Office (Raipur):</strong>
+                  {BUSINESS_INFO.headOffice}
+                </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              {/* Branch Office */}
+              <div className="flex items-start gap-2.5">
+                <Building className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="leading-snug text-slate-400">
+                  <strong className="text-slate-200 block text-[11px]">Branch Office (Bilaspur):</strong>
+                  {BUSINESS_INFO.branchOffice}
+                </div>
+              </div>
+
+              {/* Phone & Email */}
+              <div className="flex items-center gap-2.5 pt-1">
                 <Phone className="w-4 h-4 text-cyan-400 shrink-0" />
                 <a
                   href={`tel:${BUSINESS_INFO.phone}`}
                   className="font-mono text-cyan-300 hover:text-white font-medium"
                 >
                   {BUSINESS_INFO.displayPhone}
+                </a>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
+                <a
+                  href={`mailto:${BUSINESS_INFO.email}`}
+                  className="font-mono text-slate-300 hover:text-white"
+                >
+                  {BUSINESS_INFO.email}
                 </a>
               </div>
 
@@ -153,7 +170,7 @@ export const Footer: React.FC<FooterProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/80 text-emerald-400 border border-emerald-800 rounded text-xs hover:bg-emerald-900 transition-colors"
                 >
-                  <span>Chat on WhatsApp</span>
+                  <span>Chat with Executive</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </a>
               </div>
@@ -165,7 +182,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Local SEO Keywords Strip */}
         <div className="mt-12 pt-8 border-t border-slate-900 text-slate-400">
           <div className="text-[11px] font-mono uppercase text-slate-400 tracking-wider mb-2">
-            Local Surgical Healthcare Supply Network:
+            Healthcare Supply & Service Network:
           </div>
           <div className="flex flex-wrap gap-2 text-xs text-slate-400">
             {seoKeywords.map((kw, i) => (
@@ -179,24 +196,24 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright & Legal */}
-        <div className="mt-8 pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-          <div>
-            © {currentYear} <strong>CIRITI CARE</strong>. All rights reserved. Sarona, Wallfort Salasar, Raipur.
-          </div>
-
-          <div className="flex items-center gap-6">
+        {/* Bottom Legal Copyright Bar */}
+        <div className="mt-8 pt-6 border-t border-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-400 text-xs">
+          <p>
+            © {currentYear} {BUSINESS_INFO.name}. All rights reserved. Raipur & Bilaspur, Chhattisgarh.
+          </p>
+          <div className="flex items-center gap-5">
             <button
               onClick={onOpenPrivacy}
-              className="hover:text-slate-300 transition-colors cursor-pointer"
+              className="hover:text-cyan-400 transition-colors cursor-pointer"
             >
               Privacy Policy
             </button>
+            <span>·</span>
             <button
               onClick={onOpenTerms}
-              className="hover:text-slate-300 transition-colors cursor-pointer"
+              className="hover:text-cyan-400 transition-colors cursor-pointer"
             >
-              Terms & Conditions
+              Terms of Supply
             </button>
           </div>
         </div>

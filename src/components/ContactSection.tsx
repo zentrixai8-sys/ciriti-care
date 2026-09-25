@@ -28,43 +28,59 @@ export const ContactSection: React.FC = () => {
               
               <div>
                 <div className="inline-flex items-center gap-2 text-xs font-mono text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded border border-cyan-100 font-semibold mb-3">
-                  REGISTERED BUSINESS OFFICE
+                  REGISTERED HEALTHCARE HEADQUARTERS
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-                  CIRITI CARE
+                <h3 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+                  {BUSINESS_INFO.name}
                 </h3>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">
-                  Surgical & Medical Instruments Supplier
+                <p className="text-xs text-amber-600 font-bold font-mono mt-0.5">
+                  {BUSINESS_INFO.tagline}
                 </p>
+                <div className="mt-2 text-xs text-slate-700 font-medium">
+                  Executive Leadership: <strong className="text-slate-950 font-bold">{BUSINESS_INFO.executive}</strong> ({BUSINESS_INFO.designation})
+                </div>
               </div>
 
-              {/* Address */}
+              {/* Head Office Address */}
               <div className="flex items-start gap-3.5 pt-2">
                 <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-cyan-700 shrink-0 border border-slate-200">
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-                    Office & Facility Location
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Head Office (Raipur)</span>
+                    <span className="text-[9px] font-mono bg-cyan-50 text-cyan-700 px-1.5 py-0.2 rounded border border-cyan-200">HQ</span>
                   </h4>
-                  <p className="text-sm text-slate-700 mt-1 leading-snug">
-                    Sarona, Wallfort Salasar,<br />
-                    Raipur, Chhattisgarh, India
-                  </p>
-                  <p className="text-xs font-mono text-slate-400 mt-1">
-                    PIN: {BUSINESS_INFO.pincode} · Raipur District
+                  <p className="text-xs sm:text-sm text-slate-700 mt-1 leading-snug">
+                    {BUSINESS_INFO.headOffice}
                   </p>
                 </div>
               </div>
 
-              {/* Phone */}
+              {/* Branch Office Address */}
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-amber-600 shrink-0 border border-slate-200">
+                  <Building className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Branch Office (Bilaspur)</span>
+                    <span className="text-[9px] font-mono bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded border border-amber-200">Branch</span>
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 mt-1 leading-snug">
+                    {BUSINESS_INFO.branchOffice}
+                  </p>
+                </div>
+              </div>
+
+              {/* Direct Cell & Hotline */}
               <div className="flex items-start gap-3.5">
                 <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-cyan-700 shrink-0 border border-slate-200">
                   <Phone className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-                    Contact Hotline
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Executive Hotline & Cell
                   </h4>
                   <a
                     href={`tel:${BUSINESS_INFO.phone}`}
@@ -72,27 +88,30 @@ export const ContactSection: React.FC = () => {
                   >
                     {BUSINESS_INFO.displayPhone}
                   </a>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Available for surgical hospital inquiries & urgent requirements
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Available for surgical procurement, equipment supply & technical service
                   </p>
                 </div>
               </div>
 
-              {/* Operating Hours */}
+              {/* Email & Web */}
               <div className="flex items-start gap-3.5">
                 <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-cyan-700 shrink-0 border border-slate-200">
-                  <Clock className="w-4 h-4" />
+                  <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-                    Working Hours
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Official Communication
                   </h4>
-                  <p className="text-xs text-slate-700 mt-1">
-                    Monday – Saturday: 9:30 AM – 7:30 PM IST
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Emergency OT & Trauma supplies on standby
-                  </p>
+                  <a
+                    href={`mailto:${BUSINESS_INFO.email}`}
+                    className="text-xs font-mono text-slate-700 hover:text-cyan-700 block mt-0.5"
+                  >
+                    Email: <span className="font-semibold text-slate-900">{BUSINESS_INFO.email}</span>
+                  </a>
+                  <span className="text-xs font-mono text-slate-700 block mt-0.5">
+                    Web: <span className="font-semibold text-cyan-700">{BUSINESS_INFO.website}</span>
+                  </span>
                 </div>
               </div>
 

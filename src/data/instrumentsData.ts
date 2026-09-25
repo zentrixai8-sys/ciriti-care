@@ -17,6 +17,7 @@ export interface Instrument {
   suitableFor: string[];
   featured?: boolean;
   imageAlt: string;
+  imageUrl?: string;
 }
 
 export interface Category {
@@ -28,22 +29,145 @@ export interface Category {
   accent: string;
 }
 
+export interface PartnerBrand {
+  id: string;
+  name: string;
+  tagline: string;
+  role: string;
+  category: string;
+  categoryTag: 'all' | 'radiology' | 'icu' | 'cardiac' | 'neonatal' | 'biomedical';
+  description: string;
+  accent: string;
+  badge: string;
+  flagshipProducts: string[];
+  serviceWarranty: string;
+  highlightFeature: string;
+  isServicePartner?: boolean;
+}
+
+export const PARTNER_BRANDS: PartnerBrand[] = [
+  {
+    id: "fujifilm",
+    name: "FUJIFILM",
+    tagline: "Value from Innovation",
+    role: "Authorised Service Partner",
+    category: "Medical Imaging, Radiography & Endoscopy",
+    categoryTag: "radiology",
+    description: "Global pioneer in advanced hospital imaging systems, point-of-care ultrasound, computed radiography (CR/DR), and ultra-high-definition video endoscopy suites.",
+    accent: "#E11D48",
+    badge: "Authorised Service Partner",
+    flagshipProducts: [
+      "FDR Smart X Digital Radiography",
+      "Sonosite POCUS Ultrasound Systems",
+      "ELUXEO™ 7000 Video Endoscopy",
+      "FCR Prima Image Reader Digitizers",
+    ],
+    serviceWarranty: "OEM Certified Service & Warranty Depot",
+    highlightFeature: "Official Factory-Trained Service Center for Chhattisgarh",
+    isServicePartner: true,
+  },
+  {
+    id: "fisher-paykel",
+    name: "Fisher & Paykel Healthcare",
+    tagline: "Care by Design",
+    role: "Authorised Healthcare Partner",
+    category: "Respiratory, Humidification & Critical Care",
+    categoryTag: "icu",
+    description: "World gold standard in active heated humidification, Optiflow™ high-flow nasal cannula therapies, infant resuscitation, and intensive care invasive ventilation.",
+    accent: "#0284C7",
+    badge: "Respiratory & ICU Leader",
+    flagshipProducts: [
+      "AIRVO™ 2 High-Flow Nasal Therapy",
+      "MR850 Heated Respiratory Humidifier",
+      "Optiflow™ Nasal High-Flow Interfaces",
+      "Neopuff™ Infant T-Piece Resuscitation",
+    ],
+    serviceWarranty: "100% Genuine Clinical Consumables & Systems",
+    highlightFeature: "Leading ICU & Critical Care Respiratory Technology",
+  },
+  {
+    id: "cardiolabs",
+    name: "Cardiolabs",
+    tagline: "Technology matters...",
+    role: "Authorised Healthcare Partner",
+    category: "Cardiac Diagnostics & Patient Monitoring",
+    categoryTag: "cardiac",
+    description: "State-of-the-art non-invasive cardiology workstations, digital 12-channel electrocardiographs, computerized treadmill test (TMT) systems, and ambulatory monitoring.",
+    accent: "#059669",
+    badge: "Cardiac Diagnostics",
+    flagshipProducts: [
+      "12-Channel High-Res Digital ECG",
+      "Wireless Stress Test Treadmill (TMT)",
+      "24/48-Hour Ambulatory Holter Monitor",
+      "Multipara Central Telemetry Stations",
+    ],
+    serviceWarranty: "Annual Maintenance Contracts (AMC) Available",
+    highlightFeature: "Precision Cardiac Diagnostics Validated across Indian Hospitals",
+  },
+  {
+    id: "zeal-medical",
+    name: "Zeal Medical",
+    tagline: "Cradling Life, Enabling Growth",
+    role: "Authorised Healthcare Partner",
+    category: "Neonatal & Pediatric Intensive Care (NICU)",
+    categoryTag: "neonatal",
+    description: "Specialized pediatric and neonatal critical care solutions including microprocessor radiant warmers, infant incubators, double-surface LED phototherapy, and resuscitation trollies.",
+    accent: "#D97706",
+    badge: "Neonatal & NICU Care",
+    flagshipProducts: [
+      "Microprocessor Infant Radiant Warmers",
+      "Intensive LED Phototherapy Units",
+      "Servo-Controlled Infant Incubators",
+      "Neonatal CPAP & Transport Cribs",
+    ],
+    serviceWarranty: "Dedicated Pediatric Hospital Installation Support",
+    highlightFeature: "Cradling Over 100,000+ Newborns across Indian NICUs",
+  },
+  {
+    id: "plenumtek",
+    name: "Plenumtek",
+    tagline: "Engineering Precision Healthcare",
+    role: "Authorised Healthcare Partner",
+    category: "Advanced Medical Devices & OT Infrastructure",
+    categoryTag: "biomedical",
+    description: "High-precision electronic infusion technology, volumetric syringe pumps, medical gas pipelines, biomedical OT ceiling pendants, and turnkey healthcare engineering.",
+    accent: "#16A34A",
+    badge: "Biomedical Engineering",
+    flagshipProducts: [
+      "Dual-Channel Precision Infusion Pumps",
+      "High-Accuracy Micro Syringe Drivers",
+      "OT Modular Ceiling Pendants & Panels",
+      "Central Medical Gas Pipeline Systems",
+    ],
+    serviceWarranty: "Factory Calibration & Rapid On-Site Technical Service",
+    highlightFeature: "Next-Gen Biomedical Engineering for Modern Operation Theaters",
+  },
+];
+
 export const BUSINESS_INFO = {
-  name: "Ciriti Care",
-  tagline: "Precision Surgical Instruments. Trusted Medical Solutions.",
-  subheadline: "Premium quality surgical and medical instruments for hospitals, clinics, surgeons and healthcare professionals.",
+  name: "Criti Care Medical Equipments",
+  shortName: "Criti Care",
+  tagline: "A Complete Healthcare Solutions",
+  subheadline: "Authorised Healthcare & Medical Equipment Solutions Partner across Chhattisgarh & Central India.",
+  executive: "R.K. Murty",
+  designation: "Chief Executive",
   phone: "9425504049",
   displayPhone: "+91 94255 04049",
-  location: "Sarona, Wallfort Salasar, Raipur, Chhattisgarh, India",
+  email: "criticaremed@gmail.com",
+  website: "criticaremedicals.com",
+  headOffice: "104, Salasar Commercial Complex, Salasar Greens, Sarona, Raipur (C.G.)",
+  branchOffice: "Dayalband Chowk, Opp. IDBI Bank, Bilaspur (C.G.)",
+  location: "104, Salasar Commercial Complex, Salasar Greens, Sarona, Raipur (C.G.)",
   city: "Raipur",
+  branchCity: "Bilaspur",
   state: "Chhattisgarh",
   country: "India",
   pincode: "492099",
-  whatsappMessage: "Hello Ciriti Care, I am interested in your surgical instruments. Please share product details and quotation.",
+  whatsappMessage: "Hello Criti Care Medical Equipments, I am interested in your healthcare equipment and surgical instruments. Please share product details and quotation.",
   get whatsappUrl() {
     return `https://wa.me/91${this.phone}?text=${encodeURIComponent(this.whatsappMessage)}`;
   },
-  mapUrl: "https://www.google.com/maps/search/?api=1&query=Sarona+Wallfort+Salasar+Raipur+Chhattisgarh",
+  mapUrl: "https://www.google.com/maps/search/?api=1&query=Salasar+Commercial+Complex+Sarona+Raipur+Chhattisgarh",
 };
 
 export const CATEGORIES: Category[] = [
@@ -126,10 +250,180 @@ export const CATEGORIES: Category[] = [
     instrumentCount: 30,
     featuredInstrument: "Tuning Forks, Diagnostic Sets, Mallets, Curettes",
     accent: "from-sky-600/20 to-blue-500/10"
+  },
+  {
+    id: "medical-systems",
+    name: "OT & Medical Systems",
+    description: "Turnkey smart robotic OT suites, 4K video endoscopy towers, 3D breast ultrasound scanners, and digital C-arms.",
+    instrumentCount: 6,
+    featuredInstrument: "Robotic OT Suite, Endoscopy Tower, C-Arm Fluoroscopy, 3D Ultrasound",
+    accent: "from-amber-500/20 to-cyan-500/10"
   }
 ];
 
 export const PRODUCTS: Instrument[] = [
+  {
+    id: "robotic-integrated-ot-suite",
+    name: "Smart Robotic Integrated Operation Theatre Suite",
+    category: "Medical Systems & OT",
+    categoryId: "medical-systems",
+    shortDescription: "Turnkey digital operating suite with articulated robotic surgical arms, laminar air filtration, and central telemetry.",
+    fullDescription: "Criti Care's flagship Smart Robotic Integrated Operation Theatre Suite represents the pinnacle of modern surgical engineering. Designed for tertiary hospital surgery centers, it integrates multi-articulation robotic arms, shadowless dual LED ceiling luminaires, radiolucent motorized surgical table, and quad ultra-high-definition surgical monitors with real-time DICOM and patient telemetry broadcast.",
+    features: [
+      "Multi-articulation robotic surgical assistance arms with micro-tremor filtration",
+      "Ceiling-mounted surgical LED luminaires with shadowless depth illumination (160,000 Lux)",
+      "Quad high-contrast medical surgical displays with multi-window telemetry & endoscopic feeds",
+      "Heavy-duty motorized radiolucent surgical table with multi-axis motorized positioning",
+      "Sterile positive-pressure laminar airflow integration and stainless steel medical cabinetry"
+    ],
+    specifications: {
+      material: "Surgical Medical Grade 316L Stainless Steel & Antimicrobial Coatings",
+      finish: "Electropolished Sterile Cleanroom Finish",
+      length: "Turnkey Modular OT Custom Built to Room Dimensions",
+      sterilization: "Cleanroom Class 100 / ISO 5 Laminar Air Flow Integration",
+      grade: "Tertiary Hospital Surgical Complex Tier",
+      jawType: "Robotic Surgical Telemetry End-Effectors"
+    },
+    suitableFor: ["Cardiothoracic Surgery", "Neurosurgery", "Minimally Invasive Surgery", "Robotic Laparoscopy"],
+    featured: true,
+    imageAlt: "Smart Robotic Integrated Operation Theatre Suite with robotic arms and medical imaging displays",
+    imageUrl: "/products/robotic_integrated_ot_suite.jpg"
+  },
+  {
+    id: "video-endoscopy-ultrasound-tower",
+    name: "High-Definition Video Endoscopy & Ultrasound Imaging Tower",
+    category: "Medical Imaging & Endoscopy",
+    categoryId: "medical-systems",
+    shortDescription: "Multi-modality video endoscopy workstation with diagnostic ultrasound console and dual high-resolution medical displays.",
+    fullDescription: "A turnkey diagnostic and interventional endoscopy workstation engineered for GI endoscopy suites, laparoscopy operating rooms, and diagnostic radiology centers. Features 4K Ultra-HD video endoscopy imaging processor, LED cold light illumination, digital diagnostic ultrasound system, and high-contrast dual surgical monitors on an ergonomic mobile trolley.",
+    features: [
+      "Ultra-HD 4K endoscopic video processing engine with enhanced mucosal contrast imaging",
+      "Integrated multi-frequency diagnostic ultrasound workstation with color Doppler",
+      "Dual medical-grade high-contrast flat panel displays mounted on articulated brackets",
+      "High-power xenon/LED surgical cold light source with auto-brightness stabilization",
+      "Hospital PACS / DICOM 3.0 network compliance with instant digital capture and video archiving"
+    ],
+    specifications: {
+      material: "Aircraft-Grade Aluminum & Anti-Static Hospital Polymer Cart",
+      finish: "Hospital-Grade Antimicrobial Powder Coating",
+      length: "Mobile Ergonomic Cart: 145 cm × 68 cm × 75 cm",
+      sterilization: "Waterproof IPX8 Endoscope Submersible Sterilization Compatible",
+      grade: "Diagnostic & Surgical Endoscopy Premium Grade",
+      jawType: "Endoscopic Biopsy & Electrosurgical Compatibility"
+    },
+    suitableFor: ["Gastroenterology", "Pulmonology", "Laparoscopic Surgery", "Diagnostic Radiology"],
+    featured: true,
+    imageAlt: "Video Endoscopy and Diagnostic Ultrasound System Tower with medical monitors",
+    imageUrl: "/products/video_endoscopy_ultrasound_tower.jpg"
+  },
+  {
+    id: "acuson-automated-breast-ultrasound",
+    name: "3D Automated Breast Volume Diagnostic Ultrasound Scanner (ABVS)",
+    category: "Medical Imaging & Radiology",
+    categoryId: "medical-systems",
+    shortDescription: "3D automated diagnostic ultrasound volume scanner with articulated transducer arm and high-resolution touchscreen.",
+    fullDescription: "The 3D Automated Diagnostic Ultrasound Scanner delivers high-definition multi-planar volumetric imaging for advanced clinical diagnostic centers. Equipped with a counter-balanced articulated scanning arm, wide-aperture high-frequency transducer, high-contrast diagnostic monitor, and responsive touch user interface for comprehensive coronal plane reconstruction.",
+    features: [
+      "Automated volumetric 3D acquisition providing standard reproducible scan data",
+      "Counter-balanced multi-joint articulated positioning scanner arm for effortless patient positioning",
+      "Dual screen system: High-resolution clinical diagnostic display + interactive touch tablet console",
+      "Advanced multi-planar reconstruction (MPR) revealing coronal view of tissue architecture",
+      "Full digital archive and wireless hospital DICOM PACS telemetry integration"
+    ],
+    specifications: {
+      material: "Precision Medical Alloy & Impact-Resistant Hospital Housing",
+      finish: "UV-Resistant Clinical Pearl White Finish",
+      length: "Articulated Arm Reach: 110 cm, Height: 180 cm",
+      sterilization: "Acoustic Transducer Disinfection Protocol & Disposable Sheaths",
+      grade: "Specialized Clinical Radiology Grade",
+      jawType: "High-Frequency 3D Volumetric Transducer Matrix"
+    },
+    suitableFor: ["Radiology & Imaging Centers", "Women's Health & Oncology", "Hospital Diagnostic Departments"],
+    featured: true,
+    imageAlt: "3D Automated Breast Ultrasound Scanner with articulated transducer arm and touch display",
+    imageUrl: "/products/acuson_automated_breast_ultrasound.jpg"
+  },
+  {
+    id: "hybrid-cath-lab-carm-suite",
+    name: "Hybrid Cath Lab & C-Arm Interventional Fluoroscopy Suite",
+    category: "Cardiac & Interventional Fluoroscopy",
+    categoryId: "medical-systems",
+    shortDescription: "Full-scale interventional catheterization laboratory with robotic C-arm fluoroscopy, surgical pendants, and live hemodynamic cockpit.",
+    fullDescription: "A world-class hybrid cath lab suite for complex cardiovascular and endovascular interventions. Incorporates ceiling-suspended robotic C-arm fluoroscopy, panoramic live imaging multi-screen cockpit, motorized floating carbon-fiber radiolucent operating table, and ceiling-mounted biomedical utility pendants for seamless multi-disciplinary clinical operations.",
+    features: [
+      "Robotic ceiling-suspended C-arm with high-speed digital subtraction angiography (DSA)",
+      "Large-field flat panel detector delivering ultra-sharp fluoroscopy with minimal radiation exposure",
+      "Panoramic multi-display cockpit displaying live fluoro, hemodynamic waveforms, and 3D roadmapping",
+      "Free-floating radiolucent carbon fiber catheterization table with omnidirectional tilt",
+      "Integrated surgical ceiling utility pendants with high-flow oxygen and medical gas lines"
+    ],
+    specifications: {
+      material: "High-Strength Carbon Fiber Table + Heavy Industrial Steel C-Arm Gantry",
+      finish: "Radiation Shielded Lead-Lined Housing & Anti-Glare Displays",
+      length: "Full Hybrid Suite: 6.5m × 5.0m Minimum Clearance Required",
+      sterilization: "OR Cleanroom Sterile Drape Compatible & Sealed Pendants",
+      grade: "Advanced Interventional Cardiology Tier",
+      jawType: "Interventional Vascular Guidance Tools"
+    },
+    suitableFor: ["Interventional Cardiology", "Vascular Surgery", "Electrophysiology", "Neuro-Intervention"],
+    featured: true,
+    imageAlt: "Hybrid Cath Lab and Interventional Fluoroscopy Operating Suite with live surgical team",
+    imageUrl: "/products/hybrid_cath_lab_c_arm_suite.jpg"
+  },
+  {
+    id: "mobile-carm-surgical-suite",
+    name: "Mobile Digital C-Arm Surgical Fluoroscopy & Operating Suite",
+    category: "Surgical Imaging & OT",
+    categoryId: "medical-systems",
+    shortDescription: "High-frequency mobile C-arm X-ray fluoroscopy system with dual-monitor workstation and multi-axis radiolucent surgical table.",
+    fullDescription: "A versatile mobile C-arm imaging system designed for trauma operating rooms, orthopedic surgery, and emergency surgical centers. Features high-frequency pulsed fluoroscopy, motorized orbital rotation with generous free space for surgeon comfort, and a dedicated dual-display mobile viewing cart with live and reference image comparison.",
+    features: [
+      "High-frequency 40kHz X-ray generator with intelligent low-dose pulsed fluoroscopy",
+      "Counter-balanced orbital C-arm with 130° orbital rotation and 400mm horizontal travel",
+      "Dedicated mobile workstation trolley with twin anti-glare medical LCD monitors",
+      "Real-time digital image processing: recursive noise reduction, edge enhancement, and cine-loop memory",
+      "Foot switch dual-pedal exposure control and laser targeting pointer for precise positioning"
+    ],
+    specifications: {
+      material: "Heavy-Duty Hospital Chassis with Smooth Anti-Static Swivel Castors",
+      finish: "Electrostatic Clinical Powder Coat with Sealed Cable Ducts",
+      length: "C-Arm Gantry: 185 cm × 82 cm × 170 cm",
+      sterilization: "Complete Sterile Surgical Draping Compatible",
+      grade: "Operating Room Trauma & Orthopedic Grade",
+      jawType: "High-Resolution Image Intensifier / Flat Panel Detector"
+    },
+    suitableFor: ["Orthopedic Surgery", "Trauma Care", "Spine Surgery", "Urology & Pain Management"],
+    featured: true,
+    imageAlt: "Mobile Digital C-Arm Surgical Fluoroscopy unit in clean hospital operating room",
+    imageUrl: "/products/mobile_c_arm_surgical_suite.jpg"
+  },
+  {
+    id: "biomedical-calibration-workstation",
+    name: "Precision Biomedical Dynamic Calibration & Preset Workstation",
+    category: "Biomedical Systems & Calibration",
+    categoryId: "medical-systems",
+    shortDescription: "Microprocessor-controlled biomedical dynamic presetting, balancing, and calibration workstation with digital telemetry.",
+    fullDescription: "Engineered for biomedical engineering departments, medical equipment service centers, and surgical instrument maintenance facilities. Features sub-micron optical measuring sensors, dynamic balancing spindle, high-contrast touchscreen terminal, integrated thermal report printer, and comprehensive instrument asset management database.",
+    features: [
+      "High-precision optical vision system with edge detection algorithms for surgical tool inspection",
+      "Dynamic balancing console with laser-guided correction indication",
+      "Industrial touch-terminal with custom biomedical calibration suite and barcode scanner",
+      "Integrated high-speed test report printer for hospital accreditation and quality compliance",
+      "Heavy vibration-damped structural base ensuring rock-solid measurement repeatability"
+    ],
+    specifications: {
+      material: "Vibration-Damped Solid Polymer Composite and Anodized Aluminum",
+      finish: "Industrial Cleanroom Chemical-Resistant Coating",
+      length: "Main Column: 175 cm × 60 cm × 75 cm; Companion Trolley: 110 cm × 55 cm",
+      sterilization: "External Clean Wipe Surface Protocol (ISO 13485 Compliant)",
+      grade: "Hospital Biomedical Engineering Calibration Depot Tier",
+      jawType: "Universal Multi-Tool Clamping Mandrel"
+    },
+    suitableFor: ["Biomedical Engineering Labs", "Hospital Maintenance Departments", "Instrument Quality Audits"],
+    featured: true,
+    imageAlt: "Biomedical dynamic calibration and tool presetter workstation with digital touch screen",
+    imageUrl: "/products/biomedical_calibration_workstation.jpg"
+  },
   {
     id: "metzenbaum-scissors-tc",
     name: "Metzenbaum Dissecting Scissors (TC)",

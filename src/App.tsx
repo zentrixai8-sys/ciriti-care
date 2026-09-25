@@ -3,8 +3,10 @@ import Lenis from 'lenis';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { TrustStrip } from './components/TrustStrip';
+import { ClientsPartnersCarousel } from './components/ClientsPartnersCarousel';
 import { CategoriesSection } from './components/CategoriesSection';
 import { ProductShowcase } from './components/ProductShowcase';
+import { ProductsPage } from './components/ProductsPage';
 import { SurgicalTrayBuilder } from './components/SurgicalTrayBuilder';
 import { MetallurgyLab } from './components/MetallurgyLab';
 import { ProductDetailModal } from './components/ProductDetailModal';
@@ -23,6 +25,7 @@ import { TrayDrawer, TrayItem } from './components/TrayDrawer';
 import { Instrument } from './data/instrumentsData';
 
 export default function App() {
+  const [currentPage, setCurrentPage] = useState<'home' | 'products'>('home');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Instrument | null>(null);
   const [enquiryProductName, setEnquiryProductName] = useState<string>('');
@@ -36,13 +39,14 @@ export default function App() {
   // Luxury Smooth Scroll Engine
   useEffect(() => {
     const lenis = new Lenis({
-      duration: 1.25,
+      duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.6,
+      wheelMultiplier: 1.0,
+      touchMultiplier: 1.8,
+      infinite: false,
     });
     lenisRef.current = lenis;
 
@@ -53,8 +57,25 @@ export default function App() {
     }
     animId = requestAnimationFrame(raf);
 
+    // Global Smooth Anchor Navigation
+    const handleAnchorClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const anchor = target.closest('a');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href');
+      if (href && href.startsWith('#') && href.length > 1) {
+        const targetEl = document.querySelector(href) as HTMLElement | null;
+        if (targetEl) {
+          e.preventDefault();
+          lenis.scrollTo(targetEl, { offset: -65, duration: 1.15 });
+        }
+      }
+    };
+    document.addEventListener('click', handleAnchorClick);
+
     return () => {
       cancelAnimationFrame(animId);
+      document.removeEventListener('click', handleAnchorClick);
       lenis.destroy();
       lenisRef.current = null;
     };
@@ -73,30 +94,54 @@ export default function App() {
     if (productName) {
       setEnquiryProductName(productName);
     }
-    const enquiryEl = document.getElementById('enquiry');
-    smoothScrollToElement(enquiryEl);
+    if (currentPage !== 'home') {
+      setCurrentPage('home');
+      setTimeout(() => {
+        const enquiryEl = document.getElementById('enquiry');
+        smoothScrollToElement(enquiryEl);
+      }, 150);
+    } else {
+      const enquiryEl = document.getElementById('enquiry');
+      smoothScrollToElement(enquiryEl);
+    }
   };
 
   const handleExploreProducts = () => {
-    const productsEl = document.getElementById('products');
-    smoothScrollToElement(productsEl);
+    setCurrentPage('products');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenTrayBuilder = () => {
-    const trayEl = document.getElementById('tray-builder');
-    smoothScrollToElement(trayEl);
+    if (currentPage !== 'home') {
+      setCurrentPage('home');
+      setTimeout(() => {
+        const trayEl = document.getElementById('tray-builder');
+        smoothScrollToElement(trayEl);
+      }, 150);
+    } else {
+      const trayEl = document.getElementById('tray-builder');
+      smoothScrollToElement(trayEl);
+    }
   };
 
   const handleSelectCategory = (categoryId: string | null) => {
     setSelectedCategoryId(categoryId);
-    const productsEl = document.getElementById('products');
-    smoothScrollToElement(productsEl);
+    setCurrentPage('products');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleProductEnquiry = (product: Instrument) => {
     setEnquiryProductName(`${product.name} (${product.category})`);
-    const enquiryEl = document.getElementById('enquiry');
-    smoothScrollToElement(enquiryEl);
+    if (currentPage !== 'home') {
+      setCurrentPage('home');
+      setTimeout(() => {
+        const enquiryEl = document.getElementById('enquiry');
+        smoothScrollToElement(enquiryEl);
+      }, 150);
+    } else {
+      const enquiryEl = document.getElementById('enquiry');
+      smoothScrollToElement(enquiryEl);
+    }
   };
 
   const handleAddToTray = (product: Instrument) => {
@@ -140,64 +185,94 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 selection:bg-cyan-600 selection:text-white">
       {/* Sticky Top Navigation Bar */}
       <Navbar
+        currentPage={currentPage}
+        onNavigate={(page) => {
+          setCurrentPage(page);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onOpenEnquiry={() => handleOpenEnquiry()}
         onOpenTrayDrawer={() => setIsTrayDrawerOpen(true)}
         trayItemsCount={totalTrayCount}
       />
 
       <main className="flex-1">
-        {/* Hero Section with Interactive Finish & Specimen Inspector */}
-        <Hero
-          onOpenEnquiry={() => handleOpenEnquiry()}
-          onExploreProducts={handleExploreProducts}
-          onOpenTrayBuilder={handleOpenTrayBuilder}
-        />
+        {currentPage === 'products' ? (
+          /* ── DEDICATED PRODUCTS PAGE (POPULAR PAINTS /PRODUCTS REPLICA) ── */
+          <ProductsPage
+            initialCategoryId={selectedCategoryId}
+            onBackToHome={() => {
+              setCurrentPage('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onViewDetails={(product) => setSelectedProduct(product)}
+            onEnquireNow={handleProductEnquiry}
+            onAddToTray={handleAddToTray}
+            trayProductIds={trayItems.map((i) => i.instrument.id)}
+          />
+        ) : (
+          /* ── HOME PAGE VIEW ── */
+          <>
+            {/* Hero Section */}
+            <Hero
+              onOpenEnquiry={() => handleOpenEnquiry()}
+              onExploreProducts={handleExploreProducts}
+              onOpenTrayBuilder={handleOpenTrayBuilder}
+            />
 
-        {/* Clinical Trust Strip */}
-        <TrustStrip />
+            {/* Clinical Trust Strip */}
+            <TrustStrip />
 
-        {/* 10 Surgical Product Categories */}
-        <CategoriesSection onSelectCategory={handleSelectCategory} />
+            {/* Popular Paints Replica: Trusted Clients & Global Partners Carousel */}
+            <ClientsPartnersCarousel />
 
-        {/* Featured Products Showcase with Hostinger-style Tabs, Search & Pagination */}
-        <ProductShowcase
-          selectedCategoryId={selectedCategoryId}
-          onSelectCategory={setSelectedCategoryId}
-          onViewDetails={(product) => setSelectedProduct(product)}
-          onEnquireNow={handleProductEnquiry}
-          onAddToTray={handleAddToTray}
-          trayProductIds={trayItems.map((i) => i.instrument.id)}
-        />
+            {/* Popular Paints Sticky Card Deck */}
+            <CategoriesSection onSelectCategory={handleSelectCategory} />
 
-        {/* Custom Order Callout & Direct Dispatch Banner */}
-        <CustomOrderBanner
-          onOpenEnquiry={handleOpenEnquiry}
-          onOpenTrayBuilder={handleOpenTrayBuilder}
-        />
+            {/* Discover All Products Section with Transition Trigger */}
+            <ProductShowcase
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={setSelectedCategoryId}
+              onViewDetails={(product) => setSelectedProduct(product)}
+              onEnquireNow={handleProductEnquiry}
+              onAddToTray={handleAddToTray}
+              trayProductIds={trayItems.map((i) => i.instrument.id)}
+              onNavigateToProducts={() => {
+                setCurrentPage('products');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
 
-        {/* Interactive Surgical Tray Configurator */}
-        <SurgicalTrayBuilder onOpenEnquiry={handleOpenEnquiry} />
+            {/* Custom Order Callout & Direct Dispatch Banner */}
+            <CustomOrderBanner
+              onOpenEnquiry={handleOpenEnquiry}
+              onOpenTrayBuilder={handleOpenTrayBuilder}
+            />
 
-        {/* Surgical Metallurgy & Autoclave Stress Benchmark Lab */}
-        <MetallurgyLab />
+            {/* Interactive Surgical Tray Configurator */}
+            <SurgicalTrayBuilder onOpenEnquiry={handleOpenEnquiry} />
 
-        {/* About Ciriti Care */}
-        <AboutSection />
+            {/* Surgical Metallurgy & Autoclave Stress Benchmark Lab */}
+            <MetallurgyLab />
 
-        {/* Why Ciriti Care & 6-Stage QC Timeline */}
-        <WhyCiritiCare />
+            {/* About Ciriti Care */}
+            <AboutSection />
 
-        {/* How It Works */}
-        <HowItWorks onStartEnquiry={() => handleOpenEnquiry()} />
+            {/* Why Ciriti Care & 6-Stage QC Timeline */}
+            <WhyCiritiCare />
 
-        {/* Surgical Instruments FAQs (Hostinger Accordion Pattern) */}
-        <FAQSection />
+            {/* How It Works */}
+            <HowItWorks onStartEnquiry={() => handleOpenEnquiry()} />
 
-        {/* Customer Enquiry Section */}
-        <CustomerEnquirySection initialProductName={enquiryProductName} />
+            {/* Surgical Instruments FAQs */}
+            <FAQSection />
 
-        {/* Contact Section & Google Maps */}
-        <ContactSection />
+            {/* Customer Enquiry Section */}
+            <CustomerEnquirySection initialProductName={enquiryProductName} />
+
+            {/* Contact Section & Google Maps */}
+            <ContactSection />
+          </>
+        )}
       </main>
 
       {/* Premium Dark Footer */}
@@ -210,7 +285,7 @@ export default function App() {
       {/* Floating WhatsApp CTA */}
       <FloatingWhatsApp />
 
-      {/* Floating Clinical Procurement Assistant (Hostinger Agent Pattern) */}
+      {/* Floating Clinical Procurement Assistant */}
       <ProcurementAssistantWidget
         onOpenEnquiry={handleOpenEnquiry}
         onOpenTrayBuilder={handleOpenTrayBuilder}

@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Phone, Menu, X, ArrowRight, ShoppingBag, ShieldCheck, MapPin } from 'lucide-react';
+import { Phone, Menu, X, ArrowRight, ShoppingBag } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 interface NavbarProps {
+  currentPage?: 'home' | 'products';
+  onNavigate?: (page: 'home' | 'products') => void;
   onOpenEnquiry: (productName?: string) => void;
   onOpenTrayDrawer?: () => void;
   trayItemsCount?: number;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
+  currentPage = 'home',
+  onNavigate,
   onOpenEnquiry,
   onOpenTrayDrawer,
   trayItemsCount = 0,
@@ -26,54 +30,42 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   const navLinks = [
-    { label: 'Home', href: '#home' },
-    { label: 'Instruments', href: '#products' },
-    { label: 'OR Tray Builder', href: '#tray-builder' },
-    { label: 'Metallurgy Lab', href: '#metallurgy-lab' },
-    { label: 'Why Ciriti Care', href: '#why-us' },
-    { label: 'FAQs', href: '#faqs' },
-    { label: 'Contact', href: '#contact' },
+    { label: 'Home', href: '#home', page: 'home' },
+    { label: 'Clients & Partners', href: '#clients-partners', page: 'home' },
+    { label: 'Instruments', href: '#products', page: 'products' },
+    { label: 'OR Tray Builder', href: '#tray-builder', page: 'home' },
+    { label: 'Metallurgy Lab', href: '#metallurgy-lab', page: 'home' },
+    { label: 'Why Us', href: '#why-us', page: 'home' },
+    { label: 'Contact', href: '#contact', page: 'home' },
   ];
 
+  const handleLinkClick = (e: React.MouseEvent, link: { label: string; href: string; page?: string }) => {
+    if (link.page === 'home' && link.label === 'Home') {
+      e.preventDefault();
+      if (onNavigate) onNavigate('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (link.page === 'products') {
+      e.preventDefault();
+      if (onNavigate) onNavigate('products');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (currentPage === 'products') {
+      e.preventDefault();
+      if (onNavigate) onNavigate('home');
+      setTimeout(() => {
+        const el = document.querySelector(link.href);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    }
+  };
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-200">
-      {/* Top Clinical Assurance Micro-Strip */}
-      <div 
-        className={`bg-[#050d1a] border-b border-cyan-900/40 text-slate-400 text-[10px] font-mono transition-all duration-200 overflow-hidden ${
-          isScrolled ? 'max-h-0 opacity-0 py-0' : 'max-h-8 opacity-100 py-0.5 sm:py-1'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          <div className="flex items-center gap-3 sm:gap-5">
-            <div className="flex items-center gap-1 text-cyan-400">
-              <ShieldCheck className="w-3 h-3 text-cyan-400" />
-              <span className="font-semibold">DIN EN ISO 13485:2016</span>
-              <span className="hidden sm:inline text-slate-600">|</span>
-              <span className="hidden sm:inline text-slate-400">German Steel Standard</span>
-            </div>
-            <div className="hidden md:flex items-center gap-1 text-slate-400">
-              <MapPin className="w-2.5 h-2.5 text-cyan-400" />
-              <span>Raipur Hub · Direct Hospital Dispatch Across India</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <a
-              href={`tel:${BUSINESS_INFO.phone}`}
-              className="flex items-center gap-1 text-slate-300 hover:text-cyan-300 transition-colors"
-            >
-              <Phone className="w-2.5 h-2.5 text-cyan-400" />
-              <span>Surgeon Support: {BUSINESS_INFO.phone}</span>
-            </a>
-            <span className="hidden sm:inline text-slate-600">•</span>
-            <span className="hidden sm:inline-flex items-center gap-1 text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>24/7 OT Urgent RFQ</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
+    <header
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-out ${
+        currentPage === 'home' && !isScrolled && !mobileMenuOpen
+          ? '-translate-y-full opacity-0 pointer-events-none'
+          : 'translate-y-0 opacity-100 pointer-events-auto'
+      }`}
+    >
       {/* Main Ultra-Sleek Luxury Navigation Bar (Low Profile Height) */}
       <div 
         className={`transition-all duration-200 ${
@@ -84,61 +76,70 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
-            
-            {/* Brand Title Wordmark with Sleek Compact Emblem */}
+            {/* Brand Logo & Visiting Card Official Badging */}
             <a
               href="#home"
-              className="group flex items-center gap-2.5 text-white focus-visible:outline-2 focus-visible:outline-cyan-400 rounded-lg p-0.5 transition-all"
-              aria-label="Ciriti Care Home"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onNavigate) onNavigate('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer"
             >
-              <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 group-hover:scale-105 transition-transform duration-200">
-                <svg viewBox="0 0 44 44" fill="none" className="w-full h-full drop-shadow-[0_0_10px_rgba(6,182,212,0.35)]">
-                  <defs>
-                    <linearGradient id="navRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#0ea5e9" />
-                      <stop offset="100%" stopColor="#06b6d4" />
-                    </linearGradient>
-                    <linearGradient id="navStarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#38bdf8" />
-                      <stop offset="100%" stopColor="#0284c7" />
-                    </linearGradient>
-                  </defs>
-                  <circle cx="22" cy="22" r="20" stroke="url(#navRingGrad)" strokeWidth="1.8" opacity="0.9" />
-                  <circle cx="22" cy="22" r="16.5" stroke="#06b6d4" strokeWidth="0.6" strokeDasharray="2 2" opacity="0.6" />
-                  <path d="M22 7 L26.5 17.5 L37 22 L26.5 26.5 L22 37 L17.5 26.5 L7 22 L17.5 17.5 Z" fill="url(#navStarGrad)" />
-                  <path d="M22 12 L24.8 19.2 L32 22 L24.8 24.8 L22 32 L19.2 24.8 L12 22 L19.2 19.2 Z" fill="#ffffff" opacity="0.9" />
-                  <circle cx="22" cy="22" r="2.8" fill="#f59e0b" stroke="#ffffff" strokeWidth="0.8" />
+              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
+              <div className="relative flex items-center shrink-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-red-600 to-rose-700 border-2 border-white/90 shadow-md flex items-center justify-center text-white font-['Outfit'] font-black text-sm tracking-tighter group-hover:scale-105 transition-transform">
+                  Cc
+                </div>
+                {/* Micro ECG pulse icon beside badge */}
+                <svg className="w-5 h-4 text-red-500 -ml-1 stroke-current fill-none stroke-2 hidden sm:block" viewBox="0 0 24 16">
+                  <path d="M0 8h5l2.5-6 3 12 3-8 2 4 2.5-2H24" />
                 </svg>
               </div>
 
               <div className="flex flex-col">
                 <div className="flex items-baseline gap-1 leading-none">
                   <span className="font-['Outfit'] font-black text-base sm:text-lg tracking-wider text-white">
-                    CIRITI
+                    CRITI
                   </span>
-                  <span className="font-['Outfit'] font-extrabold text-base sm:text-lg tracking-wider text-cyan-400 flex items-center">
+                  <span className="font-['Outfit'] font-extrabold text-base sm:text-lg tracking-wider text-red-500 flex items-center">
                     CARE
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 ml-1 shadow-[0_0_8px_#06b6d4] animate-pulse" />
                   </span>
                 </div>
-                <span className="font-mono text-[7.5px] tracking-[0.2em] text-slate-400 uppercase font-semibold">
-                  SURGICAL INSTRUMENTS · RAIPUR
+                <span className="font-mono text-[7px] sm:text-[7.5px] tracking-[0.16em] text-slate-400 uppercase font-semibold">
+                  MEDICAL EQUIPMENTS · RAIPUR & BILASPUR
                 </span>
               </div>
             </a>
 
             {/* Desktop Navigation Links (Compact & Crisp) */}
-            <nav className="hidden lg:flex items-center gap-5 text-xs font-medium text-slate-300">
-              {navLinks.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className="relative py-1 text-slate-300 hover:text-cyan-400 transition-colors group/nav"
-                >
-                  <span>{link.label}</span>
-                  <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-200 group-hover/nav:w-full rounded-full" />
-                </a>
-              ))}
+            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs font-medium text-slate-300">
+              {navLinks.map((link) => {
+                const isActive =
+                  (link.label === 'Home' && currentPage === 'home') ||
+                  (link.label === 'Instruments' && currentPage === 'products');
+
+                return (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    onClick={(e) => handleLinkClick(e, link)}
+                    className={`relative py-1 transition-colors group/nav ${
+                      isActive ? 'text-amber-400 font-bold' : 'text-slate-300 hover:text-cyan-400'
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    <span
+                      className={`absolute bottom-0 left-0 h-0.5 rounded-full transition-all duration-200 ${
+                        isActive
+                          ? 'w-full bg-amber-400'
+                          : 'w-0 bg-gradient-to-r from-cyan-400 to-blue-500 group-hover/nav:w-full'
+                      }`}
+                    />
+                  </a>
+                );
+              })}
             </nav>
 
             {/* Action CTAs (Low-Profile Compact Height) */}
@@ -160,24 +161,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
-              {/* Direct WhatsApp RFQ Pill */}
-              <a
-                href={BUSINESS_INFO.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 hover:text-white bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 px-2.5 py-1 rounded-lg transition-all"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                <span>WhatsApp RFQ</span>
-              </a>
-
-              {/* Compact Primary Quote Button */}
+              {/* Direct Enquiry Button (Popular Paints Amber Accent) */}
               <button
                 onClick={() => onOpenEnquiry()}
-                className="doctor-ratchet-action inline-flex items-center gap-1.5 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg shadow-md shadow-cyan-950/30 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
+                className="doctor-ratchet-action inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-1.5 rounded-lg shadow-md shadow-amber-500/20 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
               >
                 <span>Request Quote</span>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-950" />
+                <ArrowRight className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
               </button>
 
               {/* Mobile Hamburger Toggle */}
@@ -198,7 +188,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <a
                   key={link.label}
                   href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={(e) => {
+                    setMobileMenuOpen(false);
+                    handleLinkClick(e, link);
+                  }}
                   className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
                 >
                   {link.label}
@@ -218,7 +211,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setMobileMenuOpen(false);
                     onOpenEnquiry();
                   }}
-                  className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs text-center shadow-md cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs text-center shadow-md cursor-pointer"
                 >
                   Request Official Hospital RFQ
                 </button>
