@@ -129,8 +129,30 @@ const DECK_ITEMS: ProductDeckItem[] = [
   },
 ];
 
+import scalpelImg from '../assets/images/surgical_scalpel_handles_1790249797766.jpg';
+
 export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCategory }) => {
   const [activeMobileIndex, setActiveMobileIndex] = useState(0);
+  const [activeCategoryId, setActiveCategoryId] = useState<string>(CATEGORIES[0].id);
+
+  const activeCategory = CATEGORIES.find(c => c.id === activeCategoryId) || CATEGORIES[0];
+
+  const getCategoryMedia = (id: string) => {
+    switch (id) {
+      case 'surgical-instruments': return scalpelImg;
+      case 'operating-instruments': return trayImg;
+      case 'scissors': return scissorsImg;
+      case 'forceps': return forcepsImg;
+      case 'retractors': return retractorImg;
+      case 'needle-holders': return needleHolderImg;
+      case 'surgical-clamps': return clampsImg;
+      case 'instrument-sets': return trayImg;
+      case 'medical-accessories': return trayImg;
+      case 'other-healthcare-instruments': return forcepsImg;
+      case 'medical-systems': return otSuiteImg;
+      default: return scalpelImg;
+    }
+  };
 
   const handlePrevMobile = () => {
     setActiveMobileIndex((prev) => (prev > 0 ? prev - 1 : DECK_ITEMS.length - 1));
@@ -334,55 +356,175 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
           </div>
         </div>
 
-        {/* Quick Grid of All 10 Surgical Classifications Below Deck */}
-        <div className="mt-20 pt-12 border-t border-slate-200">
+        {/* ── INTERACTIVE OPERATING THEATER CLASSIFICATIONS SHOWCASE ── */}
+        <div className="mt-24 pt-14 border-t border-slate-200">
+          
+          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
             <div>
-              <h4 className="text-lg font-bold text-slate-900 font-display">
-                All Operating Theater Classifications (10 Categories)
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-500">
-                Click any surgical category tag to jump straight into the live interactive catalog.
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-mono uppercase tracking-wider mb-2">
+                <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
+                <span>Complete Hospital Inventory Architecture</span>
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
+                All Operating Theater Classifications (11 Categories)
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                Select any surgical category below to preview its engineering specs, active inventory, and clinical applications.
               </p>
             </div>
+
             <a
               href="#products"
               onClick={(e) => {
                 e.preventDefault();
-                onSelectCategory(CATEGORIES[0].id);
+                onSelectCategory(activeCategory.id);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-white bg-slate-900 hover:bg-cyan-700 px-4 py-2.5 rounded-xl shadow-sm transition-all self-start sm:self-auto"
             >
-              <span>View Full 400+ Instruments Catalogue</span>
+              <span>View Full 400+ Catalog</span>
               <ChevronRight className="w-4 h-4" />
             </a>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-            {CATEGORIES.map((cat, idx) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSelectCategory(cat.id)}
-                className="group p-3.5 text-left rounded-xl bg-slate-50 border border-slate-200/80 hover:border-cyan-500/80 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="font-mono text-[10px] text-slate-400 font-bold">
-                    {(idx + 1).toString().padStart(2, '0')}
+          {/* Master Interactive Category Showcase Stage */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden mb-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
+              
+              {/* Left Side: High-Res Category Visual Stage */}
+              <div className="lg:col-span-6 bg-slate-100/80 p-6 sm:p-10 flex flex-col items-center justify-center relative border-b lg:border-b-0 lg:border-r border-slate-200 min-h-[320px] sm:min-h-[400px]">
+                
+                {/* Category Number Watermark */}
+                <div className="absolute top-4 left-6 z-10 flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-cyan-800 bg-white/90 border border-slate-200 px-2.5 py-1 rounded-md shadow-2xs">
+                    CATEGORY {((CATEGORIES.findIndex(c => c.id === activeCategoryId) + 1)).toString().padStart(2, '0')} / 11
                   </span>
-                  <span className="text-[10px] font-mono text-cyan-800 bg-cyan-50 px-1.5 py-0.5 rounded border border-cyan-100 font-semibold">
-                    {cat.instrumentCount}+
+                  <span className="text-xs font-mono text-slate-600 bg-white/90 border border-slate-200 px-2.5 py-1 rounded-md shadow-2xs">
+                    {activeCategory.instrumentCount}+ Verified SKUs
                   </span>
                 </div>
-                <div className="text-xs font-bold text-slate-800 group-hover:text-cyan-700 transition-colors line-clamp-1">
-                  {cat.name}
+
+                {/* Main Photo Card */}
+                <div className="relative w-full max-w-md aspect-4/3 rounded-2xl overflow-hidden shadow-lg bg-white border border-slate-200 group">
+                  <img
+                    src={getCategoryMedia(activeCategory.id)}
+                    alt={activeCategory.name}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent pointer-events-none" />
+                  
+                  {/* Floating Overlay Badge on Image */}
+                  <div className="absolute bottom-4 left-4 right-4 text-white">
+                    <div className="text-xs font-mono text-cyan-300 font-semibold uppercase tracking-wider">
+                      Operating Theater Standard
+                    </div>
+                    <div className="text-lg font-bold text-white font-display">
+                      {activeCategory.name}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">
-                  {cat.featuredInstrument}
+
+              </div>
+
+              {/* Right Side: Category Technical Details & Action */}
+              <div className="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-between bg-white">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded-md border border-cyan-200 mb-3">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Hospital Procurement Grade</span>
+                  </div>
+
+                  <h4 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
+                    {activeCategory.name}
+                  </h4>
+
+                  <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+                    {activeCategory.description}
+                  </p>
+
+                  {/* Featured Instruments Strip */}
+                  <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div className="text-[11px] font-mono text-slate-500 uppercase tracking-wider mb-1.5 font-semibold">
+                      Featured Instruments Included:
+                    </div>
+                    <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                      {activeCategory.featuredInstrument}
+                    </div>
+                  </div>
+
+                  {/* Quick Metallurgy & QC Specs */}
+                  <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/60">
+                      <span className="text-[10px] font-mono text-slate-500 block">Sterilization Standard:</span>
+                      <span className="font-semibold text-slate-800">500+ Autoclave Cycles</span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/60">
+                      <span className="text-[10px] font-mono text-slate-500 block">Machining Tolerance:</span>
+                      <span className="font-semibold text-cyan-700">±0.02 mm Sub-Micron</span>
+                    </div>
+                  </div>
                 </div>
-              </button>
-            ))}
+
+                {/* Bottom Direct CTA */}
+                <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <span className="text-xs font-mono text-slate-500">
+                    {activeCategory.instrumentCount} Products Available for Dispatch
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCategory(activeCategory.id)}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-semibold shadow-md transition-all active:scale-95"
+                  >
+                    <span>Browse All {activeCategory.name}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
           </div>
+
+          {/* Interactive Category Selector Pills Underneath */}
+          <div>
+            <div className="text-xs font-mono text-slate-500 uppercase tracking-wider font-semibold mb-3">
+              Select Category To Preview:
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+              {CATEGORIES.map((cat, idx) => {
+                const isSelected = activeCategoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveCategoryId(cat.id)}
+                    className={`p-3 text-left rounded-2xl border transition-all flex flex-col justify-between ${
+                      isSelected
+                        ? 'bg-slate-900 border-slate-900 text-white shadow-lg scale-[1.02] ring-2 ring-cyan-400/40'
+                        : 'bg-white border-slate-200/90 text-slate-700 hover:border-cyan-500/60 hover:bg-cyan-50/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`font-mono text-[10px] font-bold ${isSelected ? 'text-cyan-300' : 'text-slate-400'}`}>
+                        {(idx + 1).toString().padStart(2, '0')}
+                      </span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold ${
+                        isSelected ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/40' : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {cat.instrumentCount}+
+                      </span>
+                    </div>
+
+                    <div className={`text-xs font-bold line-clamp-1 ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                      {cat.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
         </div>
 
       </div>

@@ -259,7 +259,7 @@ export default function App() {
             <AboutSection />
 
             {/* Why Ciriti Care & 6-Stage QC Timeline */}
-            <WhyCiritiCare />
+            <WhyCiritiCare onOpenEnquiry={() => handleOpenEnquiry()} />
 
             {/* How It Works */}
             <HowItWorks onStartEnquiry={() => handleOpenEnquiry()} />
