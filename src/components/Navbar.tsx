@@ -32,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinks = [
     { label: 'Home', href: '#home', page: 'home' },
     { label: 'Cvent 3D', href: '#cvent-3d-showcase', page: 'home' },
-    { label: 'Instruments', href: '#products', page: 'products' },
+    { label: 'Products', href: '#products', page: 'products' },
     { label: 'OR Tray Builder', href: '#tray-builder', page: 'home' },
     { label: 'Metallurgy Lab', href: '#metallurgy-lab', page: 'home' },
     { label: 'Why Us', href: '#why-us', page: 'home' },
@@ -116,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {navLinks.map((link) => {
                 const isActive =
                   (link.label === 'Home' && currentPage === 'home') ||
-                  (link.label === 'Instruments' && currentPage === 'products');
+                  (link.label === 'Products' && currentPage === 'products');
 
                 return (
                   <a
