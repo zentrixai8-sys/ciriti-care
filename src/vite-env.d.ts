@@ -24,3 +24,14 @@ declare module '*.webp' {
   const src: string;
   export default src;
 }
+
+import 'react';
+
+declare module 'react' {
+  namespace JSX {
+    interface IntrinsicElements {
+      'model-viewer': any;
+    }
+  }
+}
+

@@ -305,74 +305,152 @@ interface ClientsPartnersCarouselProps {
 }
 
 export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = ({ onSelectBrand }) => {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [isPaused, setIsPaused] = useState(false);
-  const isPausedRef = useRef(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Sync ref for animation frame callback
-  useEffect(() => {
-    isPausedRef.current = isPaused;
-  }, [isPaused]);
+  // High-precision float positions (prevents DOM scrollLeft integer truncation)
+  const currentPosRef = useRef(0);
+  const targetPosRef = useRef(0);
+  const isAutoScrollingRef = useRef(true);
+  const isHoveredRef = useRef(false);
+  const singleSetWidthRef = useRef(0);
 
-  // Triple the items for continuous seamless loop without end
+  // Drag / swipe gesture state
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartPosRef = useRef(0);
+  const hasDraggedRef = useRef(false);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Triple items for continuous seamless loop without end
   const displayItems = React.useMemo(() => [
     ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set1-${item.id}` })),
     ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set2-${item.id}` })),
     ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set3-${item.id}` })),
   ], []);
 
-  // Continuous Smooth Auto-Scroll with seamless infinite loop
+  // Compute exact repetition width
+  const updateMetrics = useCallback(() => {
+    if (!trackRef.current) return;
+    const children = trackRef.current.children;
+    const count = CLIENT_PARTNERS.length;
+    if (children.length > count) {
+      const first = children[0] as HTMLElement;
+      const nextSetFirst = children[count] as HTMLElement;
+      if (first && nextSetFirst) {
+        singleSetWidthRef.current = nextSetFirst.offsetLeft - first.offsetLeft;
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
+    updateMetrics();
+    window.addEventListener('resize', updateMetrics);
+    return () => window.removeEventListener('resize', updateMetrics);
+  }, [updateMetrics]);
 
-    // Guarantee starting from the very first brand (FUJIFILM)
-    el.scrollLeft = 0;
-
+  // Butter-Smooth 60/120fps GPU Animation Loop
+  useEffect(() => {
     let animId: number;
     let lastTime = performance.now();
-    const speed = 0.048; // Smooth, legible auto-scroll speed (~48px/s)
+    const speed = 0.65; // ~40px per second, ultra-smooth & legible
 
     const step = (time: number) => {
       const dt = Math.min(time - lastTime, 100);
       lastTime = time;
 
-      if (!isPausedRef.current && el) {
-        el.scrollLeft += dt * speed;
+      // Recalculate metrics if zero initially
+      if (singleSetWidthRef.current === 0) {
+        updateMetrics();
+      }
 
-        const singleSetWidth = el.scrollWidth / 3;
-        if (singleSetWidth > 0) {
-          if (el.scrollLeft >= singleSetWidth) {
-            el.scrollLeft -= singleSetWidth;
-          } else if (el.scrollLeft < 0) {
-            el.scrollLeft += singleSetWidth;
+      const setWidth = singleSetWidthRef.current;
+
+      if (!isDraggingRef.current) {
+        if (!isHoveredRef.current) {
+          const diff = targetPosRef.current - currentPosRef.current;
+          if (Math.abs(diff) > 0.4) {
+            // Eased glide toward target (when arrows or swipe triggered)
+            currentPosRef.current += diff * 0.085;
+          } else {
+            currentPosRef.current = targetPosRef.current;
+            if (isAutoScrollingRef.current) {
+              // High-precision subpixel continuous scroll
+              const delta = speed * (dt / 16.67);
+              currentPosRef.current += delta;
+              targetPosRef.current = currentPosRef.current;
+            }
           }
         }
+      }
+
+      // Seamless infinite loop wrapping
+      if (setWidth > 0) {
+        if (currentPosRef.current >= setWidth) {
+          currentPosRef.current -= setWidth;
+          targetPosRef.current -= setWidth;
+        } else if (currentPosRef.current < 0) {
+          currentPosRef.current += setWidth;
+          targetPosRef.current += setWidth;
+        }
+      }
+
+      // Apply transform directly to GPU compositor
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(-${currentPosRef.current}px, 0, 0)`;
       }
 
       animId = requestAnimationFrame(step);
     };
 
     animId = requestAnimationFrame(step);
-
     return () => {
       cancelAnimationFrame(animId);
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     };
-  }, []);
+  }, [updateMetrics]);
 
+  // Smooth arrow jump with gentle ease-out glide
   const handleScroll = (direction: 'left' | 'right') => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const singleSetWidth = el.scrollWidth / 3;
-    const scrollAmount = direction === 'left' ? -300 : 300;
+    const shift = window.innerWidth < 640 ? 260 : 380;
+    const delta = direction === 'right' ? shift : -shift;
 
-    if (direction === 'left' && el.scrollLeft <= 50) {
-      el.scrollLeft += singleSetWidth;
-    } else if (direction === 'right' && el.scrollLeft >= singleSetWidth * 2 - 50) {
-      el.scrollLeft -= singleSetWidth;
+    isAutoScrollingRef.current = false;
+    targetPosRef.current = currentPosRef.current + delta;
+
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => {
+      isAutoScrollingRef.current = true;
+    }, 2200);
+  };
+
+  // Drag and swipe gestures
+  const handlePointerDown = (e: React.PointerEvent) => {
+    isDraggingRef.current = true;
+    hasDraggedRef.current = false;
+    dragStartXRef.current = e.clientX;
+    dragStartPosRef.current = currentPosRef.current;
+    isAutoScrollingRef.current = false;
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingRef.current) return;
+    const deltaX = e.clientX - dragStartXRef.current;
+    if (Math.abs(deltaX) > 5) {
+      hasDraggedRef.current = true;
     }
+    currentPosRef.current = dragStartPosRef.current - deltaX;
+    targetPosRef.current = currentPosRef.current;
+  };
 
-    el.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+  const handlePointerUp = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => {
+      isAutoScrollingRef.current = true;
+    }, 2000);
   };
 
   return (
@@ -386,13 +464,13 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
           </h3>
         </div>
 
-        {/* ── CAROUSEL WITH LEFT & RIGHT ARROWS (Arrows outside cards to prevent overlapping the first card) ── */}
+        {/* ── CAROUSEL WITH LEFT & RIGHT ARROWS ── */}
         <div
-          className="relative flex items-center gap-2 sm:gap-4"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
+          className="relative flex items-center gap-2 sm:gap-4 select-none"
+          onMouseEnter={() => { isHoveredRef.current = true; }}
+          onMouseLeave={() => { isHoveredRef.current = false; }}
+          onTouchStart={() => { isHoveredRef.current = true; }}
+          onTouchEnd={() => { isHoveredRef.current = false; }}
         >
           {/* Left Navigation Arrow */}
           <button
@@ -404,40 +482,58 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
             <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
           </button>
 
-          {/* Cards Track Container */}
+          {/* Cards Track Container with Edge Gradient Fades */}
           <div
-            ref={scrollContainerRef}
-            className="flex-1 flex items-center gap-4 sm:gap-5 overflow-x-auto py-5 px-1 -my-2 scrollbar-none"
-            style={{
-              scrollbarWidth: 'none',
-              msOverflowStyle: 'none',
-            }}
+            ref={containerRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="relative flex-1 overflow-hidden py-5 px-1 -my-2 cursor-grab active:cursor-grabbing touch-pan-y"
           >
-            {displayItems.map((item) => (
-              <div
-                key={item.uniqueKey}
-                onClick={() => {
-                  if (onSelectBrand) onSelectBrand(item.id);
-                }}
-                className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
-                title={`${item.name} - ${item.tagline || ''}`}
-              >
-                {/* ── Glossy Light Beam Sweep on Hover ── */}
-                <div className="pointer-events-none absolute inset-0 -translate-x-[160%] group-hover:translate-x-[160%] transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-12 z-10" />
+            {/* Left Edge Soft Fade */}
+            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-white via-white/80 to-transparent z-10" />
 
-                {/* ── Dynamic Logo with Spring Motion & Levitation Float on Hover ── */}
-                <div className="logo-motion-inner w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
-                  {item.renderLogo()}
-                </div>
+            {/* Hardware-Accelerated Sliding Track */}
+            <div
+              ref={trackRef}
+              className="flex items-center gap-4 sm:gap-5 will-change-transform"
+              style={{
+                willChange: 'transform',
+                backfaceVisibility: 'hidden',
+              }}
+            >
+              {displayItems.map((item) => (
+                <div
+                  key={item.uniqueKey}
+                  onClick={() => {
+                    if (!hasDraggedRef.current && onSelectBrand) {
+                      onSelectBrand(item.id);
+                    }
+                  }}
+                  className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
+                  title={`${item.name} - ${item.tagline || ''}`}
+                >
+                  {/* ── Glossy Light Beam Sweep on Hover ── */}
+                  <div className="pointer-events-none absolute inset-0 -translate-x-[160%] group-hover:translate-x-[160%] transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-12 z-10" />
 
-                {/* ── Micro Animated Status Badge with Motion Slide-Up ── */}
-                <div className="absolute bottom-1.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 ease-out flex items-center justify-center pointer-events-none z-10">
-                  <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50/95 text-amber-700 border border-amber-300/80 shadow-xs whitespace-nowrap">
-                    {item.tagline || (item.category === 'partner' ? '★ Authorised Partner' : 'Official Hospital Client')}
-                  </span>
+                  {/* ── Dynamic Logo with Spring Motion & Levitation Float on Hover ── */}
+                  <div className="logo-motion-inner w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
+                    {item.renderLogo()}
+                  </div>
+
+                  {/* ── Micro Animated Status Badge with Motion Slide-Up ── */}
+                  <div className="absolute bottom-1.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 ease-out flex items-center justify-center pointer-events-none z-10">
+                    <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50/95 text-amber-700 border border-amber-300/80 shadow-xs whitespace-nowrap">
+                      {item.tagline || (item.category === 'partner' ? '★ Authorised Partner' : 'Official Hospital Client')}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+
+            {/* Right Edge Soft Fade */}
+            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-white via-white/80 to-transparent z-10" />
           </div>
 
           {/* Right Navigation Arrow */}

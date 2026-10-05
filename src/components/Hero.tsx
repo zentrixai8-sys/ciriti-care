@@ -510,7 +510,8 @@ export const Hero: React.FC<HeroProps> = ({
 
           {/* Stats Row: 450+ Hospitals, 2,500+ Cycles, and Meet Tray Builder Pill */}
           <div className="row">
-            <div className="stats">
+            <div className="stats hero-stats-glass">
+              {/* Stat 1: 450+ OT Suites */}
               <div className="stat">
                 <span
                   className="hero-num l b sx"
@@ -518,21 +519,30 @@ export const Hero: React.FC<HeroProps> = ({
                 >
                   450+
                 </span>
-                <span
-                  className="hero-lbl l b sx"
+                <div
+                  className="hero-lbl l b sx hero-lbl-box"
                   style={{ ['--x' as any]: 295, ['--y' as any]: 73.2, ['--sx' as any]: 0.9634 }}
                 >
-                  OT Suites<br />
-                  Equipped<br />
-                  In CG
-                </span>
+                  <span className="hero-stat-badge">
+                    <span className="hero-pulse-dot" />
+                    CENTRAL INDIA
+                  </span>
+                  <span className="hero-lbl-main">
+                    OT Suites Equipped
+                  </span>
+                  <span className="hero-lbl-sub">
+                    In CG &amp; Across India
+                  </span>
+                </div>
               </div>
 
+              {/* Glowing Divider Slash */}
               <span
                 className="hero-slash l b"
                 style={{ ['--x' as any]: 418, ['--y' as any]: 76 }}
               />
 
+              {/* Stat 2: 2,500+ Autoclave Cycles */}
               <div className="stat">
                 <span
                   className="hero-num l b sx"
@@ -540,19 +550,26 @@ export const Hero: React.FC<HeroProps> = ({
                 >
                   2,500+
                 </span>
-                <span
-                  className="hero-lbl l b sx"
+                <div
+                  className="hero-lbl l b sx hero-lbl-box"
                   style={{ ['--x' as any]: 716, ['--y' as any]: 96.7, ['--sx' as any]: 0.9209 }}
                 >
-                  Autoclave<br />
-                  Cycles Certified
-                </span>
+                  <span className="hero-stat-badge hero-stat-badge-cyan">
+                    ★ ISO 13485 CERTIFIED
+                  </span>
+                  <span className="hero-lbl-main">
+                    Autoclave Cycles
+                  </span>
+                  <span className="hero-lbl-sub">
+                    Tested &amp; Hospital Proven
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Meet Tray Builder Pill */}
             <a
-              className="hero-meet l b r"
+              className="hero-meet l b r group select-none"
               style={{ ['--x' as any]: 59, ['--y' as any]: 66 }}
               href="#tray-builder"
               onClick={(e) => {
@@ -561,14 +578,29 @@ export const Hero: React.FC<HeroProps> = ({
                   onOpenTrayBuilder();
                 }
               }}
+              title="Interactive 3D Surgical Tray Builder & Customizer"
             >
-              <span className="hero-meet-lbl">Surgical Tray Builder</span>
-              <span className="hero-meet-knob">
-                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <span className="hero-thumb">
+                <span className="w-full h-full flex items-center justify-center bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white shadow-inner">
+                  <svg className="w-5 h-5 text-cyan-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                  </svg>
+                </span>
+              </span>
+              <div className="hero-meet-content flex flex-col justify-center text-left">
+                <span className="hero-meet-eyebrow">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
+                  3D CONFIGURATOR
+                </span>
+                <b className="hero-meet-title">Surgical Tray Builder</b>
+              </div>
+              <span className="hero-knob flex items-center justify-center">
+                <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300">
                   <path
                     d="M3 13 13 3M5.5 3H13v7.5"
-                    stroke="#fff"
-                    strokeWidth="1.8"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
