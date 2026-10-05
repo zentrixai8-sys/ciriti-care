@@ -31,7 +31,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navLinks = [
     { label: 'Home', href: '#home', page: 'home' },
-    { label: 'Clients & Partners', href: '#clients-partners', page: 'home' },
+    { label: 'Cvent 3D', href: '#cvent-3d-showcase', page: 'home' },
     { label: 'Instruments', href: '#products', page: 'products' },
     { label: 'OR Tray Builder', href: '#tray-builder', page: 'home' },
     { label: 'Metallurgy Lab', href: '#metallurgy-lab', page: 'home' },
@@ -60,19 +60,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-out ${
-        currentPage === 'home' && !isScrolled && !mobileMenuOpen
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-out ${currentPage === 'home' && !isScrolled && !mobileMenuOpen
           ? '-translate-y-full opacity-0 pointer-events-none'
           : 'translate-y-0 opacity-100 pointer-events-auto'
-      }`}
+        }`}
     >
       {/* Main Ultra-Sleek Luxury Navigation Bar (Low Profile Height) */}
-      <div 
-        className={`transition-all duration-200 ${
-          isScrolled
+      <div
+        className={`transition-all duration-200 ${isScrolled
             ? 'bg-[#071326]/95 backdrop-blur-xl border-b border-cyan-500/20 shadow-xl py-1.5'
             : 'bg-[#071326]/90 backdrop-blur-md border-b border-slate-800/80 py-2'
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
@@ -125,17 +123,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                     key={link.label}
                     href={link.href}
                     onClick={(e) => handleLinkClick(e, link)}
-                    className={`relative py-1 transition-colors group/nav ${
-                      isActive ? 'text-amber-400 font-bold' : 'text-slate-300 hover:text-cyan-400'
-                    }`}
+                    className={`relative py-1 transition-colors group/nav ${isActive ? 'text-amber-400 font-bold' : 'text-slate-300 hover:text-cyan-400'
+                      }`}
                   >
                     <span>{link.label}</span>
                     <span
-                      className={`absolute bottom-0 left-0 h-0.5 rounded-full transition-all duration-200 ${
-                        isActive
+                      className={`absolute bottom-0 left-0 h-0.5 rounded-full transition-all duration-200 ${isActive
                           ? 'w-full bg-amber-400'
                           : 'w-0 bg-gradient-to-r from-cyan-400 to-blue-500 group-hover/nav:w-full'
-                      }`}
+                        }`}
                     />
                   </a>
                 );
@@ -197,7 +193,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {link.label}
                 </a>
               ))}
-              
+
               <div className="pt-2.5 border-t border-slate-800/80 flex flex-col gap-2 px-2">
                 <a
                   href={`tel:${BUSINESS_INFO.phone}`}

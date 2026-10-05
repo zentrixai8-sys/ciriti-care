@@ -306,46 +306,73 @@ interface ClientsPartnersCarouselProps {
 
 export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = ({ onSelectBrand }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const isPausedRef = useRef(false);
 
-  const checkScrollBounds = useCallback(() => {
-    if (!scrollContainerRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
-    setCanScrollLeft(scrollLeft > 10);
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
-  }, []);
+  // Sync ref for animation frame callback
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
 
+  // Triple the items for continuous seamless loop without end
+  const displayItems = React.useMemo(() => [
+    ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set1-${item.id}` })),
+    ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set2-${item.id}` })),
+    ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set3-${item.id}` })),
+  ], []);
+
+  // Continuous Smooth Auto-Scroll with seamless infinite loop
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    el.addEventListener('scroll', checkScrollBounds, { passive: true });
-    checkScrollBounds();
-    return () => el.removeEventListener('scroll', checkScrollBounds);
-  }, [checkScrollBounds]);
 
-  // Smooth Auto-Play Motion (Popular Paints Carousel Momentum)
-  useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => {
-      if (!scrollContainerRef.current) return;
-      const el = scrollContainerRef.current;
-      const cardWidth = 205; // card + gap
-      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 20) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: cardWidth, behavior: 'smooth' });
+    // Guarantee starting from the very first brand (FUJIFILM)
+    el.scrollLeft = 0;
+
+    let animId: number;
+    let lastTime = performance.now();
+    const speed = 0.048; // Smooth, legible auto-scroll speed (~48px/s)
+
+    const step = (time: number) => {
+      const dt = Math.min(time - lastTime, 100);
+      lastTime = time;
+
+      if (!isPausedRef.current && el) {
+        el.scrollLeft += dt * speed;
+
+        const singleSetWidth = el.scrollWidth / 3;
+        if (singleSetWidth > 0) {
+          if (el.scrollLeft >= singleSetWidth) {
+            el.scrollLeft -= singleSetWidth;
+          } else if (el.scrollLeft < 0) {
+            el.scrollLeft += singleSetWidth;
+          }
+        }
       }
-    }, 3200);
 
-    return () => clearInterval(interval);
-  }, [isPaused]);
+      animId = requestAnimationFrame(step);
+    };
+
+    animId = requestAnimationFrame(step);
+
+    return () => {
+      cancelAnimationFrame(animId);
+    };
+  }, []);
 
   const handleScroll = (direction: 'left' | 'right') => {
-    if (!scrollContainerRef.current) return;
-    const scrollAmount = direction === 'left' ? -380 : 380;
-    scrollContainerRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const singleSetWidth = el.scrollWidth / 3;
+    const scrollAmount = direction === 'left' ? -300 : 300;
+
+    if (direction === 'left' && el.scrollLeft <= 50) {
+      el.scrollLeft += singleSetWidth;
+    } else if (direction === 'right' && el.scrollLeft >= singleSetWidth * 2 - 50) {
+      el.scrollLeft -= singleSetWidth;
+    }
+
+    el.scrollBy({ left: scrollAmount, behavior: 'smooth' });
   };
 
   return (
@@ -359,21 +386,20 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
           </h3>
         </div>
 
-        {/* ── CAROUSEL WITH LEFT & RIGHT ARROWS ── */}
+        {/* ── CAROUSEL WITH LEFT & RIGHT ARROWS (Arrows outside cards to prevent overlapping the first card) ── */}
         <div
-          className="relative flex items-center"
+          className="relative flex items-center gap-2 sm:gap-4"
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
         >
-          {/* Left Navigation Arrow (Popular Paints Style) */}
+          {/* Left Navigation Arrow */}
           <button
             type="button"
             onClick={() => handleScroll('left')}
-            disabled={!canScrollLeft}
             aria-label="Previous partners"
-            className={`absolute -left-2 sm:-left-5 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer ${
-              !canScrollLeft ? 'opacity-40 cursor-not-allowed' : 'opacity-100'
-            }`}
+            className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
           </button>
@@ -381,19 +407,19 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
           {/* Cards Track Container */}
           <div
             ref={scrollContainerRef}
-            className="flex items-center gap-4 sm:gap-5 overflow-x-auto py-6 px-6 sm:px-8 -my-2 scrollbar-none scroll-smooth snap-x snap-mandatory"
+            className="flex-1 flex items-center gap-4 sm:gap-5 overflow-x-auto py-5 px-1 -my-2 scrollbar-none"
             style={{
               scrollbarWidth: 'none',
               msOverflowStyle: 'none',
             }}
           >
-            {CLIENT_PARTNERS.map((item) => (
+            {displayItems.map((item) => (
               <div
-                key={item.id}
+                key={item.uniqueKey}
                 onClick={() => {
                   if (onSelectBrand) onSelectBrand(item.id);
                 }}
-                className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer snap-start group overflow-hidden"
+                className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
                 title={`${item.name} - ${item.tagline || ''}`}
               >
                 {/* ── Glossy Light Beam Sweep on Hover ── */}
@@ -414,15 +440,12 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
             ))}
           </div>
 
-          {/* Right Navigation Arrow (Popular Paints Style) */}
+          {/* Right Navigation Arrow */}
           <button
             type="button"
             onClick={() => handleScroll('right')}
-            disabled={!canScrollRight}
             aria-label="Next partners"
-            className={`absolute -right-2 sm:-right-5 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer ${
-              !canScrollRight ? 'opacity-40 cursor-not-allowed' : 'opacity-100'
-            }`}
+            className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <ChevronRight className="w-5 h-5 stroke-[2.5]" />
           </button>

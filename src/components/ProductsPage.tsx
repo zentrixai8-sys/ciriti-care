@@ -58,16 +58,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   }, []);
 
   const FILTER_TABS = [
-    { id: 'all', label: 'All' },
-    { id: 'medical-systems', label: 'OT & Medical Systems' },
-    { id: 'scissors', label: 'Scissors' },
-    { id: 'forceps', label: 'Forceps' },
-    { id: 'needle-holders', label: 'Needle Holders' },
-    { id: 'surgical-clamps', label: 'Clamps' },
-    { id: 'retractors', label: 'Retractors' },
-    { id: 'surgical-instruments', label: 'Scalpels' },
-    { id: 'tc-gold', label: 'TC Gold' },
-    { id: 'instrument-sets', label: 'Sets & Trays' },
+    { id: 'all', label: 'All Equipment' },
+    { id: 'icu-ventilators', label: 'ICU Ventilators' },
+    { id: 'respiratory-hfnc', label: 'High-Flow & Respiratory' },
+    { id: 'neonatal-nicu', label: 'Neonatal & NICU' },
+    { id: 'patient-monitoring', label: 'Patient Monitors' },
+    { id: 'cardiac-ecg', label: 'Cardiac & ECG' },
+    { id: 'ot-surgical-systems', label: 'OT Lights & Endoscopy' },
+    { id: 'infusion-biomedical', label: 'Infusion & Biomedical' },
   ];
 
   const filteredProducts = useMemo(() => {
@@ -75,10 +73,6 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       let matchesFilter = true;
       if (activeFilter === 'all') {
         matchesFilter = true;
-      } else if (activeFilter === 'tc-gold') {
-        matchesFilter =
-          item.name.includes('(TC)') ||
-          item.specifications.material.toLowerCase().includes('carbide');
       } else {
         matchesFilter = item.categoryId === activeFilter;
       }
@@ -173,7 +167,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               OUR PRODUCTS<span className="text-amber-400">.</span>
             </h1>
             <p className="mt-4 text-sm sm:text-base md:text-lg text-slate-300 max-w-2xl leading-relaxed">
-              Discover certified, passivated surgical instrumentation engineered to German DIN & ISO 13485 standards. Trusted by premier hospital surgical suites and specialized surgeons across India.
+              Explore authorized ICU mechanical ventilators, patient vital signs monitoring telemetry, high-flow respiratory systems, neonatal life support, LED surgical operating lights, and turnkey biomedical equipment.
             </p>
           </div>
 

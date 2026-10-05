@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, ChevronLeft, ShieldCheck, Sparkles, Award } from 'lucide-react';
 import { CATEGORIES } from '../data/instrumentsData';
 
-import scissorsImg from '../assets/images/surgical_scissors_tc_1790249619939.jpg';
-import needleHolderImg from '../assets/images/needle_holder_tc_1790249639288.jpg';
-import forcepsImg from '../assets/images/tissue_forceps_adson_1790249663906.jpg';
-import clampsImg from '../assets/images/hemostatic_kelly_forceps_1790249694238.jpg';
-import retractorImg from '../assets/images/surgical_retractor_weitlaner_1790249714534.jpg';
-import trayImg from '../assets/images/surgical_or_tray_stage_1790249738670.jpg';
+import cvent1200tImg from '../assets/products/cardiolabs_cvent1200t_3d_render.jpg';
+import airvo3Img from '../assets/products/fisher_paykel_airvo3_system.jpg';
+import cms8000Img from '../assets/products/contec_cms8000_patient_monitor.jpg';
+import zealImg from '../assets/products/zeal_radiant_warmer.jpg';
+import medinainImg from '../assets/products/medinain_flare_double_dome_light.jpg';
+import ecg300gImg from '../assets/products/contec_ecg300g_machine.jpg';
+import ptVoluxImg from '../assets/products/pt_volux_infusion_pump.jpg';
 import otSuiteImg from '../assets/products/robotic_integrated_ot_suite.jpg';
 
 interface CategoriesSectionProps {
@@ -30,106 +31,104 @@ interface ProductDeckItem {
 
 const DECK_ITEMS: ProductDeckItem[] = [
   {
-    id: 'deck-medical-systems',
-    categoryId: 'medical-systems',
+    id: 'deck-icu-ventilators',
+    categoryId: 'icu-ventilators',
     number: '01',
-    tabLabel: 'OT & Medical Systems',
-    title: 'SMART ROBOTIC OT SUITES',
-    subtitle: 'Integrated Modular Operating Theatres & 4K Imaging',
+    tabLabel: 'ICU Ventilators',
+    title: 'ICU MECHANICAL VENTILATORS',
+    subtitle: 'Cardiolabs Cvent-1200T, Briovent R2 & L 108 Turbine',
     description:
-      'Empower surgical teams with state-of-the-art robotic operating rooms, 4K endoscopy towers, automated 3D breast ultrasound scanners, and mobile C-arms backed by factory-trained engineers across Chhattisgarh.',
-    features: ['Turnkey Modular OT Integration', 'High-Definition 4K Endoscopy & C-Arm', 'OEM Factory Warranty & Support'],
-    ctaText: 'Explore Medical Systems',
-    image: otSuiteImg,
-    badge: 'Flagship Systems',
+      'High-performance invasive and turbine-driven mechanical ventilators engineered for adult, paediatric, and neonatal critical care. Integrated with Swiss micro-flow sensors, autoclavable heated exhalation valves, and high-peak flow blowers with zero compressor dependency.',
+    features: ['Swiss CMOSens Micro-Flow Sensing', '15.6" & 12.1" Interactive Touchscreens', 'Comprehensive Invasive & NIV Modes'],
+    ctaText: 'Explore ICU Ventilators',
+    image: cvent1200tImg,
+    badge: 'Critical Care ICU',
   },
   {
-    id: 'deck-scissors',
-    categoryId: 'scissors',
+    id: 'deck-respiratory-hfnc',
+    categoryId: 'respiratory-hfnc',
     number: '02',
-    tabLabel: 'Scissors',
-    title: 'SURGICAL SCISSORS',
-    subtitle: 'Micro, Metzenbaum, Mayo & Iris Scissors',
+    tabLabel: 'Respiratory & HFNC',
+    title: 'HIGH-FLOW NASAL THERAPY & RESPIRATORY',
+    subtitle: 'Fisher & Paykel Airvo 3, AIRVO 2 & MR850 Humidifier',
     description:
-      'Breathe surgical precision into operative procedures with tungsten carbide (TC) bonded cutting blades, razor-sharp edges, and micro-honed profiles crafted for Indian & international hospitals.',
-    features: ['German AISI 420 Martensitic Steel', 'Gold-Plated Tungsten Carbide Inserts', '500+ Autoclave Cycles Validated'],
-    ctaText: 'Explore Surgical Scissors',
-    image: scissorsImg,
-    badge: 'TC Gold Line',
+      'Gold-standard high-flow nasal cannula (HFNC) and active heated humidification systems. Featuring integrated transport battery, real-time touchscreen ROX index calculation, Optiflow interfaces, and physiological 37°C / 44 mg/L humidity delivery.',
+    features: ['Integrated Transport Battery & Touchscreen', 'Continuous Real-Time ROX Index', 'AirSpiral Anti-Condensation Circuit'],
+    ctaText: 'Explore Respiratory Care',
+    image: airvo3Img,
+    badge: 'HFNC Gold Standard',
   },
   {
-    id: 'deck-forceps',
-    categoryId: 'forceps',
-    number: '02',
-    tabLabel: 'Forceps',
-    title: 'TISSUE & DRESSING FORCEPS',
-    subtitle: 'Adson, DeBakey, Babcock & Allis Profiles',
-    description:
-      'Guard delicate vascular and parenchymal tissue with high-performance atraumatic DeBakey serrations and 1x2 micro-toothed tips — engineered for slip-free grip without structural puncture.',
-    features: ['Atraumatic DeBakey Serrations', 'Spring-Tension Calibrated Tweezer Body', 'Electropolished Anti-Corrosion Passivation'],
-    ctaText: 'Explore Tissue Forceps',
-    image: forcepsImg,
-    badge: 'Atraumatic Grip',
-  },
-  {
-    id: 'deck-needle-holders',
-    categoryId: 'needle-holders',
+    id: 'deck-neonatal-nicu',
+    categoryId: 'neonatal-nicu',
     number: '03',
-    tabLabel: 'Needle Holders',
-    title: 'PRECISION NEEDLE HOLDERS',
-    subtitle: 'Mayo-Hegar, Castroviejo & Crile-Wood',
+    tabLabel: 'Neonatal & NICU',
+    title: 'NEONATAL & NICU CRITICAL CARE',
+    subtitle: 'F&P 950 Bubble CPAP, Neopuff & Zeal Series 4000',
     description:
-      'Master every suture placement with diamond-pyramid tungsten carbide jaw cross-serrations that completely eliminate needle slippage and rotation across 3-0 to 8-0 filaments during delicate closures.',
-    features: ['High-Density TC Pyramid Inlays', 'Zero Needle Twist / Torque Lock', 'Balanced Ergonomic Finger Rings'],
-    ctaText: 'Explore Needle Holders',
-    image: needleHolderImg,
-    badge: 'Zero-Torque TC',
+      'Specialized infant life support systems engineered for fragile premature lungs. Including F&P 950 Bubble CPAP with FlexiTrunk interface, Neopuff controlled PIP/PEEP resuscitator, Zeal microprocessor radiant warmers, and BISTOS dual-Doppler fetal monitors.',
+    features: ['Oscillating Bubble CPAP Protection', 'Precise Controlled PIP & Consistent PEEP', 'Microprocessor Servo Skin Temperature'],
+    ctaText: 'Explore Neonatal Care',
+    image: zealImg,
+    badge: 'NICU Life Support',
   },
   {
-    id: 'deck-clamps',
-    categoryId: 'surgical-clamps',
+    id: 'deck-patient-monitoring',
+    categoryId: 'patient-monitoring',
     number: '04',
-    tabLabel: 'Clamps',
-    title: 'HEMOSTATIC CLAMPS',
-    subtitle: 'Kelly, Crile, Mosquito & Pean Forceps',
+    tabLabel: 'Patient Monitors',
+    title: 'PATIENT VITAL SIGNS TELEMETRY',
+    subtitle: 'CONTEC CMS8000, Yonker YK-8000C & CMS5100',
     description:
-      'Control vascular blood flow with rapid multi-position ratchet locking mechanisms and full transverse jaw serrations — built for instant, leak-tight hemostasis in deep operating cavities.',
-    features: ['3-Stage Audible Ratchet Catch', 'Anti-Reflective Matte Satin Finish', 'DIN EN ISO 13485 Certified'],
-    ctaText: 'Explore Hemostatic Clamps',
-    image: clampsImg,
-    badge: 'Instant Hemostasis',
+      'Multi-parameter bedside vital signs workstations and portable triage telemetry. Features 12.1" anti-glare color displays, 8-channel simultaneous waveforms, arrhythmia and ST segment analysis, fanless anti-infection design, and central station networking.',
+    features: ['12.1" Color TFT & 8-Channel Waveforms', '7-Lead ECG, SpO2, NIBP, Dual TEMP', 'Arrhythmia Memory & Central Network'],
+    ctaText: 'Explore Patient Monitors',
+    image: cms8000Img,
+    badge: 'ICU Telemetry',
   },
   {
-    id: 'deck-retractors',
-    categoryId: 'retractors',
+    id: 'deck-ot-surgical-systems',
+    categoryId: 'ot-surgical-systems',
     number: '05',
-    tabLabel: 'Retractors',
-    title: 'SURGICAL RETRACTORS',
-    subtitle: 'Weitlaner, Gelpi, Langenbeck & Richardson',
+    tabLabel: 'OT Lights & Systems',
+    title: 'OT SURGICAL LIGHTS & ENDOSCOPY',
+    subtitle: 'MEDINAIN Flare 707 LED, Wireless Cameras & Turnkey OT',
     description:
-      'Illuminate and expose deep anatomical surgical fields with self-retaining cam-lock spreading arms and precision-curved blades that disperse wound tension evenly with zero slippage.',
-    features: ['Self-Retaining Ratchet Lock Mechanism', 'Deep Cavity Illumination & Exposure', 'Satin Non-Glare Surgical Polish'],
-    ctaText: 'Explore Surgical Retractors',
-    image: retractorImg,
-    badge: 'Max Surgical Field',
+      'Ceiling double dome LED surgical operating lights (160,000+160,000 Lux) with adjustable color temperature, Sumit Full HD wireless 1080p endoscopy cameras with 50X zoom, 4K video endoscopy towers, and robotic modular operating rooms.',
+    features: ['160,000+160,000 Lux Double Dome LED', 'Full HD 1080p Wireless Endoscopy (7 GBPS)', 'CRI Ra ≥ 96 Shadowless Deep Cavity Light'],
+    ctaText: 'Explore OT Systems',
+    image: medinainImg,
+    badge: 'Operating Theatre',
   },
   {
-    id: 'deck-trays',
-    categoryId: 'surgical-instruments',
+    id: 'deck-cardiac-ecg',
+    categoryId: 'cardiac-ecg',
     number: '06',
-    tabLabel: 'Trays & Sets',
-    title: 'OPERATING TRAYS & SETS',
-    subtitle: 'Modular Sterilization DIN Trays & Turnkey Kits',
+    tabLabel: 'Cardiac & ECG',
+    title: 'CARDIAC DIAGNOSTICS & ECG',
+    subtitle: 'CONTEC ECG 300G Digital Three-Channel Workstation',
     description:
-      'Organize and protect your complete surgical line with heavy-gauge 316L medical stainless steel perforated cassettes, steam-penetration venting, silicone mats, and custom hospital set engraving.',
-    features: ['Heavy-Gauge 316L Marine/Med Steel', 'Autoclave Steam Penetration Perforations', 'Turnkey Hospital Procedure Sets'],
-    ctaText: 'Explore Operating Trays',
-    image: trayImg,
-    badge: 'Hospital Turnkey Kits',
+      'High-precision simultaneous 12-lead electrocardiograph workstations featuring digital filtering, automatic clinical interpretation algorithms, 80mm thermal array printing, and non-volatile memory storing over 1,000 patient records.',
+    features: ['Simultaneous 12-Lead ECG Acquisition', 'Automatic Clinical Rhythm Interpretation', 'Built-in High-Speed Thermal Printer'],
+    ctaText: 'Explore Cardiac ECG',
+    image: ecg300gImg,
+    badge: '12-Lead Diagnostic',
+  },
+  {
+    id: 'deck-infusion-biomedical',
+    categoryId: 'infusion-biomedical',
+    number: '07',
+    tabLabel: 'Infusion & Biomedical',
+    title: 'INFUSION & BIOMEDICAL TECHNOLOGY',
+    subtitle: 'Plenumtek PT-Volux Volumetric Infusion Pumps',
+    description:
+      'High-precision linear peristaltic volumetric infusion pumps (0.1 to 1200 ml/h) with ultrasonic micro-bubble detection, dynamic anti-bolus pressure safety, and biomedical engineering dynamic calibration workstations.',
+    features: ['±2% Micro-Calibrated Precision Delivery', 'Ultrasonic Micro-Bubble Detection (25 µL)', 'Dynamic Occlusion Anti-Bolus Safety'],
+    ctaText: 'Explore Infusion Systems',
+    image: ptVoluxImg,
+    badge: 'Biomedical Tech',
   },
 ];
-
-import scalpelImg from '../assets/images/surgical_scalpel_handles_1790249797766.jpg';
 
 export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCategory }) => {
   const [activeMobileIndex, setActiveMobileIndex] = useState(0);
@@ -139,18 +138,14 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
 
   const getCategoryMedia = (id: string) => {
     switch (id) {
-      case 'surgical-instruments': return scalpelImg;
-      case 'operating-instruments': return trayImg;
-      case 'scissors': return scissorsImg;
-      case 'forceps': return forcepsImg;
-      case 'retractors': return retractorImg;
-      case 'needle-holders': return needleHolderImg;
-      case 'surgical-clamps': return clampsImg;
-      case 'instrument-sets': return trayImg;
-      case 'medical-accessories': return trayImg;
-      case 'other-healthcare-instruments': return forcepsImg;
-      case 'medical-systems': return otSuiteImg;
-      default: return scalpelImg;
+      case 'icu-ventilators': return cvent1200tImg;
+      case 'respiratory-hfnc': return airvo3Img;
+      case 'neonatal-nicu': return zealImg;
+      case 'patient-monitoring': return cms8000Img;
+      case 'cardiac-ecg': return ecg300gImg;
+      case 'ot-surgical-systems': return medinainImg;
+      case 'infusion-biomedical': return ptVoluxImg;
+      default: return cvent1200tImg;
     }
   };
 
@@ -367,10 +362,10 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
                 <span>Complete Hospital Inventory Architecture</span>
               </div>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
-                All Operating Theater Classifications (11 Categories)
+                All Medical Equipment Classifications ({CATEGORIES.length} Specialized Lines)
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                Select any surgical category below to preview its engineering specs, active inventory, and clinical applications.
+                Select any medical equipment category below to preview its engineering specs, authorized brand systems, and clinical applications.
               </p>
             </div>
 
@@ -382,7 +377,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
               }}
               className="inline-flex items-center gap-2 text-xs font-semibold text-white bg-slate-900 hover:bg-cyan-700 px-4 py-2.5 rounded-xl shadow-sm transition-all self-start sm:self-auto"
             >
-              <span>View Full 400+ Catalog</span>
+              <span>View Full Equipment Catalog</span>
               <ChevronRight className="w-4 h-4" />
             </a>
           </div>
@@ -397,10 +392,10 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
                 {/* Category Number Watermark */}
                 <div className="absolute top-4 left-6 z-10 flex items-center gap-2">
                   <span className="text-xs font-mono font-bold text-cyan-800 bg-white/90 border border-slate-200 px-2.5 py-1 rounded-md shadow-2xs">
-                    CATEGORY {((CATEGORIES.findIndex(c => c.id === activeCategoryId) + 1)).toString().padStart(2, '0')} / 11
+                    CATEGORY {((CATEGORIES.findIndex(c => c.id === activeCategoryId) + 1)).toString().padStart(2, '0')} / {CATEGORIES.length.toString().padStart(2, '0')}
                   </span>
                   <span className="text-xs font-mono text-slate-600 bg-white/90 border border-slate-200 px-2.5 py-1 rounded-md shadow-2xs">
-                    {activeCategory.instrumentCount}+ Verified SKUs
+                    {activeCategory.instrumentCount}+ Verified Models
                   </span>
                 </div>
 

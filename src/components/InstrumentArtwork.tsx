@@ -2,21 +2,31 @@ import React, { useState } from 'react';
 import { Sparkles, Hand, ZoomIn, ShieldCheck } from 'lucide-react';
 import { playSurgicalRatchetClick } from '../utils/surgicalAudio';
 
-import scissorsImg from '../assets/images/surgical_scissors_tc_1790249619939.jpg';
-import needleHolderImg from '../assets/images/needle_holder_tc_1790249639288.jpg';
-import forcepsImg from '../assets/images/tissue_forceps_adson_1790249663906.jpg';
-import clampsImg from '../assets/images/hemostatic_kelly_forceps_1790249694238.jpg';
-import retractorImg from '../assets/images/surgical_retractor_weitlaner_1790249714534.jpg';
-import scalpelImg from '../assets/images/surgical_scalpel_handles_1790249797766.jpg';
-import trayImg from '../assets/images/surgical_or_tray_stage_1790249738670.jpg';
-
-// ── Flagship Medical Systems & OT Equipment Images (from Product folder) ──
+// ── Authentic PDF Medical Equipment Images ──
 import otSuiteImg from '../assets/products/robotic_integrated_ot_suite.jpg';
 import endoscopyImg from '../assets/products/video_endoscopy_ultrasound_tower.jpg';
 import ultrasoundImg from '../assets/products/acuson_automated_breast_ultrasound.jpg';
 import cathLabImg from '../assets/products/hybrid_cath_lab_c_arm_suite.jpg';
 import cArmImg from '../assets/products/mobile_c_arm_surgical_suite.jpg';
 import biomedicalImg from '../assets/products/biomedical_calibration_workstation.jpg';
+import cvent1200tImg from '../assets/products/cardiolabs_cvent1200t_3d_render.jpg';
+import cms8000Img from '../assets/products/contec_cms8000_patient_monitor.jpg';
+import airvo3Img from '../assets/products/fisher_paykel_airvo3_system.jpg';
+import bt350Img from '../assets/products/bistos_bt350_fetal_monitor.jpg';
+import ecg300gImg from '../assets/products/contec_ecg300g_machine.jpg';
+import cms5100Img from '../assets/products/contec_cms5100_patient_monitor.jpg';
+import brioventImg from '../assets/products/briovent_r2_icu_ventilator.jpg';
+import l108Img from '../assets/products/l108_turbine_icu_ventilator.jpg';
+import neuflowImg from '../assets/products/neuflow_85_neonatal_ventilator.jpg';
+import airvo2Img from '../assets/products/airvo2_high_flow_system.jpg';
+import fp950Img from '../assets/products/fp_950_bubble_cpap_system.jpg';
+import mr850Img from '../assets/products/mr850_heated_humidifier.jpg';
+import neopuffImg from '../assets/products/neopuff_infant_resuscitator.jpg';
+import yonkerImg from '../assets/products/yonker_yk8000c_monitor.jpg';
+import medinainImg from '../assets/products/medinain_flare_double_dome_light.jpg';
+import sumitCamImg from '../assets/products/sumit_wireless_endoscopy_camera.jpg';
+import ptVoluxImg from '../assets/products/pt_volux_infusion_pump.jpg';
+import zealImg from '../assets/products/zeal_radiant_warmer.jpg';
 
 interface InstrumentArtworkProps {
   id: string;
@@ -44,13 +54,29 @@ export const InstrumentArtwork: React.FC<InstrumentArtworkProps> = ({
   const isActuated = forceActuate || touchActuated;
 
   // Map instrument ID or category to high-fidelity studio asset
-  const getProductImage = (productId: string, cat: string) => {
+  const getProductImage = (productId: string, _cat: string) => {
     if (imageUrl) return imageUrl;
 
     const pId = productId.toLowerCase();
-    const c = cat.toLowerCase();
 
-    // Check flagship medical systems & OT equipment lines first
+    if (pId.includes('briovent')) return brioventImg;
+    if (pId.includes('l108') || pId.includes('l-108') || pId.includes('l 108')) return l108Img;
+    if (pId.includes('neuflow')) return neuflowImg;
+    if (pId.includes('airvo2') || pId.includes('airvo-2')) return airvo2Img;
+    if (pId.includes('airvo3') || pId.includes('airvo-3') || pId.includes('airvo')) return airvo3Img;
+    if (pId.includes('mr850') || pId.includes('humidifier')) return mr850Img;
+    if (pId.includes('950') || pId.includes('bubble-cpap') || pId.includes('cpap')) return fp950Img;
+    if (pId.includes('neopuff') || pId.includes('resuscitator')) return neopuffImg;
+    if (pId.includes('zeal') || pId.includes('warmer')) return zealImg;
+    if (pId.includes('bt350') || pId.includes('bistos') || pId.includes('fetal')) return bt350Img;
+    if (pId.includes('cms8000')) return cms8000Img;
+    if (pId.includes('yk8000') || pId.includes('yonker')) return yonkerImg;
+    if (pId.includes('cms5100')) return cms5100Img;
+    if (pId.includes('ecg300g') || pId.includes('ecg-300g') || pId.includes('ecg')) return ecg300gImg;
+    if (pId.includes('cvent') || pId.includes('ventilator')) return cvent1200tImg;
+    if (pId.includes('medinain') || pId.includes('flare') || pId.includes('dome') || pId.includes('light')) return medinainImg;
+    if (pId.includes('sumit') || pId.includes('camera') || pId.includes('wireless-endoscopy')) return sumitCamImg;
+    if (pId.includes('volux') || pId.includes('plenumtek') || pId.includes('infusion')) return ptVoluxImg;
     if (pId.includes('robotic') || pId.includes('ot-suite')) return otSuiteImg;
     if (pId.includes('endoscopy') || pId.includes('video-endoscopy')) return endoscopyImg;
     if (pId.includes('ultrasound') || pId.includes('breast') || pId.includes('abvs')) return ultrasoundImg;
@@ -58,15 +84,7 @@ export const InstrumentArtwork: React.FC<InstrumentArtworkProps> = ({
     if (pId.includes('carm') || pId.includes('c-arm') || pId.includes('fluoroscopy')) return cArmImg;
     if (pId.includes('biomedical') || pId.includes('calibration') || pId.includes('workstation')) return biomedicalImg;
 
-    if (pId.includes('scissors') || c.includes('scissors')) return scissorsImg;
-    if (pId.includes('needle-holder') || c.includes('needle')) return needleHolderImg;
-    if (pId.includes('forceps') || pId.includes('adson') || pId.includes('debakey') || c.includes('forceps')) return forcepsImg;
-    if (pId.includes('retractor') || pId.includes('weitlaner') || pId.includes('langenbeck') || c.includes('retractors')) return retractorImg;
-    if (pId.includes('clamp') || pId.includes('mosquito') || pId.includes('kocher') || pId.includes('kelly')) return clampsImg;
-    if (pId.includes('scalpel') || pId.includes('suction') || pId.includes('cannula') || c.includes('operating')) return scalpelImg;
-    if (pId.includes('set') || pId.includes('tray') || pId.includes('kit') || pId.includes('basket')) return trayImg;
-    
-    return scissorsImg;
+    return cvent1200tImg;
   };
 
   const imageSrc = getProductImage(id, category);

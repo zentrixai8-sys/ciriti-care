@@ -245,7 +245,7 @@ export const Hero: React.FC<HeroProps> = ({
       }}
     >
       <div className="hero-card">
-        {/* Background Specular Video Plate */}
+        {/* Background Specular Video Plate - Hospital Bed Commercial */}
         <video
           ref={videoRef}
           className="hero-bg"
@@ -255,8 +255,8 @@ export const Hero: React.FC<HeroProps> = ({
           playsInline
           preload="auto"
           aria-hidden="true"
-          poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_105822_bf7c2d53-9957-4521-bbbf-7c1ab7a70130.png"
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_105953_21ad8049-9088-4a00-bad3-aee6b5575a2b.mp4"
+          poster="/products/hospital_icu_background.jpg"
+          src="/videos/hospital_bed_commercial.mp4"
         />
         <div className="hero-tint" />
 

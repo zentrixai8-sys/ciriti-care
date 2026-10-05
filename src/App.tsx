@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import Lenis from 'lenis';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
-import { TrustStrip } from './components/TrustStrip';
 import { ClientsPartnersCarousel } from './components/ClientsPartnersCarousel';
 import { CategoriesSection } from './components/CategoriesSection';
 import { ProductShowcase } from './components/ProductShowcase';
@@ -10,6 +9,7 @@ import { ProductsPage } from './components/ProductsPage';
 import { SurgicalTrayBuilder } from './components/SurgicalTrayBuilder';
 import { MetallurgyLab } from './components/MetallurgyLab';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { Cvent1200TSection } from './components/Cvent1200TSection';
 import { AboutSection } from './components/AboutSection';
 import { WhyCiritiCare } from './components/WhyCiritiCare';
 import { HowItWorks } from './components/HowItWorks';
@@ -29,9 +29,10 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<'home' | 'products'>('home');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Instrument | null>(null);
+  const [modalInitialTab, setModalInitialTab] = useState<'specs' | 'enquiry'>('enquiry');
   const [enquiryProductName, setEnquiryProductName] = useState<string>('');
   const [legalModalType, setLegalModalType] = useState<'privacy' | 'terms' | null>(null);
-  
+
   // Quote Tray state
   const [trayItems, setTrayItems] = useState<TrayItem[]>([]);
   const [isTrayDrawerOpen, setIsTrayDrawerOpen] = useState<boolean>(false);
@@ -81,6 +82,16 @@ export default function App() {
       lenisRef.current = null;
     };
   }, []);
+
+  // Pause background Lenis engine when any modal or drawer is open for butter-smooth inner scrolling
+  useEffect(() => {
+    if (!lenisRef.current) return;
+    if (selectedProduct || isTrayDrawerOpen || legalModalType) {
+      lenisRef.current.stop();
+    } else {
+      lenisRef.current.start();
+    }
+  }, [selectedProduct, isTrayDrawerOpen, legalModalType]);
 
   const smoothScrollToElement = (el: HTMLElement | null) => {
     if (!el) return;
@@ -132,17 +143,13 @@ export default function App() {
   };
 
   const handleProductEnquiry = (product: Instrument) => {
-    setEnquiryProductName(`${product.name} (${product.category})`);
-    if (currentPage !== 'home') {
-      setCurrentPage('home');
-      setTimeout(() => {
-        const enquiryEl = document.getElementById('enquiry');
-        smoothScrollToElement(enquiryEl);
-      }, 150);
-    } else {
-      const enquiryEl = document.getElementById('enquiry');
-      smoothScrollToElement(enquiryEl);
-    }
+    setSelectedProduct(product);
+    setModalInitialTab('enquiry');
+  };
+
+  const handleViewProductDetails = (product: Instrument) => {
+    setSelectedProduct(product);
+    setModalInitialTab('enquiry');
   };
 
   const handleAddToTray = (product: Instrument) => {
@@ -205,7 +212,7 @@ export default function App() {
               setCurrentPage('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onViewDetails={(product) => setSelectedProduct(product)}
+            onViewDetails={handleViewProductDetails}
             onEnquireNow={handleProductEnquiry}
             onAddToTray={handleAddToTray}
             trayProductIds={trayItems.map((i) => i.instrument.id)}
@@ -220,20 +227,23 @@ export default function App() {
               onOpenTrayBuilder={handleOpenTrayBuilder}
             />
 
-            {/* Clinical Trust Strip */}
-            <TrustStrip />
-
             {/* Popular Paints Replica: Trusted Clients & Global Partners Carousel */}
             <ClientsPartnersCarousel />
 
             {/* Popular Paints Sticky Card Deck */}
             <CategoriesSection onSelectCategory={handleSelectCategory} />
 
+            {/* Cardiolabs Cvent-1200T Flagship 3D Interactive Showcase Section */}
+            <Cvent1200TSection
+              onViewProductModal={handleViewProductDetails}
+              onEnquireProduct={handleProductEnquiry}
+            />
+
             {/* Discover All Products Section with Transition Trigger */}
             <ProductShowcase
               selectedCategoryId={selectedCategoryId}
               onSelectCategory={setSelectedCategoryId}
-              onViewDetails={(product) => setSelectedProduct(product)}
+              onViewDetails={handleViewProductDetails}
               onEnquireNow={handleProductEnquiry}
               onAddToTray={handleAddToTray}
               trayProductIds={trayItems.map((i) => i.instrument.id)}
@@ -295,6 +305,7 @@ export default function App() {
       {/* Product Detail Modal */}
       <ProductDetailModal
         product={selectedProduct}
+        initialTab={modalInitialTab}
         onClose={() => setSelectedProduct(null)}
         onEnquireNow={handleProductEnquiry}
       />
