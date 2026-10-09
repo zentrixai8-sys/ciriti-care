@@ -32,6 +32,8 @@ interface ProductsPageProps {
   onAddToTray?: (product: Instrument) => void;
   trayProductIds?: string[];
   initialCategoryId?: string | null;
+  /** Called when the visitor changes the category filter (used to keep the URL in sync) */
+  onCategoryChange?: (categoryId: string) => void;
 }
 
 // Capsule pill background colors matching Popular Paints visual style
@@ -53,6 +55,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   onAddToTray,
   trayProductIds = [],
   initialCategoryId = null,
+  onCategoryChange,
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>(initialCategoryId || 'all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -63,10 +66,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   const [isBrochureModalOpen, setIsBrochureModalOpen] = useState<boolean>(false);
   const [selectedDetailProduct, setSelectedDetailProduct] = useState<Instrument | null>(null);
 
-  // Scroll to top on mount
+  // Follow category changes from outside (footer links, back/forward) — the router handles scrolling
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    setActiveFilter(initialCategoryId || 'all');
+  }, [initialCategoryId]);
+
+  const changeFilter = (id: string) => {
+    setActiveFilter(id);
+    onCategoryChange?.(id);
+  };
 
   const handleOpenProductDetails = (prod: Instrument) => {
     try {
@@ -209,7 +217,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveFilter(tab.id)}
+                  onClick={() => changeFilter(tab.id)}
                   className={`px-5 py-2.5 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap border ${
                     isChecked
                       ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md shadow-amber-500/30'
@@ -272,7 +280,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
             {activeFilter !== 'all' && (
               <button
                 type="button"
-                onClick={() => setActiveFilter('all')}
+                onClick={() => changeFilter('all')}
                 className="text-xs text-amber-600 hover:text-amber-700 font-bold cursor-pointer mr-2"
               >
                 Reset Filters ✕
@@ -590,7 +598,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
               type="button"
               onClick={() => {
                 setSearchQuery('');
-                setActiveFilter('all');
+                changeFilter('all');
               }}
               className="mt-5 px-6 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider"
             >

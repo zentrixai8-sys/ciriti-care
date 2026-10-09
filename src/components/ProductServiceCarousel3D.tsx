@@ -70,19 +70,36 @@ export const ProductServiceCarousel3D: React.FC<ProductServiceCarousel3DProps> =
     setCumulativeRotation(0);
   }, [products]);
 
+  // Centre a card by scrolling ONLY the horizontal track. (scrollIntoView would also scroll the
+  // whole page vertically to reach the carousel, yanking mobile visitors down every few seconds.)
+  const scrollTrackToCard = (index: number) => {
+    const track = mobileTrackRef.current;
+    const cardEl = track?.children[index] as HTMLElement | undefined;
+    if (!track || !cardEl) return;
+    const offset = cardEl.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    const left = track.scrollLeft + offset - (track.clientWidth - cardEl.clientWidth) / 2;
+    track.scrollTo({ left, behavior: 'smooth' });
+  };
+
+  // Mobile autoplay only runs while the carousel is actually on screen
+  const [trackOnScreen, setTrackOnScreen] = useState(false);
+  useEffect(() => {
+    const track = mobileTrackRef.current;
+    if (!track || !isMobile) return;
+    const io = new IntersectionObserver(([entry]) => setTrackOnScreen(entry.isIntersecting), { threshold: 0.3 });
+    io.observe(track);
+    return () => io.disconnect();
+  }, [isMobile]);
+
   // Auto-play interval with pause-on-hover / pause-on-touch
   useEffect(() => {
     if (isPaused || autoPlaySpeed <= 0 || totalCards <= 1) return;
+    if (isMobile && !trackOnScreen) return;
     const timer = setInterval(() => {
       if (isMobile) {
         setMobileIndex((prev) => {
           const next = (prev + 1) % totalCards;
-          if (mobileTrackRef.current) {
-            const cardEl = mobileTrackRef.current.children[next] as HTMLElement;
-            if (cardEl) {
-              cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            }
-          }
+          scrollTrackToCard(next);
           return next;
         });
       } else {
@@ -94,7 +111,8 @@ export const ProductServiceCarousel3D: React.FC<ProductServiceCarousel3DProps> =
       }
     }, autoPlaySpeed);
     return () => clearInterval(timer);
-  }, [isPaused, autoPlaySpeed, totalCards, anglePerCard, isMobile]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPaused, autoPlaySpeed, totalCards, anglePerCard, isMobile, trackOnScreen]);
 
   const goTo = (targetIndex: number) => {
     setActiveIndex((prev) => {
@@ -123,12 +141,7 @@ export const ProductServiceCarousel3D: React.FC<ProductServiceCarousel3DProps> =
   const scrollMobileTo = (index: number) => {
     const boundedIndex = (index + totalCards) % totalCards;
     setMobileIndex(boundedIndex);
-    if (mobileTrackRef.current) {
-      const cardEl = mobileTrackRef.current.children[boundedIndex] as HTMLElement;
-      if (cardEl) {
-        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-    }
+    scrollTrackToCard(boundedIndex);
   };
 
   // Responsive dimensions for tablet vs desktop

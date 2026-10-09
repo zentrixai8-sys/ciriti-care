@@ -291,7 +291,7 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
   ];
 
   return (
-    <section id="why-us" className="py-24 bg-[#F8FAFC] border-b border-slate-200 text-slate-900 relative overflow-hidden">
+    <section id="why-us" className="py-24 bg-[#F8FAFC] border-b border-slate-200 text-slate-900 relative overflow-hidden scroll-mt-16">
       
       {/* Background Subtle Medical Grid Pattern */}
       <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-40 pointer-events-none" />

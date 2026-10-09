@@ -28,10 +28,6 @@
     }
   }
 
-  html {
-    scroll-padding-top: 4rem;
-  }
-
   html.lenis,
   html.lenis body {
     height: auto;
@@ -2461,4 +2457,322 @@ html.pre .hero-dot {
 
 .stage-3d-float {
   animation: float3D 6s ease-in-out infinite;
+}
+/* Globe testimonials: active-pin ping + keyboard focus ring */
+@keyframes globe-pin-ping {
+  from { transform: scale(1); opacity: 0.85; }
+  to { transform: scale(2.3); opacity: 0; }
+}
+
+.globe-pin-ping {
+  animation: globe-pin-ping 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) 1 both;
+}
+
+.globe-testimonials:focus-visible,
+.globe-testimonials button:focus-visible {
+  outline: 2px solid var(--globe-accent);
+  outline-offset: 3px;
+}
+
+/* Ribbon logo cards: liquid drip on hover (drop swells at the top, falls, splashes) */
+.drip-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  --drip: #f59e0b;
+}
+
+.drip-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--drip);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+.drip-bulge {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: var(--drip);
+  border-radius: 0 0 50% 50%;
+  transform-origin: top center;
+  transform: scale(0.6, 0);
+}
+
+.drip-drop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 9px;
+  height: 12px;
+  margin-left: -4.5px;
+  background: var(--drip);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  opacity: 0;
+}
+
+.drip-splash {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 64px;
+  height: 10px;
+  margin-left: -32px;
+  border: 2px solid var(--drip);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+.logo-motion-card:hover .drip-bar { animation: drip-bar 0.35s ease-out forwards; }
+.logo-motion-card:hover .drip-bulge { animation: drip-bulge 1.3s cubic-bezier(0.5, 0, 0.5, 1) forwards; }
+.logo-motion-card:hover .drip-drop { animation: drip-fall 1.3s linear forwards; }
+.logo-motion-card:hover .drip-splash { animation: drip-splash 1.3s ease-out forwards; }
+
+@keyframes drip-bar {
+  to { transform: scaleX(1); }
+}
+
+@keyframes drip-bulge {
+  0% { transform: scale(0.6, 0); }
+  35% { transform: scale(1, 1.1); }      /* swelling */
+  48% { transform: scale(0.75, 1.55); }  /* stretching under its own weight */
+  54% { transform: scale(1.05, 0.55); }  /* snaps back after the drop lets go */
+  64% { transform: scale(0.9, 0.75); }
+  100% { transform: scale(0.85, 0.6); }
+}
+
+@keyframes drip-fall {
+  0%, 47% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  50% {
+    opacity: 1;
+    transform: translateY(14px) scale(0.9, 1.25);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); /* gravity: accelerate */
+  }
+  80% { opacity: 1; transform: translateY(calc(var(--card-h, 108px) - 18px)) scale(0.8, 1.4); }
+  84% { opacity: 0; transform: translateY(calc(var(--card-h, 108px) - 14px)) scale(1.6, 0.35); }
+  100% { opacity: 0; transform: translateY(calc(var(--card-h, 108px) - 14px)) scale(1.6, 0.35); }
+}
+
+@keyframes drip-splash {
+  0%, 80% { opacity: 0; transform: scale(0.2); }
+  84% { opacity: 0.9; transform: scale(0.45); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-motion-card:hover .drip-bulge,
+  .logo-motion-card:hover .drip-drop,
+  .logo-motion-card:hover .drip-splash { animation: none; }
+}
+
+/* Legacy stats strip (popularpaints.com style): grainy cards, spinning badge, arrow CTAs */
+.legacy-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  min-height: 168px;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.25, 1), box-shadow 0.45s ease;
+}
+
+.legacy-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 24px 40px -18px rgba(0, 0, 0, 0.45);
+}
+
+.legacy-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Spray-paint texture (popularpaints.com style): high-contrast grain that both lightens and
+   darkens the card colour, plus a sparse layer of fine dark specks */
+.legacy-grain::before,
+.legacy-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.legacy-grain::before {
+  opacity: 0.8;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27300%27 height=%27300%27%3E%3Cfilter id=%27g%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.65%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix type=%27saturate%27 values=%270%27/%3E%3CfeComponentTransfer%3E%3CfeFuncR type=%27linear%27 slope=%273.2%27 intercept=%27-1.1%27/%3E%3CfeFuncG type=%27linear%27 slope=%273.2%27 intercept=%27-1.1%27/%3E%3CfeFuncB type=%27linear%27 slope=%273.2%27 intercept=%27-1.1%27/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23g%29%27/%3E%3C/svg%3E");
+}
+
+.legacy-grain::after {
+  opacity: 0.42;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27260%27 height=%27260%27%3E%3Cfilter id=%27s%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%271.1%27 numOctaves=%272%27 seed=%277%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.33 0.33 0.33 0 0%27/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%27discrete%27 tableValues=%270 0 0 0 0 0 0.45 0.85 1 1%27/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23s%29%27/%3E%3C/svg%3E");
+}
+
+.legacy-spin {
+  animation: legacy-spin 16s linear infinite;
+}
+
+.legacy-card:hover .legacy-spin {
+  animation-duration: 6s;
+}
+
+.legacy-twinkle {
+  animation: legacy-twinkle 2.4s ease-in-out infinite;
+}
+
+.legacy-float {
+  animation: legacy-float 3.2s ease-in-out infinite;
+}
+
+@keyframes legacy-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Centring comes from the element's translate utilities; transform only scales/rotates */
+@keyframes legacy-twinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(0.82) rotate(45deg); }
+}
+
+@keyframes legacy-float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-7px) rotate(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legacy-spin, .legacy-twinkle, .legacy-float { animation: none; }
+  .legacy-card:hover { transform: none; }
+}
+
+/* Privacy policy hero: slow-drifting coloured smoke under a dark wash */
+.privacy-smoke {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.7;
+  will-change: transform;
+}
+
+.privacy-smoke-a {
+  width: 55%;
+  height: 120%;
+  left: -12%;
+  top: -35%;
+  background: radial-gradient(circle, #0e7490 0%, transparent 70%);
+  animation: privacy-drift-a 18s ease-in-out infinite alternate;
+}
+
+.privacy-smoke-b {
+  width: 50%;
+  height: 110%;
+  right: -10%;
+  top: -40%;
+  background: radial-gradient(circle, #b91c1c 0%, transparent 70%);
+  opacity: 0.55;
+  animation: privacy-drift-b 22s ease-in-out infinite alternate;
+}
+
+.privacy-smoke-c {
+  width: 45%;
+  height: 90%;
+  left: 30%;
+  top: 10%;
+  background: radial-gradient(circle, #1e3a8a 0%, transparent 70%);
+  opacity: 0.6;
+  animation: privacy-drift-c 26s ease-in-out infinite alternate;
+}
+
+.privacy-hero-grain {
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes privacy-drift-a {
+  to { transform: translate(18%, 12%) scale(1.15); }
+}
+
+@keyframes privacy-drift-b {
+  to { transform: translate(-16%, 18%) scale(1.1); }
+}
+
+@keyframes privacy-drift-c {
+  to { transform: translate(-20%, -10%) scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-smoke { animation: none; }
+}
+
+/* ── Hero stats on phones: two tidy columns that fit the screen ──
+   (desktop layout is a single 438px-wide row, which ran off a 390px screen) */
+@media (max-width: 640px) {
+  .hero-stage .stats.hero-stats-glass {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    align-items: start !important;
+    width: 100%;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+    border-radius: 22px !important;
+  }
+
+  .hero-stage .hero-slash {
+    display: none;
+  }
+
+  .hero-stage .stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .hero-stage .hero-num {
+    font-size: clamp(32px, 10.5vw, 44px);
+    transform: none;
+  }
+
+  /* .sx made labels inline-block, putting both label lines on one row */
+  .hero-stage .hero-lbl.sx {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    transform: none;
+  }
+
+  .hero-stage .hero-lbl-main {
+    font-size: 13px;
+    line-height: 17px;
+    white-space: normal;
+  }
+
+  .hero-stage .hero-lbl-sub {
+    font-size: 11px;
+    line-height: 14px;
+    white-space: normal;
+  }
+
+  .hero-stage .hero-stat-badge {
+    font-size: 8px;
+    gap: 4px;
+    padding: 2px 7px;
+    margin-bottom: 4px;
+  }
+
+  .hero-stage .hero-pulse-dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  .hero-stage .hero-meet {
+    width: 100%;
+  }
 }

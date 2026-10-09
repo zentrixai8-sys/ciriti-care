@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Phone, Menu, X, ArrowRight, ShoppingBag } from 'lucide-react';
+import { Phone, Menu, X, ArrowRight, ShoppingBag, UserRound } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 interface NavbarProps {
-  currentPage?: 'home' | 'products';
-  onNavigate?: (page: 'home' | 'products') => void;
+  currentPage?: 'home' | 'products' | 'privacy' | 'login';
+  onNavigate?: (page: 'home' | 'products' | 'login', section?: string) => void;
   onOpenEnquiry: (productName?: string) => void;
   onOpenTrayDrawer?: () => void;
   trayItemsCount?: number;
@@ -31,29 +31,43 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navLinks = [
     { label: 'Home', href: '#home', page: 'home' },
+    { label: 'About', href: '#about', page: 'home' },
     { label: 'Products', href: '#products', page: 'products' },
     { label: 'Our Clients & Reviews', href: '#clients-feedback', page: 'home' },
     { label: 'Why Us', href: '#why-us', page: 'home' },
     { label: 'Contact', href: '#contact', page: 'home' },
   ];
 
+  // Scroll-spy: highlight the nav link whose section crosses the middle of the viewport
+  const [activeSection, setActiveSection] = useState<string>('home');
+  useEffect(() => {
+    if (currentPage !== 'home') return;
+    const ids = ['home', 'about', 'clients-feedback', 'why-us', 'contact'];
+    const visible = new Set<string>();
+    const update = () => {
+      const hit = ids.find((id) => visible.has(id));
+      setActiveSection(hit ?? (window.scrollY < 120 ? 'home' : ''));
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => (en.isIntersecting ? visible.add(en.target.id) : visible.delete(en.target.id)));
+        update();
+      },
+      { rootMargin: '-50% 0px -50% 0px' }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [currentPage]);
+
+  // All links go through the app router (URL + page switch + scroll)
   const handleLinkClick = (e: React.MouseEvent, link: { label: string; href: string; page?: string }) => {
-    if (link.page === 'home' && link.label === 'Home') {
-      e.preventDefault();
-      if (onNavigate) onNavigate('home');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (link.page === 'products') {
-      e.preventDefault();
-      if (onNavigate) onNavigate('products');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (currentPage === 'products') {
-      e.preventDefault();
-      if (onNavigate) onNavigate('home');
-      setTimeout(() => {
-        const el = document.querySelector(link.href);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    }
+    e.preventDefault();
+    if (!onNavigate) return;
+    if (link.page === 'products') onNavigate('products');
+    else onNavigate('home', link.label === 'Home' ? undefined : link.href.slice(1));
   };
 
   return (
@@ -70,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           : 'bg-[#071326]/90 backdrop-blur-md border-b border-slate-800/80 py-2'
           }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             {/* Brand Logo & Visiting Card Official Badging */}
             <a
@@ -78,7 +92,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={(e) => {
                 e.preventDefault();
                 if (onNavigate) onNavigate('home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="flex items-center gap-3 sm:gap-4 group cursor-pointer py-1"
             >
@@ -114,8 +127,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="font-mono text-[9px] sm:text-[11px] lg:text-[12px] tracking-[0.24em] text-red-400 uppercase font-black drop-shadow-xs">
                     MEDICAL EQUIPMENTS
                   </span>
-                  <span className="text-slate-500 hidden md:inline">·</span>
-                  <span className="text-[10px] sm:text-[12px] text-sky-400 font-semibold italic hidden sm:inline tracking-wide drop-shadow-xs">
+                  <span className="text-slate-500 hidden md:inline xl:hidden 2xl:inline">·</span>
+                  <span className="text-[10px] sm:text-[12px] text-sky-400 font-semibold italic hidden sm:inline xl:hidden 2xl:inline tracking-wide drop-shadow-xs">
                     A Complete Healthcare Solutions
                   </span>
                 </div>
@@ -123,18 +136,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             </a>
 
             {/* Desktop Navigation Links (Compact & Crisp) */}
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs font-medium text-slate-300">
+            <nav className="hidden xl:flex items-center gap-4 2xl:gap-5 text-xs font-medium text-slate-300">
               {navLinks.map((link) => {
                 const isActive =
-                  (link.label === 'Home' && currentPage === 'home') ||
-                  (link.label === 'Products' && currentPage === 'products');
+                  currentPage === 'products'
+                    ? link.page === 'products'
+                    : currentPage === 'home' && link.page === 'home' && link.href === `#${activeSection}`;
 
                 return (
                   <a
                     key={link.label}
                     href={link.href}
                     onClick={(e) => handleLinkClick(e, link)}
-                    className={`relative py-1 transition-colors group/nav ${isActive ? 'text-amber-400 font-bold' : 'text-slate-300 hover:text-cyan-400'
+                    className={`relative whitespace-nowrap py-1 transition-colors group/nav ${isActive ? 'text-amber-400 font-bold' : 'text-slate-300 hover:text-cyan-400'
                       }`}
                   >
                     <span>{link.label}</span>
@@ -150,7 +164,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
 
             {/* Action CTAs (Low-Profile Compact Height) */}
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+              {/* Client Login (phones: inside the hamburger menu) */}
+              <a
+                href="/login"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate?.('login');
+                }}
+                aria-current={currentPage === 'login' ? 'page' : undefined}
+                className={`hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  currentPage === 'login'
+                    ? 'border-amber-400/70 bg-amber-500/10 text-amber-300'
+                    : 'border-slate-700/70 bg-slate-900/60 text-slate-200 hover:border-cyan-500/60 hover:text-white'
+                }`}
+              >
+                <UserRound className="h-3.5 w-3.5 text-cyan-400" />
+                <span>Login</span>
+              </a>
+
               {/* Quote Tray Drawer Trigger */}
               {onOpenTrayDrawer && (
                 <button
@@ -171,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Direct Enquiry Button (Popular Paints Amber Accent) */}
               <button
                 onClick={() => onOpenEnquiry()}
-                className="doctor-ratchet-action inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-1.5 rounded-lg shadow-md shadow-amber-500/20 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
+                className="doctor-ratchet-action hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-1.5 rounded-lg shadow-md shadow-amber-500/20 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
               >
                 <span>Request Quote</span>
                 <ArrowRight className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
@@ -180,7 +212,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Mobile Hamburger Toggle */}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-900 border border-slate-700/60 transition-colors cursor-pointer"
+                className="xl:hidden p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-900 border border-slate-700/60 transition-colors cursor-pointer"
                 aria-label="Toggle mobile menu"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -190,7 +222,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Mobile Dropdown Menu */}
           {mobileMenuOpen && (
-            <div className="lg:hidden mt-2 pt-3 pb-4 border-t border-slate-800 bg-[#071326] space-y-1.5 rounded-b-xl">
+            <div className="xl:hidden mt-2 pt-3 pb-4 border-t border-slate-800 bg-[#071326] space-y-1.5 rounded-b-xl">
               {navLinks.map((link) => (
                 <a
                   key={link.label}
@@ -212,6 +244,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Phone className="w-3.5 h-3.5 text-cyan-400" />
                   <span>Call Direct: {BUSINESS_INFO.phone}</span>
+                </a>
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMobileMenuOpen(false);
+                    onNavigate?.('login');
+                  }}
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-semibold border border-slate-700/60"
+                >
+                  <UserRound className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Login</span>
                 </a>
                 <button
                   onClick={() => {

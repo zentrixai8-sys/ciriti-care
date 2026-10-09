@@ -6,12 +6,14 @@ interface FooterProps {
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
   onSelectCategory: (catId: string) => void;
+  onNavigate: (page: 'home' | 'products', section?: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onOpenPrivacy,
   onOpenTerms,
   onSelectCategory,
+  onNavigate,
 }) => {
   const currentYear = new Date().getFullYear();
 
@@ -19,38 +21,23 @@ export const Footer: React.FC<FooterProps> = ({
   const serviceOfferings = [
     {
       title: 'Biomedical Calibration & QA',
-      action: () => {
-        const el = document.getElementById('enquiry');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      },
+      action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'Annual Maintenance (AMC / CMC)',
-      action: () => {
-        const el = document.getElementById('enquiry');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      },
+      action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'OT & ICU Turnkey Setup',
-      action: () => {
-        const el = document.getElementById('enquiry');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      },
+      action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'Our Clients & Reviews',
-      action: () => {
-        const el = document.getElementById('clients-feedback');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      },
+      action: () => onNavigate('home', 'clients-feedback'),
     },
     {
       title: 'Institutional Quotation',
-      action: () => {
-        const el = document.getElementById('enquiry');
-        el?.scrollIntoView({ behavior: 'smooth' });
-      },
+      action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: '24/7 Clinical Emergency Support',
@@ -139,11 +126,7 @@ export const Footer: React.FC<FooterProps> = ({
               {CATEGORIES.slice(0, 6).map((cat) => (
                 <button
                   key={cat.id}
-                  onClick={() => {
-                    onSelectCategory(cat.id);
-                    const el = document.getElementById('products');
-                    el?.scrollIntoView({ behavior: 'smooth' });
-                  }}
+                  onClick={() => onSelectCategory(cat.id)}
                   className="group flex items-center justify-between text-left text-slate-300 hover:text-cyan-400 transition-colors py-1 border-b border-slate-900/80 cursor-pointer"
                 >
                   <span className="truncate group-hover:translate-x-1 transition-transform">

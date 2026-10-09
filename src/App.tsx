@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Lenis from 'lenis';
+import { setLenis, smoothScrollTo } from './utils/smoothScroll';
+import { Page, Route, currentUrl, readRoute, routeUrl } from './utils/router';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ClientsPartnersCarousel } from './components/ClientsPartnersCarousel';
+import { LegacyStatsStrip } from './components/LegacyStatsStrip';
 import { CategoriesSection } from './components/CategoriesSection';
 import { ProductShowcase } from './components/ProductShowcase';
 import { ProductsPage } from './components/ProductsPage';
+import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
+import { LoginPage } from './components/LoginPage';
 import { ClientsAndFeedbackSection } from './components/ClientsAndFeedbackSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { AboutSection } from './components/AboutSection';
@@ -21,9 +26,19 @@ import { CookieSecurityBanner } from './components/CookieSecurityBanner';
 import { TrayDrawer, TrayItem } from './components/TrayDrawer';
 import { Instrument } from './data/instrumentsData';
 
+type PendingScroll = { target: string | number | 'top'; immediate: boolean };
+
+const PAGE_TITLES: Record<Page, string> = {
+  home: 'Ciriti Care — Precision Surgical & Medical Instruments | Raipur',
+  products: 'Products — Ciriti Care Medical Equipments | Raipur',
+  privacy: 'Privacy Policy — Ciriti Care Medical Equipments | Raipur',
+  login: 'Client Login — Ciriti Care Medical Equipments | Raipur',
+};
+
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<'home' | 'products'>('home');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [initialRoute] = useState(readRoute);
+  const [currentPage, setCurrentPage] = useState<Page>(initialRoute.page);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(initialRoute.category);
   const [selectedProduct, setSelectedProduct] = useState<Instrument | null>(null);
   const [modalInitialTab, setModalInitialTab] = useState<'specs' | 'enquiry'>('enquiry');
   const [enquiryProductName, setEnquiryProductName] = useState<string>('');
@@ -33,6 +48,58 @@ export default function App() {
   const [trayItems, setTrayItems] = useState<TrayItem[]>([]);
   const [isTrayDrawerOpen, setIsTrayDrawerOpen] = useState<boolean>(false);
   const lenisRef = useRef<Lenis | null>(null);
+
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+  // Scroll to perform once the target page has rendered (deep link, page switch, back/forward)
+  const pendingScroll = useRef<PendingScroll | null>(
+    initialRoute.section ? { target: initialRoute.section, immediate: true } : null
+  );
+
+  const scrollToTarget = (target: PendingScroll['target'], immediate: boolean) => {
+    if (target === 'top') smoothScrollTo(0, 0, immediate);
+    else if (typeof target === 'number') smoothScrollTo(target, 0, immediate);
+    else smoothScrollTo(document.getElementById(target), 0, immediate);
+  };
+
+  /**
+   * Single entry point for all in-site navigation. Updates the URL (so refresh, share links
+   * and the browser Back button work), switches page, and scrolls to the section or top.
+   */
+  const navigate = (page: Page, opts: { section?: string | null; category?: string | null } = {}) => {
+    const route: Route = {
+      page,
+      category: page === 'products' ? opts.category ?? null : null,
+      section: page === 'home' ? opts.section ?? null : null,
+    };
+    const url = routeUrl(route);
+    const samePage = page === currentPageRef.current;
+
+    if (url !== currentUrl()) {
+      if (samePage) {
+        // Section jumps / filter changes on the same page don't add Back-button entries
+        window.history.replaceState(window.history.state, '', url);
+      } else {
+        // Remember where we were so Back returns to the same scroll position
+        window.history.replaceState({ ...window.history.state, scrollY: window.scrollY }, '');
+        window.history.pushState({}, '', url);
+      }
+    }
+
+    if (page === 'products') setSelectedCategoryId(route.category);
+    setIsTrayDrawerOpen(false);
+
+    const target = route.section ?? 'top';
+    if (samePage) {
+      scrollToTarget(target, false);
+    } else {
+      setSelectedProduct(null); // home-only modal; also releases the paused scroll engine
+      pendingScroll.current = { target, immediate: true };
+      setCurrentPage(page);
+    }
+  };
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   // Luxury Smooth Scroll Engine
   useEffect(() => {
@@ -47,6 +114,7 @@ export default function App() {
       infinite: false,
     });
     lenisRef.current = lenis;
+    setLenis(lenis);
 
     let animId: number;
     function raf(time: number) {
@@ -55,18 +123,15 @@ export default function App() {
     }
     animId = requestAnimationFrame(raf);
 
-    // Global Smooth Anchor Navigation
+    // Plain <a href="#section"> links anywhere on the site go through the router.
+    // Links whose own onClick already handled navigation (preventDefault) are skipped.
     const handleAnchorClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      const anchor = target.closest('a');
-      if (!anchor) return;
-      const href = anchor.getAttribute('href');
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement).closest('a');
+      const href = anchor?.getAttribute('href');
       if (href && href.startsWith('#') && href.length > 1) {
-        const targetEl = document.querySelector(href) as HTMLElement | null;
-        if (targetEl) {
-          e.preventDefault();
-          lenis.scrollTo(targetEl, { offset: -65, duration: 1.15 });
-        }
+        e.preventDefault();
+        navigateRef.current('home', { section: href.slice(1) });
       }
     };
     document.addEventListener('click', handleAnchorClick);
@@ -76,8 +141,68 @@ export default function App() {
       document.removeEventListener('click', handleAnchorClick);
       lenis.destroy();
       lenisRef.current = null;
+      setLenis(null);
     };
   }, []);
+
+  // Browser Back / Forward
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual';
+    // Normalise unknown paths (e.g. /old-page) to the route we actually render
+    const canonical = routeUrl(readRoute());
+    if (canonical !== currentUrl()) window.history.replaceState(window.history.state, '', canonical);
+
+    const onPopState = (e: PopStateEvent) => {
+      const route = readRoute();
+      const savedY = typeof e.state?.scrollY === 'number' ? (e.state.scrollY as number) : null;
+      setSelectedProduct(null);
+      setIsTrayDrawerOpen(false);
+      setLegalModalType(null);
+      if (route.page === 'products') setSelectedCategoryId(route.category);
+      const scroll: PendingScroll = { target: route.section ?? savedY ?? 'top', immediate: true };
+      if (route.page !== currentPageRef.current) {
+        pendingScroll.current = scroll;
+        setCurrentPage(route.page);
+      } else {
+        scrollToTarget(scroll.target, false);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+
+    const onLoad = () => {
+      const { page, section } = readRoute();
+      if (page === 'home' && section) scrollToTarget(section, false);
+    };
+    if (document.readyState !== 'complete') window.addEventListener('load', onLoad, { once: true });
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('load', onLoad);
+    };
+  }, []);
+
+  // After a page renders: set the tab title and run any pending scroll
+  useEffect(() => {
+    document.title = PAGE_TITLES[currentPage];
+    const pending = pendingScroll.current;
+    if (!pending) return;
+    let settleTimer = 0;
+    // Two frames: let the new page lay out before measuring scroll targets
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        pendingScroll.current = null;
+        scrollToTarget(pending.target, pending.immediate);
+        // Images above a section can still be loading and push it down — re-aim once
+        if (typeof pending.target === 'string' && pending.target !== 'top') {
+          settleTimer = window.setTimeout(() => scrollToTarget(pending.target, false), 450);
+        }
+      });
+    });
+    return () => {
+      cancelAnimationFrame(id);
+      clearTimeout(settleTimer);
+    };
+  }, [currentPage]);
 
   // Pause background Lenis engine when any modal or drawer is open for butter-smooth inner scrolling
   useEffect(() => {
@@ -89,40 +214,26 @@ export default function App() {
     }
   }, [selectedProduct, isTrayDrawerOpen, legalModalType]);
 
-  const smoothScrollToElement = (el: HTMLElement | null) => {
-    if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { offset: -55, duration: 1.2 });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   const handleOpenEnquiry = (productName?: string) => {
     if (productName) {
       setEnquiryProductName(productName);
     }
-    if (currentPage !== 'home') {
-      setCurrentPage('home');
-      setTimeout(() => {
-        const enquiryEl = document.getElementById('enquiry');
-        smoothScrollToElement(enquiryEl);
-      }, 150);
-    } else {
-      const enquiryEl = document.getElementById('enquiry');
-      smoothScrollToElement(enquiryEl);
-    }
+    navigate('home', { section: 'enquiry' });
   };
 
   const handleExploreProducts = () => {
-    setCurrentPage('products');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('products');
   };
 
   const handleSelectCategory = (categoryId: string | null) => {
-    setSelectedCategoryId(categoryId);
-    setCurrentPage('products');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('products', { category: categoryId });
+  };
+
+  // Filter changed inside the products page: keep the URL in sync without a new history entry
+  const handleProductsCategoryChange = (categoryId: string) => {
+    const category = categoryId === 'all' ? null : categoryId;
+    setSelectedCategoryId(category);
+    window.history.replaceState(window.history.state, '', routeUrl({ page: 'products', category, section: null }));
   };
 
   const handleProductEnquiry = (product: Instrument) => {
@@ -177,10 +288,7 @@ export default function App() {
       {/* Sticky Top Navigation Bar */}
       <Navbar
         currentPage={currentPage}
-        onNavigate={(page) => {
-          setCurrentPage(page);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onNavigate={(page, section) => navigate(page, { section })}
         onOpenEnquiry={() => handleOpenEnquiry()}
         onOpenTrayDrawer={() => setIsTrayDrawerOpen(true)}
         trayItemsCount={totalTrayCount}
@@ -191,14 +299,19 @@ export default function App() {
           /* ── DEDICATED PRODUCTS PAGE (POPULAR PAINTS /PRODUCTS REPLICA) ── */
           <ProductsPage
             initialCategoryId={selectedCategoryId}
-            onBackToHome={() => {
-              setCurrentPage('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onBackToHome={() => navigate('home')}
+            onCategoryChange={handleProductsCategoryChange}
             onViewDetails={handleViewProductDetails}
             onEnquireNow={handleProductEnquiry}
             onAddToTray={handleAddToTray}
             trayProductIds={trayItems.map((i) => i.instrument.id)}
+          />
+        ) : currentPage === 'privacy' ? (
+          <PrivacyPolicyPage onBackToHome={() => navigate('home')} />
+        ) : currentPage === 'login' ? (
+          <LoginPage
+            onBackToHome={() => navigate('home')}
+            onRequestAccess={() => handleOpenEnquiry('Client Portal Access Request')}
           />
         ) : (
           /* ── HOME PAGE VIEW ── */
@@ -208,6 +321,16 @@ export default function App() {
               onOpenEnquiry={() => handleOpenEnquiry()}
               onExploreProducts={handleExploreProducts}
             />
+
+            {/* Legacy stats strip (popularpaints.com style), right above the clients carousel */}
+            <div className="w-full bg-white px-4 pt-12 sm:px-5 sm:pt-16">
+              <div className="mx-auto max-w-[1920px]">
+                <LegacyStatsStrip
+                  onPartner={() => handleOpenEnquiry('Partnership Enquiry — Criti Care')}
+                  onJoinNetwork={() => handleOpenEnquiry('Join the Criti Care Hospital Network')}
+                />
+              </div>
+            </div>
 
             {/* Popular Paints Replica: Trusted Clients & Global Partners Carousel */}
             <ClientsPartnersCarousel />
@@ -223,14 +346,11 @@ export default function App() {
               onEnquireNow={handleProductEnquiry}
               onAddToTray={handleAddToTray}
               trayProductIds={trayItems.map((i) => i.instrument.id)}
-              onNavigateToProducts={() => {
-                setCurrentPage('products');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onNavigateToProducts={() => navigate('products', { category: selectedCategoryId })}
             />
 
             {/* Institutional Clients & Client Feedback Section */}
-            <ClientsAndFeedbackSection onOpenEnquiry={handleOpenEnquiry} />
+            <ClientsAndFeedbackSection />
 
             {/* About Ciriti Care */}
             <AboutSection />
@@ -255,9 +375,10 @@ export default function App() {
 
       {/* Premium Dark Footer */}
       <Footer
-        onOpenPrivacy={() => setLegalModalType('privacy')}
+        onOpenPrivacy={() => navigate('privacy')}
         onOpenTerms={() => setLegalModalType('terms')}
         onSelectCategory={handleSelectCategory}
+        onNavigate={(page, section) => navigate(page, { section })}
       />
 
       {/* Floating WhatsApp CTA */}
@@ -293,7 +414,7 @@ export default function App() {
 
       {/* Security & Cookie Consent Banner */}
       <CookieSecurityBanner
-        onOpenPrivacy={() => setLegalModalType('privacy')}
+        onOpenPrivacy={() => navigate('privacy')}
       />
     </div>
   );

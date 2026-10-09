@@ -61,22 +61,30 @@ export const Founder3DMagazine: React.FC = () => {
   // 3D Rotation angles
   const [rotation, setRotation] = useState<{ x: number; y: number }>({ x: -6, y: 12 });
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [floatOffset, setFloatOffset] = useState<number>(0);
-
   const containerRef = useRef<HTMLDivElement>(null);
   const autoFlipTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Floating ambient animation loop
+  // Floating ambient animation loop — writes a CSS variable directly (no React
+  // re-render per frame) and only runs while the magazine is on screen.
   useEffect(() => {
-    let frameId: number;
+    const el = containerRef.current;
+    if (!el) return;
+    let frameId = 0;
     let time = 0;
     const animate = () => {
       time += 0.03;
-      setFloatOffset(Math.sin(time) * 8);
+      el.style.setProperty('--float', `${Math.sin(time) * 8}px`);
       frameId = requestAnimationFrame(animate);
     };
-    frameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameId);
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frameId);
+      if (entry.isIntersecting) frameId = requestAnimationFrame(animate);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frameId);
+    };
   }, []);
 
   // Auto flip timer
@@ -199,7 +207,7 @@ export const Founder3DMagazine: React.FC = () => {
         <div
           className="absolute w-72 sm:w-96 h-28 bg-amber-500/20 rounded-full blur-3xl pointer-events-none transition-all duration-700"
           style={{
-            transform: `translateY(${190 + floatOffset * 0.3}px) scale(${isHovered ? 1.15 : 1})`,
+            transform: `translateY(calc(190px + var(--float, 0px) * 0.3)) scale(${isHovered ? 1.15 : 1})`,
           }}
         />
 
@@ -207,7 +215,7 @@ export const Founder3DMagazine: React.FC = () => {
         <div
           className="absolute w-[360px] sm:w-[480px] h-12 bg-black/60 rounded-[100%] blur-xl pointer-events-none transition-transform duration-300"
           style={{
-            transform: `translateY(${210 + floatOffset * 0.2}px) rotateX(80deg) scale(${currentPage === 1 ? 1.5 : 1
+            transform: `translateY(calc(210px + var(--float, 0px) * 0.2)) rotateX(80deg) scale(${currentPage === 1 ? 1.5 : 1
               })`,
           }}
         />
@@ -217,7 +225,7 @@ export const Founder3DMagazine: React.FC = () => {
           className="relative transition-transform duration-300 ease-out"
           style={{
             transformStyle: 'preserve-3d',
-            transform: `translateY(${floatOffset}px) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`,
+            transform: `translateY(var(--float, 0px)) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`,
           }}
         >
 

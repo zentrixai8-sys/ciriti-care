@@ -5,7 +5,7 @@ import { Founder3DMagazine } from './Founder3DMagazine';
 
 export const AboutSection: React.FC = () => {
   return (
-    <section id="about" className="py-24 bg-gradient-to-b from-slate-950 via-[#071326] to-slate-950 text-white relative overflow-hidden border-t border-slate-800">
+    <section id="about" className="py-24 bg-gradient-to-b from-slate-950 via-[#071326] to-slate-950 text-white relative overflow-hidden border-t border-slate-800 scroll-mt-16">
       {/* Ambient Lighting Ribbons */}
       <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 left-10 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />

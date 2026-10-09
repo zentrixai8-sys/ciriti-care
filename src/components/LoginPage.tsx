@@ -1,0 +1,249 @@
+import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList } from 'lucide-react';
+import { BUSINESS_INFO } from '../data/instrumentsData';
+
+// Client login page — UI only for now. Accounts aren't connected to a backend yet, so the form
+// validates input and then explains that online login is coming soon (nothing is stored or sent).
+
+const EASE = [0.2, 0.8, 0.25, 1] as const;
+
+const PERKS = [
+  { icon: ClipboardList, title: 'Track your quotations', text: 'See every RFQ and its status in one place.' },
+  { icon: Wrench, title: 'Service & AMC history', text: 'Calibration visits, AMC / CMC renewals and service reports.' },
+  { icon: FileText, title: 'Documents on demand', text: 'Brochures, invoices and installation certificates.' },
+];
+
+interface LoginPageProps {
+  onBackToHome: () => void;
+  onRequestAccess: () => void;
+}
+
+export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAccess }) => {
+  const still = useReducedMotion();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const fadeUp = (delay: number) => ({
+    initial: still ? false : { opacity: 0, y: 24 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.8, ease: EASE, delay },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: typeof errors = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = 'Please enter a valid email address';
+    if (!password) next.password = 'Please enter your password';
+    setErrors(next);
+    if (Object.keys(next).length === 0) {
+      setSubmitted(true);
+      setPassword(''); // never keep the password around
+    }
+  };
+
+  const inputBase =
+    'w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-4';
+
+  return (
+    <section className="relative isolate flex min-h-screen items-center overflow-hidden bg-[#050b18] pb-16 pt-32 sm:pt-36">
+      {/* Same drifting smoke as the policy hero */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="privacy-smoke privacy-smoke-a" />
+        <div className="privacy-smoke privacy-smoke-b" />
+        <div className="privacy-smoke privacy-smoke-c" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050b18] via-[#050b18]/40 to-transparent" />
+        <div className="privacy-hero-grain absolute inset-0" />
+      </div>
+
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+        {/* ── Left: welcome + what the portal will offer ── */}
+        <div className="text-white">
+          <motion.nav {...fadeUp(0.05)} aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-sm">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onBackToHome();
+              }}
+              className="font-medium text-white transition-colors hover:text-cyan-300"
+            >
+              Home
+            </a>
+            <span className="text-white/50">/</span>
+            <span aria-current="page" className="text-white/60">
+              Login
+            </span>
+          </motion.nav>
+
+          <motion.span
+            {...fadeUp(0.1)}
+            className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Client Portal
+          </motion.span>
+
+          <motion.h1
+            {...fadeUp(0.18)}
+            className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl"
+            style={{ fontFamily: 'Inter, sans-serif' }}
+          >
+            Welcome back to
+            <br />
+            <span className="text-red-500">Criti Care</span>
+          </motion.h1>
+
+          <motion.p {...fadeUp(0.26)} className="mt-4 max-w-md text-base leading-relaxed text-slate-300">
+            One login for hospitals and clinicians to manage everything they buy and service with us.
+          </motion.p>
+
+          <ul className="mt-8 space-y-4">
+            {PERKS.map(({ icon: Icon, title, text }, i) => (
+              <motion.li key={title} {...fadeUp(0.34 + i * 0.08)} className="flex items-start gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-cyan-300">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-white">{title}</span>
+                  <span className="block text-sm text-slate-400">{text}</span>
+                </span>
+              </motion.li>
+            ))}
+          </ul>
+        </div>
+
+        {/* ── Right: login card ── */}
+        <motion.div
+          initial={still ? false : { opacity: 0, y: 40, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.9, ease: EASE, delay: 0.2 }}
+          className="rounded-3xl bg-white p-7 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] sm:p-9"
+        >
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
+            Log in
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">Use the email address registered with Criti Care.</p>
+
+          <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
+            <div>
+              <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Email address
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@hospital.com"
+                  aria-invalid={!!errors.email}
+                  className={`${inputBase} ${
+                    errors.email ? 'border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-100'
+                  }`}
+                />
+              </div>
+              {errors.email && <p className="mt-1.5 text-xs text-red-500">{errors.email}</p>}
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSubmitted(true)}
+                  className="cursor-pointer text-xs font-medium text-cyan-700 hover:text-cyan-600"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  aria-invalid={!!errors.password}
+                  className={`${inputBase} pr-11 ${
+                    errors.password ? 'border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-100'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-slate-400 hover:text-slate-700"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {errors.password && <p className="mt-1.5 text-xs text-red-500">{errors.password}</p>}
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+              <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-cyan-600" />
+              Keep me signed in
+            </label>
+
+            <motion.button
+              type="submit"
+              whileTap={still ? undefined : { scale: 0.98 }}
+              className="w-full cursor-pointer rounded-xl bg-amber-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-colors hover:bg-amber-400"
+            >
+              Log in
+            </motion.button>
+          </form>
+
+          {/* Honest notice: accounts aren't live yet */}
+          {submitted && (
+            <motion.div
+              role="status"
+              initial={still ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE }}
+              className="mt-5 rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm text-slate-700"
+            >
+              <p className="font-semibold text-slate-900">Online login is coming soon.</p>
+              <p className="mt-1">
+                Client accounts aren&rsquo;t live yet. For quotations, order status or service requests, reach our team directly:
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={BUSINESS_INFO.whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-400"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp us
+                </a>
+                <a
+                  href={`tel:+91${BUSINESS_INFO.phone}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                >
+                  <Phone className="h-3.5 w-3.5" /> {BUSINESS_INFO.displayPhone}
+                </a>
+              </div>
+            </motion.div>
+          )}
+
+          <p className="mt-6 text-center text-sm text-slate-500">
+            Don&rsquo;t have an account?{' '}
+            <button type="button" onClick={onRequestAccess} className="cursor-pointer font-semibold text-cyan-700 hover:text-cyan-600">
+              Request access
+            </button>
+          </p>
+        </motion.div>
+      </div>
+    </section>
+  );
+};

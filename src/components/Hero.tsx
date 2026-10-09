@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   playSurgicalRatchetClick,
   playLuminaireSwitch,
@@ -301,7 +302,10 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Hero Block: Eyebrow, H1, Tagrow, Interactive Surgical Specimen Console */}
           <div className="hero-blk">
             {/* Doctor Field Vitals HUD with Live Cardiac ECG Wave */}
-            <div
+            <motion.div
+              initial={{ opacity: 0, y: -24, filter: 'blur(10px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
               onClick={() => {
                 playDoctorMonitorBeep();
                 playCardiacLubDub();
@@ -337,15 +341,23 @@ export const Hero: React.FC<HeroProps> = ({
                 <span className="text-slate-500 hidden sm:inline">·</span>
                 <span className="text-emerald-400 font-semibold hidden sm:inline">HEPA ISO-5</span>
               </div>
-            </div>
+            </motion.div>
 
             {/* Grand Flagship Brand Showcase (Logo + Name + Tagline) */}
-            <div
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
               className="hero-grand-brand l c flex flex-col items-start gap-4 sm:gap-5 select-none"
               style={{ ['--x' as any]: 62.6, ['--y' as any]: -170 }}
             >
               {/* Emblem & ECG Wave Row */}
-              <div className="flex items-center gap-3.5 sm:gap-5">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8, x: -25, filter: 'blur(10px)' }}
+                animate={{ opacity: 1, scale: 1, x: 0, filter: 'blur(0px)' }}
+                transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                className="flex items-center gap-3.5 sm:gap-5"
+              >
                 <div className="relative w-18 h-18 sm:w-22 sm:h-22 md:w-28 md:h-28 rounded-full overflow-hidden border-2 sm:border-3 border-white shadow-[0_0_35px_rgba(239,68,68,0.7)] ring-2 sm:ring-4 ring-red-500/40 p-0.5 sm:p-1 bg-white shrink-0 group hover:scale-105 transition-transform">
                   <img
                     src="/images/criti_care_emblem.jpg"
@@ -360,22 +372,42 @@ export const Hero: React.FC<HeroProps> = ({
                 >
                   <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
                 </svg>
-              </div>
+              </motion.div>
 
               {/* Big Prominent Name */}
               <div className="flex flex-col">
-                <h1 className="font-['Outfit'] font-black text-4xl sm:text-6xl md:text-7xl lg:text-[82px] tracking-tight leading-none text-white drop-shadow-[0_4px_30px_rgba(0,0,0,0.95)] flex items-baseline gap-3 sm:gap-4 flex-wrap">
-                  <span className="text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
+                <motion.h1
+                  initial={{ opacity: 0, y: 35, filter: 'blur(12px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.95, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                  className="font-['Outfit'] font-black text-4xl sm:text-6xl md:text-7xl lg:text-[82px] tracking-tight leading-none text-white drop-shadow-[0_4px_30px_rgba(0,0,0,0.95)] flex items-baseline gap-3 sm:gap-4 flex-wrap"
+                >
+                  <motion.span
+                    initial={{ opacity: 0, x: -18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.8, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                    className="text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]"
+                  >
                     CRITI
-                  </span>
-                  <span className="text-red-500 drop-shadow-[0_0_35px_rgba(239,68,68,0.85)] flex items-center">
+                  </motion.span>
+                  <motion.span
+                    initial={{ opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.8, delay: 0.58, ease: [0.16, 1, 0.3, 1] }}
+                    className="text-red-500 drop-shadow-[0_0_35px_rgba(239,68,68,0.85)] flex items-center"
+                  >
                     CARE
                     <span className="inline-block w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full bg-red-500 ml-2.5 sm:ml-3.5 shadow-[0_0_18px_#ef4444] animate-pulse" />
-                  </span>
-                </h1>
+                  </motion.span>
+                </motion.h1>
 
                 {/* Taglines (Exact visiting card match) */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-2 sm:mt-3">
+                <motion.div
+                  initial={{ opacity: 0, y: 22, filter: 'blur(8px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.85, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-2 sm:mt-3"
+                >
                   <span className="font-mono text-xs sm:text-base md:text-xl tracking-[0.26em] text-red-400 uppercase font-black drop-shadow-md">
                     MEDICAL EQUIPMENTS
                   </span>
@@ -383,14 +415,21 @@ export const Hero: React.FC<HeroProps> = ({
                   <span className="text-xs sm:text-sm md:text-lg text-sky-400 font-semibold italic tracking-wide drop-shadow-sm">
                     A Complete Healthcare Solutions
                   </span>
-                </div>
+                </motion.div>
 
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-3.5 sm:mt-4 text-xs sm:text-sm text-slate-300">
+                <motion.div
+                  initial={{ opacity: 0, y: 22, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.85, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-3.5 sm:mt-4 text-xs sm:text-sm text-slate-300"
+                >
                   <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-semibold flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                     Raipur, CG · Operating Theatre & ICU Solutions
                   </span>
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.97 }}
                     onClick={onExploreProducts}
                     className="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium transition-all cursor-pointer flex items-center gap-1.5"
                   >
@@ -398,10 +437,10 @@ export const Hero: React.FC<HeroProps> = ({
                     <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M3 8h10M9 4l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                  </button>
-                </div>
+                  </motion.button>
+                </motion.div>
               </div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Stats Row: 450+ Hospitals, 2,500+ Cycles, and Meet Tray Builder Pill */}

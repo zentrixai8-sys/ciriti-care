@@ -404,7 +404,7 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── 3D FRAMER CARD DECK STATE ──
-  const [viewMode, setViewMode] = useState<'deck' | 'carousel'>('deck');
+  const [viewMode, setViewMode] = useState<'deck' | 'carousel'>('carousel');
   const [deckCategory, setDeckCategory] = useState<'all' | 'partner' | 'client'>('all');
   const [deckOffset, setDeckOffset] = useState<number>(0);
   const [hoveredDeckIndex, setHoveredDeckIndex] = useState<number | null>(null);
@@ -876,14 +876,22 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
                         onSelectBrand(item.id);
                       }
                     }}
-                    className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
+                    className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] [--card-h:98px] sm:[--card-h:108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
                     title={`${item.name} - ${item.tagline || ''}`}
                   >
                     {/* Glossy Light Beam Sweep on Hover */}
                     <div className="pointer-events-none absolute inset-0 -translate-x-[160%] group-hover:translate-x-[160%] transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-12 z-10" />
 
+                    {/* Liquid drip on hover: a drop swells at the top edge, falls and splashes */}
+                    <div aria-hidden="true" className="drip-fx">
+                      <span className="drip-bar" />
+                      <span className="drip-bulge" />
+                      <span className="drip-drop" />
+                      <span className="drip-splash" />
+                    </div>
+
                     {/* Dynamic Logo with Spring Motion on Hover */}
-                    <div className="logo-motion-inner w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
+                    <div className="logo-motion-inner relative z-[1] w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
                       {item.renderLogo()}
                     </div>
 
