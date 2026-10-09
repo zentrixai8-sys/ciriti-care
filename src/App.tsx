@@ -6,16 +6,12 @@ import { ClientsPartnersCarousel } from './components/ClientsPartnersCarousel';
 import { CategoriesSection } from './components/CategoriesSection';
 import { ProductShowcase } from './components/ProductShowcase';
 import { ProductsPage } from './components/ProductsPage';
-import { SurgicalTrayBuilder } from './components/SurgicalTrayBuilder';
-import { MetallurgyLab } from './components/MetallurgyLab';
+import { ClientsAndFeedbackSection } from './components/ClientsAndFeedbackSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { Cvent1200TSection } from './components/Cvent1200TSection';
 import { AboutSection } from './components/AboutSection';
 import { WhyCiritiCare } from './components/WhyCiritiCare';
 import { HowItWorks } from './components/HowItWorks';
-import { CustomOrderBanner } from './components/CustomOrderBanner';
 import { FAQSection } from './components/FAQSection';
-import { ProcurementAssistantWidget } from './components/ProcurementAssistantWidget';
 import { CustomerEnquirySection } from './components/CustomerEnquirySection';
 import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
@@ -123,19 +119,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenTrayBuilder = () => {
-    if (currentPage !== 'home') {
-      setCurrentPage('home');
-      setTimeout(() => {
-        const trayEl = document.getElementById('tray-builder');
-        smoothScrollToElement(trayEl);
-      }, 150);
-    } else {
-      const trayEl = document.getElementById('tray-builder');
-      smoothScrollToElement(trayEl);
-    }
-  };
-
   const handleSelectCategory = (categoryId: string | null) => {
     setSelectedCategoryId(categoryId);
     setCurrentPage('products');
@@ -149,7 +132,7 @@ export default function App() {
 
   const handleViewProductDetails = (product: Instrument) => {
     setSelectedProduct(product);
-    setModalInitialTab('enquiry');
+    setModalInitialTab('specs');
   };
 
   const handleAddToTray = (product: Instrument) => {
@@ -224,7 +207,6 @@ export default function App() {
             <Hero
               onOpenEnquiry={() => handleOpenEnquiry()}
               onExploreProducts={handleExploreProducts}
-              onOpenTrayBuilder={handleOpenTrayBuilder}
             />
 
             {/* Popular Paints Replica: Trusted Clients & Global Partners Carousel */}
@@ -232,12 +214,6 @@ export default function App() {
 
             {/* Popular Paints Sticky Card Deck */}
             <CategoriesSection onSelectCategory={handleSelectCategory} />
-
-            {/* Cardiolabs Cvent-1200T Flagship 3D Interactive Showcase Section */}
-            <Cvent1200TSection
-              onViewProductModal={handleViewProductDetails}
-              onEnquireProduct={handleProductEnquiry}
-            />
 
             {/* Discover All Products Section with Transition Trigger */}
             <ProductShowcase
@@ -253,17 +229,8 @@ export default function App() {
               }}
             />
 
-            {/* Custom Order Callout & Direct Dispatch Banner */}
-            <CustomOrderBanner
-              onOpenEnquiry={handleOpenEnquiry}
-              onOpenTrayBuilder={handleOpenTrayBuilder}
-            />
-
-            {/* Interactive Surgical Tray Configurator */}
-            <SurgicalTrayBuilder onOpenEnquiry={handleOpenEnquiry} />
-
-            {/* Surgical Metallurgy & Autoclave Stress Benchmark Lab */}
-            <MetallurgyLab />
+            {/* Institutional Clients & Client Feedback Section */}
+            <ClientsAndFeedbackSection onOpenEnquiry={handleOpenEnquiry} />
 
             {/* About Ciriti Care */}
             <AboutSection />
@@ -296,19 +263,16 @@ export default function App() {
       {/* Floating WhatsApp CTA */}
       <FloatingWhatsApp />
 
-      {/* Floating Clinical Procurement Assistant */}
-      <ProcurementAssistantWidget
-        onOpenEnquiry={handleOpenEnquiry}
-        onOpenTrayBuilder={handleOpenTrayBuilder}
-      />
 
-      {/* Product Detail Modal */}
-      <ProductDetailModal
-        product={selectedProduct}
-        initialTab={modalInitialTab}
-        onClose={() => setSelectedProduct(null)}
-        onEnquireNow={handleProductEnquiry}
-      />
+      {/* Product Detail Modal (for Homepage showcase) */}
+      {currentPage !== 'products' && (
+        <ProductDetailModal
+          product={selectedProduct}
+          initialTab={modalInitialTab}
+          onClose={() => setSelectedProduct(null)}
+          onEnquireNow={handleProductEnquiry}
+        />
+      )}
 
       {/* Slide-Over Institutional Quote Tray Drawer */}
       <TrayDrawer

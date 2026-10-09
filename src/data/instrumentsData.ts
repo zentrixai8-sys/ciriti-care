@@ -43,6 +43,7 @@ export interface PartnerBrand {
   serviceWarranty: string;
   highlightFeature: string;
   isServicePartner?: boolean;
+  logoUrl?: string;
 }
 
 export const PARTNER_BRANDS: PartnerBrand[] = [
@@ -65,6 +66,7 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     serviceWarranty: "OEM Certified Service & Warranty Depot",
     highlightFeature: "Official Factory-Trained Service Center for Chhattisgarh",
     isServicePartner: true,
+    logoUrl: "/logos/fujifilm.png",
   },
   {
     id: "fisher-paykel",
@@ -85,6 +87,7 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     ],
     serviceWarranty: "100% Genuine Clinical Consumables & Systems",
     highlightFeature: "Leading ICU & Critical Care Respiratory Technology",
+    logoUrl: "/logos/fisher_paykel.webp",
   },
   {
     id: "cardiolabs",
@@ -105,6 +108,7 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     ],
     serviceWarranty: "Annual Maintenance Contracts (AMC) Available",
     highlightFeature: "Precision Critical Care & Cardiac Technology Validated across Indian Hospitals",
+    logoUrl: "/logos/cardiolabs.png",
   },
   {
     id: "contec",
@@ -124,25 +128,26 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     ],
     serviceWarranty: "Authorized Sales, Installation & Warranty Support",
     highlightFeature: "Over 200+ Hospitals & ICUs Equipped Across Central India",
+    logoUrl: "/logos/contec.webp",
   },
   {
-    id: "bistos",
-    name: "BISTOS Co., Ltd.",
-    tagline: "Bio Signal Total Solution",
+    id: "lifeline",
+    name: "Life Line Biz",
+    tagline: "Intelligent Critical Care Ventilation",
     role: "Authorised Healthcare Partner",
-    category: "Fetal, Maternal & Obstetric Monitoring",
-    categoryTag: "neonatal",
-    description: "South Korean manufacturer of advanced obstetric fetal monitors, CTG diagnostic workstations, infant incubators, and clinical bio-signal medical equipment.",
-    accent: "#E11D48",
-    badge: "Fetal & Maternal Health",
+    category: "Turbine-Driven Intensive Care Ventilators",
+    categoryTag: "icu",
+    description: "Pioneering Indian manufacturer of high-precision turbine ICU mechanical ventilators including Briovent R2 and L 108 systems.",
+    accent: "#2563EB",
+    badge: "Turbine ICU Ventilators",
     flagshipProducts: [
-      "BT-350 Advanced Dual-Doppler Fetal Monitor",
-      "BT-300 Compact Fetal Heart Doppler",
-      "BCM-350 Central Fetal Monitoring Software",
-      "Waterproof IPX8 Labor & Delivery Transducers",
+      "Briovent R2 15.6\" Turbine ICU Ventilator",
+      "L 108 Turbine Intensive Care Ventilator",
+      "High-Flow Nasal Oxygen & Non-Invasive Stations",
     ],
-    serviceWarranty: "2-Year Manufacturer Warranty & Technical Service",
-    highlightFeature: "Trusted in Hospital Maternity & LDR Wards Worldwide",
+    serviceWarranty: "Comprehensive On-Site Technical Service & AMC",
+    highlightFeature: "Engineered for Uninterrupted 24/7 Tertiary ICU Operations",
+    logoUrl: "/logos/lifeline.jpg",
   },
   {
     id: "zeal-medical",
@@ -162,6 +167,7 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     ],
     serviceWarranty: "Dedicated Pediatric Hospital Installation Support",
     highlightFeature: "Cradling Over 100,000+ Newborns across Indian NICUs",
+    logoUrl: "/logos/zeal.jpg",
   },
   {
     id: "plenumtek",
@@ -181,6 +187,121 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     ],
     serviceWarranty: "Factory Calibration & Rapid On-Site Technical Service",
     highlightFeature: "Next-Gen Biomedical Engineering for Modern Operation Theaters",
+    logoUrl: "/logos/plenumtek.webp",
+  },
+  {
+    id: "medinain",
+    name: "MEDINAIN",
+    tagline: "Excellence in Surgical Lighting",
+    role: "Authorised Healthcare Partner",
+    category: "Operation Theatre Lighting & Surgical Infrastructure",
+    categoryTag: "radiology",
+    description: "Leading manufacturer of surgical double-dome ceiling LED lights, examination luminaires, and modular OT hospital equipment.",
+    accent: "#0D9488",
+    badge: "OT Surgical Lights",
+    flagshipProducts: [
+      "Flare 707 LED Double Dome OT Light (160,000 Lux)",
+      "Single Dome Mobile Surgical Lamps",
+      "Endo Mode Shadowless Deep Cavity Lights",
+    ],
+    serviceWarranty: "Factory Calibration & Hospital Installation",
+    highlightFeature: "German LED Optics with 50,000+ Hours Bulb Longevity",
+    logoUrl: "/logos/medinain.jpg",
+  },
+  {
+    id: "yonker",
+    name: "Yonker Medical",
+    tagline: "Precision Vitals Monitoring",
+    role: "Authorised Healthcare Partner",
+    category: "Multi-Parameter Patient Monitoring & Telemetry",
+    categoryTag: "icu",
+    description: "Renowned provider of ICU bedside patient monitors, handheld vital signs detectors, and centralized nursing station telemetry.",
+    accent: "#7C3AED",
+    badge: "Patient Monitoring",
+    flagshipProducts: [
+      "YK-8000C Multi-Parameter ICU Patient Monitor",
+      "Compact Bedside Triage Vitals Monitors",
+      "Multi-Lead Arrhythmia Telemetry Systems",
+    ],
+    serviceWarranty: "2-Year Manufacturer Warranty & Service",
+    highlightFeature: "Over 500+ Hospital Installations Worldwide",
+    logoUrl: "/logos/yonker.webp",
+  },
+  {
+    id: "shalya",
+    name: "Shalya",
+    tagline: "Innovation in Surgery",
+    role: "Authorised Healthcare Partner",
+    category: "Advanced Electrosurgery & Vessel Sealing",
+    categoryTag: "biomedical",
+    description: "Global pioneer in electrosurgical generators, advanced bipolar tissue fusion, and ultrasonic surgical dissection systems.",
+    accent: "#EA580C",
+    badge: "Electrosurgical Suites",
+    flagshipProducts: [
+      "Touch-Screen Electrosurgical Units",
+      "Advanced Vessel Sealing Systems",
+      "Smoke Evacuation & Laparoscopic Instruments",
+    ],
+    serviceWarranty: "OEM Certified Service & Training",
+    highlightFeature: "Trusted by Top Surgeons Across 70+ Countries",
+    logoUrl: "/logos/shalya.png",
+  },
+  {
+    id: "nebula",
+    name: "Nebula Surgical",
+    tagline: "Advancing Surgical Care",
+    role: "Authorised Healthcare Partner",
+    category: "Orthopedic Implants & Surgical Equipment",
+    categoryTag: "biomedical",
+    description: "Pioneering biomedical and surgical equipment manufacturer specializing in high-grade surgical instruments and orthopedic systems.",
+    accent: "#0284C7",
+    badge: "Surgical Equipment",
+    flagshipProducts: [
+      "Precision Orthopedic Systems",
+      "Surgical Power Tools & Consumables",
+      "OR Specialized Titanium Instrumentation",
+    ],
+    serviceWarranty: "Authorized Sales & Service",
+    highlightFeature: "High-Precision Medical Engineering ISO 13485 Certified",
+    logoUrl: "/logos/nebula.webp",
+  },
+  {
+    id: "youwell",
+    name: "Youwell (Yuwell)",
+    tagline: "We Care Every Family",
+    role: "Authorised Healthcare Partner",
+    category: "Respiratory & Critical Care Systems",
+    categoryTag: "icu",
+    description: "Global healthcare equipment manufacturer delivering medical oxygen concentrators, CPAP/BiPAP systems, and hospital nebulization.",
+    accent: "#16A34A",
+    badge: "Respiratory & ICU",
+    flagshipProducts: [
+      "Hospital Grade Oxygen Concentrators",
+      "BiPAP / CPAP Sleep Therapy Systems",
+      "Air Compressing Nebulizers & Suction Units",
+    ],
+    serviceWarranty: "Direct Factory Warranty & Raipur Service",
+    highlightFeature: "Serving Over 110 Countries and Millions of Patients",
+    logoUrl: "/logos/youwell.jpg",
+  },
+  {
+    id: "bistos",
+    name: "BISTOS Co., Ltd.",
+    tagline: "Bio Signal Total Solution",
+    role: "Authorised Healthcare Partner",
+    category: "Fetal, Maternal & Obstetric Monitoring",
+    categoryTag: "neonatal",
+    description: "South Korean manufacturer of advanced obstetric fetal monitors, CTG diagnostic workstations, infant incubators, and clinical bio-signal medical equipment.",
+    accent: "#E11D48",
+    badge: "Fetal & Maternal Health",
+    flagshipProducts: [
+      "BT-350 Advanced Dual-Doppler Fetal Monitor",
+      "BT-300 Compact Fetal Heart Doppler",
+      "BCM-350 Central Fetal Monitoring Software",
+      "Waterproof IPX8 Labor & Delivery Transducers",
+    ],
+    serviceWarranty: "2-Year Manufacturer Warranty & Technical Service",
+    highlightFeature: "Trusted in Hospital Maternity & LDR Wards Worldwide",
   },
 ];
 
@@ -263,8 +384,8 @@ export const CATEGORIES: Category[] = [
     id: "infusion-biomedical",
     name: "Infusion & Biomedical Technology",
     description: "High-precision electronic volumetric infusion pumps, syringe drivers, and biomedical calibration stations.",
-    instrumentCount: 2,
-    featuredInstrument: "Plenumtek PT-Volux Volumetric Pump, Dynamic Calibration Console",
+    instrumentCount: 3,
+    featuredInstrument: "Plenumtek PT-Volux, Crest Syringe Pump, Calibration Workstation",
     accent: "from-teal-600/20 to-emerald-500/10"
   }
 ];
@@ -305,7 +426,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Cardiolabs Cvent-1200T ICU Ventilator with rotatable touchscreen and mobile cart",
-    imageUrl: "/products/cardiolabs_cvent1200t_3d_render.jpg"
+    imageUrl: "/products/cardiolabs_cvent1200t_ventilator_real.png"
   },
   {
     id: "briovent-r2-icu-ventilator",
@@ -341,7 +462,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Briovent R2 Turbine-Driven ICU Ventilator with 15.6 inch Touchscreen",
-    imageUrl: "/products/briovent_r2_icu_ventilator.jpg"
+    imageUrl: "/products/briovent_r2_icu_ventilator_real.webp"
   },
   {
     id: "l108-turbine-icu-ventilator",
@@ -376,7 +497,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Life Line Biz L 108 Turbine ICU Ventilator console",
-    imageUrl: "/products/l108_turbine_icu_ventilator.jpg"
+    imageUrl: "/products/l108_turbine_icu_ventilator_real.jpg"
   },
   {
     id: "neuflow-85-neonatal-ventilator",
@@ -447,7 +568,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Fisher & Paykel F&P Airvo 3 High-Flow System on mobile pole stand",
-    imageUrl: "/products/fisher_paykel_airvo3_system.jpg"
+    imageUrl: "/products/airvo3_device_real.jpg"
   },
   {
     id: "fp-airvo2-system",
@@ -482,7 +603,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Fisher & Paykel AIRVO 2 High Flow Nasal Therapy System",
-    imageUrl: "/products/airvo2_high_flow_system.jpg"
+    imageUrl: "/products/airvo2_hfnc_device_real.webp"
   },
   {
     id: "fp-mr850-heated-humidifier",
@@ -1077,6 +1198,41 @@ export const PRODUCTS: Instrument[] = [
     featured: true,
     imageAlt: "Biomedical dynamic calibration and tool presetter workstation with digital touch screen",
     imageUrl: "/products/biomedical_calibration_workstation.jpg"
+  },
+  {
+    id: "crest-syringe-infusion-pump",
+    name: "Crest Precision Medical Syringe Infusion Pump",
+    category: "Infusion & Biomedical Technology",
+    categoryId: "infusion-biomedical",
+    shortDescription: "High-precision micro-step syringe driver supporting 5ml to 60ml syringes with anti-bolus protection and multi-mode infusion.",
+    fullDescription: "The Crest Precision Medical Syringe Infusion Pump is an intensive care drug delivery system engineered for neonatal, pediatric, and adult micro-infusion. Supports standard 5ml, 10ml, 20ml, 30ml, and 50/60ml disposable syringes with automatic barrel identification. Features an ultra-smooth micro-stepping motor delivering infusion rates from 0.1 to 1500 ml/h with ±2% volumetric accuracy. Equipped with dynamic pressure occlusion monitoring, anti-bolus release upon occlusion clearance, intuitive numerical keypad, audio-visual alarms, and an internal lithium battery supporting over 6 hours of continuous bedside operation.",
+    features: [
+      "Automatic syringe size identification compatible with all standard 5ml, 10ml, 20ml, 30ml, and 50/60ml brands",
+      "Ultra-smooth micro-step motor delivering 0.1 to 1500 ml/h with micro-titration accuracy of ±2%",
+      "Multiple Clinical Modes: Rate Mode, Time Mode, Body Weight (mg/kg/min) Mode, and Bolus/Purge Mode",
+      "Intelligent anti-bolus system preventing post-occlusion surge into delicate patient vasculature",
+      "Dynamic 3-level occlusion pressure threshold detection with real-time pressure bar display",
+      "Bright high-contrast LCD display displaying current rate, accumulated volume, syringe size, and battery life",
+      "Comprehensive multi-tone alarms: Syringe Empty, Near End, Occlusion, Clamping Error, Battery Depleted",
+      "Rechargeable internal lithium-ion battery delivering >6 hours continuous infusion"
+    ],
+    specifications: {
+      material: "Impact-Resistant Hospital Grade ABS Polymer Enclosure",
+      finish: "Disinfectant-Resistant Clinical White with Sealed Membrane Keypad",
+      length: "Compact Console: 260 mm × 130 mm × 120 mm | Weight: 1.6 kg",
+      sterilization: "External Surface Disinfection Compatible (NABH/ISO 13485 Standards)",
+      grade: "Class IIb High-Precision Critical Care Infusion Device",
+      jawType: "Universal Self-Centering Syringe Plunger & Barrel Clamp"
+    },
+    suitableFor: [
+      "Neonatal & Pediatric Intensive Care (NICU / PICU)",
+      "Medical & Surgical ICUs (MICU / SICU)",
+      "Cardiac Care Units (CCU) & Anesthesia Theaters",
+      "Oncology Chemotherapy & Emergency Resuscitation"
+    ],
+    featured: true,
+    imageAlt: "Crest Precision Medical Syringe Infusion Pump with digital screen and syringe clamp",
+    imageUrl: "/products/crest_syringe_infusion_pump.webp"
   }
 ];
 

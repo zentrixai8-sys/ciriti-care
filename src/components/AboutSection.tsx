@@ -1,115 +1,158 @@
 import React from 'react';
-import { ShieldCheck, MapPin, Building2, Microchip, Layers, CheckCircle, Award, Phone, Mail } from 'lucide-react';
-import { BUSINESS_INFO, PARTNER_BRANDS } from '../data/instrumentsData';
+import { ShieldCheck, MapPin, Building2, Phone, MessageSquare, Award, CheckCircle2, Sparkles, Quote } from 'lucide-react';
+import { BUSINESS_INFO } from '../data/instrumentsData';
+import { Founder3DMagazine } from './Founder3DMagazine';
 
 export const AboutSection: React.FC = () => {
   return (
-    <section id="about" className="py-20 bg-slate-900 text-white relative overflow-hidden">
-      {/* Subtle Glows */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-10 w-80 h-80 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
+    <section id="about" className="py-24 bg-gradient-to-b from-slate-950 via-[#071326] to-slate-950 text-white relative overflow-hidden border-t border-slate-800">
+      {/* Ambient Lighting Ribbons */}
+      <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-10 left-10 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-25 pointer-events-none" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        {/* Section Heading Badge */}
+        <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-400 text-xs font-mono font-bold uppercase tracking-widest shadow-xs">
+            <Award className="w-3.5 h-3.5" />
+            <span>FOUNDER &amp; LEADERSHIP SPOTLIGHT</span>
+          </div>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white font-display">
+            The Vision Behind <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300">{BUSINESS_INFO.shortName}</span>
+          </h2>
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            Delivering precision healthcare technology, authorised OEM partnerships, and compassionate biomedical engineering to hospitals across Chhattisgarh and Central India.
+          </p>
+        </div>
+
+        {/* ── 3D MAGAZINE SHOWCASE STAGE (Framer 3D-Magazine Style) ── */}
+        <div className="mb-14 relative bg-gradient-to-br from-slate-900/90 via-[#0c1f3d]/90 to-slate-950/95 rounded-3xl border-2 border-slate-700/80 hover:border-amber-400/60 shadow-[0_20px_60px_rgba(0,0,0,0.7)] backdrop-blur-xl overflow-hidden transition-all duration-500">
           
-          {/* Left Column: Narrative */}
-          <div className="lg:col-span-7 space-y-6">
-            
-            <div className="text-xs font-mono tracking-wider uppercase text-amber-400 font-bold">
-              {BUSINESS_INFO.tagline}
-            </div>
+          {/* Top Ambient Ribbon */}
+          <div className="h-1.5 w-full bg-gradient-to-r from-cyan-500 via-amber-400 to-cyan-500" />
 
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white leading-tight font-display">
-              About {BUSINESS_INFO.name}<span className="text-amber-400">.</span>
-            </h2>
-
-            <div className="space-y-4 text-slate-300 text-sm sm:text-base leading-relaxed">
-              <p>
-                <strong className="text-white font-bold">{BUSINESS_INFO.name}</strong>, headquartered in Raipur with an active branch in Bilaspur, is an authorized healthcare solutions partner providing advanced medical equipment, surgical instrumentation, and certified technical service across Chhattisgarh and Central India.
-              </p>
-              <p>
-                Under the leadership of <strong className="text-amber-400">{BUSINESS_INFO.executive}</strong> ({BUSINESS_INFO.designation}), Criti Care is proud to be the <strong className="text-white">Authorised Service Partner for FUJIFILM</strong>, alongside authorised partnerships with globally recognized medical technology leaders including <strong className="text-cyan-300">Fisher & Paykel Healthcare</strong>, <strong className="text-emerald-300">Cardiolabs</strong>, <strong className="text-amber-300">Zeal Medical</strong>, and <strong className="text-green-300">Plenumtek</strong>.
-              </p>
-              <p>
-                We supply and maintain world-class diagnostic imaging systems, ultrasound scanners, respiratory and high-flow humidification devices, cardiac ECG diagnostics, neonatal NICU radiant warmers, and high-precision German-standard surgical instruments for government institutions, multi-specialty hospitals, and private healthcare suites.
-              </p>
-            </div>
-
-            {/* Core Values / Operational Standards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800 text-xs">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="font-bold text-white">Authorised OEM Service</h4>
-                  <p className="text-slate-400 mt-0.5">Authorised service partner for FUJIFILM medical imaging & factory-trained engineers on call.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Building2 className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="font-bold text-white">Dual Hub Network</h4>
-                  <p className="text-slate-400 mt-0.5">Head office in Sarona, Raipur and full branch office in Dayalband Chowk, Bilaspur.</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Address callout */}
-            <div className="pt-2 flex flex-col sm:flex-row gap-4 text-xs text-slate-300 font-mono">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>Raipur HQ: {BUSINESS_INFO.headOffice}</span>
-              </div>
-            </div>
-
+          {/* Interactive 3D Magazine */}
+          <div className="p-4 sm:p-6 lg:p-8">
+            <Founder3DMagazine />
           </div>
 
-          {/* Right Column: Architectural B2B Spec Showcase */}
-          <div className="lg:col-span-5">
-            <div className="bg-slate-950/90 rounded-2xl border border-slate-800 p-6 shadow-2xl backdrop-blur-md space-y-6">
+          {/* Founder Executive Profile & Direct Connect Panel */}
+          <div className="border-t border-slate-800/80 bg-slate-950/70 p-6 sm:p-8 lg:p-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
               
-              <div className="border-b border-slate-800 pb-4">
-                <span className="text-xs font-mono text-amber-400 uppercase tracking-wider block font-bold">
-                  Authorised Technology Portfolio
-                </span>
-                <h3 className="text-lg font-bold text-white mt-1">
-                  Global Partner Brands Represented
-                </h3>
-              </div>
-
-              {/* Verified Partner Brands */}
-              <div className="space-y-3">
-                {PARTNER_BRANDS.map((brand) => (
-                  <div key={brand.id} className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400/50 transition-colors">
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-bold text-white text-sm">{brand.name}</span>
-                      <span className="font-mono text-cyan-300 text-[10px] bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
-                        {brand.badge}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 font-medium">"{brand.tagline}"</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{brand.category}</p>
+              <div className="lg:col-span-8 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6 text-left">
+                {/* Founder Executive Portrait Badge */}
+                <div className="relative shrink-0 group">
+                  <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-amber-500 via-sky-400 to-amber-500 opacity-60 blur-sm group-hover:opacity-100 transition-opacity" />
+                  <img
+                    src="/founder_executive.jpg"
+                    alt={BUSINESS_INFO.executive}
+                    className="relative w-20 h-24 sm:w-24 sm:h-28 rounded-2xl object-cover object-top border-2 border-amber-400/90 shadow-2xl"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/founder.png';
+                    }}
+                  />
+                  <div className="absolute -bottom-2 -right-2 px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-md flex items-center gap-1 border border-amber-300">
+                    <Award className="w-2.5 h-2.5" />
+                    <span>FOUNDER</span>
                   </div>
-                ))}
-              </div>
+                </div>
 
-              {/* Executive Contact Box */}
-              <div className="pt-4 border-t border-slate-800">
-                <div className="flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-slate-400 text-[10px] block font-mono">DIRECT INQUIRIES:</span>
-                    <strong className="text-white font-bold">{BUSINESS_INFO.executive}</strong> ({BUSINESS_INFO.designation})
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-mono text-cyan-300 font-bold">
+                    <Sparkles className="w-4 h-4 text-cyan-400" />
+                    <span>EXECUTIVE LEADERSHIP NOTE</span>
                   </div>
-                  <a
-                    href={`tel:${BUSINESS_INFO.phone}`}
-                    className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono transition-all"
-                  >
-                    Call {BUSINESS_INFO.phone}
-                  </a>
+                  <h3 className="text-xl sm:text-2xl font-black text-white font-serif">
+                    {BUSINESS_INFO.executive} &mdash; <span className="text-amber-400 font-sans text-lg font-bold">Founder &amp; Chief Executive</span>
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Established under the visionary leadership of <strong className="text-white">{BUSINESS_INFO.executive}</strong>, <strong className="text-amber-400">{BUSINESS_INFO.name}</strong> stands as Chhattisgarh's premier clinical partner. We provide hospitals across Raipur, Bilaspur, and Central India with certified medical imaging, ICU ventilation, and 24/7 technical engineering uptime.
+                  </p>
                 </div>
               </div>
 
+              <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 justify-center">
+                <a
+                  href={`tel:${BUSINESS_INFO.phone}`}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs font-mono shadow-lg hover:shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>Call Founder: {BUSINESS_INFO.displayPhone}</span>
+                </a>
+
+                <a
+                  href={BUSINESS_INFO.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/60 text-emerald-300 font-bold text-xs font-mono shadow-md transition-all"
+                >
+                  <MessageSquare className="w-4 h-4 text-emerald-400" />
+                  <span>Direct WhatsApp Channel</span>
+                </a>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+        {/* ── REGIONAL INFRASTRUCTURE & HUBS GRID ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          
+          {/* Raipur HQ Card */}
+          <div className="p-6 rounded-2xl bg-slate-950/80 border border-slate-800/80 hover:border-cyan-500/50 shadow-xl transition-all space-y-3">
+            <div className="flex items-center gap-2.5 text-cyan-400 text-xs font-mono font-bold uppercase tracking-wider">
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span>Head Office &amp; Central Spares Hub</span>
+            </div>
+            <h4 className="text-lg font-bold text-white font-display">
+              Raipur, Chhattisgarh
+            </h4>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {BUSINESS_INFO.headOffice}
+            </p>
+            <div className="pt-2 border-t border-slate-800/60 flex items-center gap-2 text-[11px] text-cyan-300 font-mono">
+              <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Biomedical Calibration &amp; Central Depot</span>
+            </div>
+          </div>
+
+          {/* Bilaspur Branch Card */}
+          <div className="p-6 rounded-2xl bg-slate-950/80 border border-slate-800/80 hover:border-amber-500/50 shadow-xl transition-all space-y-3">
+            <div className="flex items-center gap-2.5 text-amber-400 text-xs font-mono font-bold uppercase tracking-wider">
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>Branch Office &amp; Service Centre</span>
+            </div>
+            <h4 className="text-lg font-bold text-white font-display">
+              Bilaspur, Chhattisgarh
+            </h4>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {BUSINESS_INFO.branchOffice}
+            </p>
+            <div className="pt-2 border-t border-slate-800/60 flex items-center gap-2 text-[11px] text-amber-300 font-mono">
+              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Northern CG Technical Support Hub</span>
+            </div>
+          </div>
+
+          {/* Service Commitment Card */}
+          <div className="p-6 rounded-2xl bg-slate-950/80 border border-slate-800/80 hover:border-emerald-500/50 shadow-xl transition-all space-y-3">
+            <div className="flex items-center gap-2.5 text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Authorised OEM Standards</span>
+            </div>
+            <h4 className="text-lg font-bold text-white font-display">
+              ISO 13485 Support Protocols
+            </h4>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Direct factory-trained biomedical engineers offering comprehensive AMC, CMC, and uptime guarantees for critical care suites.
+            </p>
+            <div className="pt-2 border-t border-slate-800/60 flex items-center gap-2 text-[11px] text-emerald-300 font-mono">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <span>24/7 Clinical Emergency Helpline</span>
             </div>
           </div>
 

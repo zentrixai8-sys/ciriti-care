@@ -2,14 +2,12 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, ChevronLeft, ShieldCheck, Sparkles, Award } from 'lucide-react';
 import { CATEGORIES } from '../data/instrumentsData';
 
-import cvent1200tImg from '../assets/products/cardiolabs_cvent1200t_3d_render.jpg';
-import airvo3Img from '../assets/products/fisher_paykel_airvo3_system.jpg';
-import cms8000Img from '../assets/products/contec_cms8000_patient_monitor.jpg';
-import zealImg from '../assets/products/zeal_radiant_warmer.jpg';
-import medinainImg from '../assets/products/medinain_flare_double_dome_light.jpg';
-import ecg300gImg from '../assets/products/contec_ecg300g_machine.jpg';
-import ptVoluxImg from '../assets/products/pt_volux_infusion_pump.jpg';
 import otSuiteImg from '../assets/products/robotic_integrated_ot_suite.jpg';
+import cathLabImg from '../assets/products/hybrid_cath_lab_c_arm_suite.jpg';
+import cArmImg from '../assets/products/mobile_c_arm_surgical_suite.jpg';
+import endoscopyImg from '../assets/products/video_endoscopy_ultrasound_tower.jpg';
+import ultrasoundImg from '../assets/products/acuson_automated_breast_ultrasound.jpg';
+import biomedicalImg from '../assets/products/biomedical_calibration_workstation.jpg';
 
 interface CategoriesSectionProps {
   onSelectCategory: (categoryId: string) => void;
@@ -31,102 +29,60 @@ interface ProductDeckItem {
 
 const DECK_ITEMS: ProductDeckItem[] = [
   {
-    id: 'deck-icu-ventilators',
-    categoryId: 'icu-ventilators',
-    number: '01',
-    tabLabel: 'ICU Ventilators',
-    title: 'ICU MECHANICAL VENTILATORS',
-    subtitle: 'Cardiolabs Cvent-1200T, Briovent R2 & L 108 Turbine',
-    description:
-      'High-performance invasive and turbine-driven mechanical ventilators engineered for adult, paediatric, and neonatal critical care. Integrated with Swiss micro-flow sensors, autoclavable heated exhalation valves, and high-peak flow blowers with zero compressor dependency.',
-    features: ['Swiss CMOSens Micro-Flow Sensing', '15.6" & 12.1" Interactive Touchscreens', 'Comprehensive Invasive & NIV Modes'],
-    ctaText: 'Explore ICU Ventilators',
-    image: cvent1200tImg,
-    badge: 'Critical Care ICU',
-  },
-  {
-    id: 'deck-respiratory-hfnc',
-    categoryId: 'respiratory-hfnc',
-    number: '02',
-    tabLabel: 'Respiratory & HFNC',
-    title: 'HIGH-FLOW NASAL THERAPY & RESPIRATORY',
-    subtitle: 'Fisher & Paykel Airvo 3, AIRVO 2 & MR850 Humidifier',
-    description:
-      'Gold-standard high-flow nasal cannula (HFNC) and active heated humidification systems. Featuring integrated transport battery, real-time touchscreen ROX index calculation, Optiflow interfaces, and physiological 37°C / 44 mg/L humidity delivery.',
-    features: ['Integrated Transport Battery & Touchscreen', 'Continuous Real-Time ROX Index', 'AirSpiral Anti-Condensation Circuit'],
-    ctaText: 'Explore Respiratory Care',
-    image: airvo3Img,
-    badge: 'HFNC Gold Standard',
-  },
-  {
-    id: 'deck-neonatal-nicu',
-    categoryId: 'neonatal-nicu',
-    number: '03',
-    tabLabel: 'Neonatal & NICU',
-    title: 'NEONATAL & NICU CRITICAL CARE',
-    subtitle: 'F&P 950 Bubble CPAP, Neopuff & Zeal Series 4000',
-    description:
-      'Specialized infant life support systems engineered for fragile premature lungs. Including F&P 950 Bubble CPAP with FlexiTrunk interface, Neopuff controlled PIP/PEEP resuscitator, Zeal microprocessor radiant warmers, and BISTOS dual-Doppler fetal monitors.',
-    features: ['Oscillating Bubble CPAP Protection', 'Precise Controlled PIP & Consistent PEEP', 'Microprocessor Servo Skin Temperature'],
-    ctaText: 'Explore Neonatal Care',
-    image: zealImg,
-    badge: 'NICU Life Support',
-  },
-  {
-    id: 'deck-patient-monitoring',
-    categoryId: 'patient-monitoring',
-    number: '04',
-    tabLabel: 'Patient Monitors',
-    title: 'PATIENT VITAL SIGNS TELEMETRY',
-    subtitle: 'CONTEC CMS8000, Yonker YK-8000C & CMS5100',
-    description:
-      'Multi-parameter bedside vital signs workstations and portable triage telemetry. Features 12.1" anti-glare color displays, 8-channel simultaneous waveforms, arrhythmia and ST segment analysis, fanless anti-infection design, and central station networking.',
-    features: ['12.1" Color TFT & 8-Channel Waveforms', '7-Lead ECG, SpO2, NIBP, Dual TEMP', 'Arrhythmia Memory & Central Network'],
-    ctaText: 'Explore Patient Monitors',
-    image: cms8000Img,
-    badge: 'ICU Telemetry',
-  },
-  {
-    id: 'deck-ot-surgical-systems',
+    id: 'deck-ot-robotic-suites',
     categoryId: 'ot-surgical-systems',
-    number: '05',
-    tabLabel: 'OT Lights & Systems',
-    title: 'OT SURGICAL LIGHTS & ENDOSCOPY',
-    subtitle: 'MEDINAIN Flare 707 LED, Wireless Cameras & Turnkey OT',
+    number: '01',
+    tabLabel: 'Robotic OT Suites',
+    title: 'OT & ROBOTIC SURGICAL SUITES',
+    subtitle: 'Robotic Integrated Operating Theatre Suite',
     description:
-      'Ceiling double dome LED surgical operating lights (160,000+160,000 Lux) with adjustable color temperature, Sumit Full HD wireless 1080p endoscopy cameras with 50X zoom, 4K video endoscopy towers, and robotic modular operating rooms.',
-    features: ['160,000+160,000 Lux Double Dome LED', 'Full HD 1080p Wireless Endoscopy (7 GBPS)', 'CRI Ra ≥ 96 Shadowless Deep Cavity Light'],
-    ctaText: 'Explore OT Systems',
-    image: medinainImg,
-    badge: 'Operating Theatre',
+      'Turnkey digital operating suite with robotic surgical arms, ceiling laminar airflow (HEPA H14), modular surgical booms, wall touch consoles, and multi-display real-time PACS/surgical video routing.',
+    features: ['Modular Robotic Positioning', 'Ceiling Laminar Airflow (ISO Class 5)', 'Antimicrobial Hermetic Glass Walls'],
+    ctaText: 'Explore Robotic OT Suites',
+    image: otSuiteImg,
+    badge: 'Turnkey OT Suite',
   },
   {
-    id: 'deck-cardiac-ecg',
-    categoryId: 'cardiac-ecg',
-    number: '06',
-    tabLabel: 'Cardiac & ECG',
-    title: 'CARDIAC DIAGNOSTICS & ECG',
-    subtitle: 'CONTEC ECG 300G Digital Three-Channel Workstation',
+    id: 'deck-interventional-fluoroscopy',
+    categoryId: 'ot-surgical-systems',
+    number: '02',
+    tabLabel: 'C-Arm & Cath Lab',
+    title: 'INTERVENTIONAL C-ARM & FLUOROSCOPY',
+    subtitle: 'Hybrid Cath Lab Angiography & Mobile Digital C-Arm',
     description:
-      'High-precision simultaneous 12-lead electrocardiograph workstations featuring digital filtering, automatic clinical interpretation algorithms, 80mm thermal array printing, and non-volatile memory storing over 1,000 patient records.',
-    features: ['Simultaneous 12-Lead ECG Acquisition', 'Automatic Clinical Rhythm Interpretation', 'Built-in High-Speed Thermal Printer'],
-    ctaText: 'Explore Cardiac ECG',
-    image: ecg300gImg,
-    badge: '12-Lead Diagnostic',
+      'Advanced cardiovascular and trauma imaging solutions including ceiling-suspended robotic C-arms with DSA, floating radiolucent carbon fiber catheterization tables, and mobile high-frequency fluoroscopy workstations.',
+    features: ['High-Speed Digital Subtraction Angiography', '130° Orbital Rotation Mobile C-Arm', 'Dual Medical LCD Viewing Cart'],
+    ctaText: 'Explore Fluoroscopy Systems',
+    image: cathLabImg,
+    badge: 'Cath Lab & C-Arm',
   },
   {
-    id: 'deck-infusion-biomedical',
+    id: 'deck-endoscopy-ultrasound',
+    categoryId: 'ot-surgical-systems',
+    number: '03',
+    tabLabel: 'Endoscopy & Ultrasound',
+    title: 'ENDOSCOPY & DIAGNOSTIC ULTRASOUND',
+    subtitle: 'Video Endoscopy Tower & Siemens ACUSON S2000 ABVS',
+    description:
+      'Complete clinical gastrointestinal and endosonography tower systems with 300W Xenon illumination, alongside operator-independent automated 3D volume breast ultrasound imaging systems with multi-planar reconstruction.',
+    features: ['Full HD Video Endoscopy & EUS Ultrasound', 'Automated 3D Volume Breast Scanner (ABVS)', '300W Xenon Cold Light & Articulated Arm'],
+    ctaText: 'Explore Endoscopy & Ultrasound',
+    image: endoscopyImg,
+    badge: 'Diagnostic Systems',
+  },
+  {
+    id: 'deck-biomedical-calibration',
     categoryId: 'infusion-biomedical',
-    number: '07',
-    tabLabel: 'Infusion & Biomedical',
-    title: 'INFUSION & BIOMEDICAL TECHNOLOGY',
-    subtitle: 'Plenumtek PT-Volux Volumetric Infusion Pumps',
+    number: '04',
+    tabLabel: 'Biomedical Depot',
+    title: 'BIOMEDICAL ENGINEERING & CALIBRATION',
+    subtitle: 'Precision Biomedical Dynamic Calibration & Preset Workstation',
     description:
-      'High-precision linear peristaltic volumetric infusion pumps (0.1 to 1200 ml/h) with ultrasonic micro-bubble detection, dynamic anti-bolus pressure safety, and biomedical engineering dynamic calibration workstations.',
-    features: ['±2% Micro-Calibrated Precision Delivery', 'Ultrasonic Micro-Bubble Detection (25 µL)', 'Dynamic Occlusion Anti-Bolus Safety'],
-    ctaText: 'Explore Infusion Systems',
-    image: ptVoluxImg,
-    badge: 'Biomedical Tech',
+      'Sub-micron optical measuring sensors, dynamic balancing spindles, high-contrast touch terminal, integrated thermal report printer, and comprehensive instrument asset database for biomedical engineering departments.',
+    features: ['Sub-Micron Optical Vision Inspection', 'Dynamic Balancing Spindle & Laser Pointer', 'Integrated Quality Report Printer'],
+    ctaText: 'Explore Biomedical Depot',
+    image: biomedicalImg,
+    badge: 'Biomedical Engineering',
   },
 ];
 
@@ -138,14 +94,11 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
 
   const getCategoryMedia = (id: string) => {
     switch (id) {
-      case 'icu-ventilators': return cvent1200tImg;
-      case 'respiratory-hfnc': return airvo3Img;
-      case 'neonatal-nicu': return zealImg;
-      case 'patient-monitoring': return cms8000Img;
-      case 'cardiac-ecg': return ecg300gImg;
-      case 'ot-surgical-systems': return medinainImg;
-      case 'infusion-biomedical': return ptVoluxImg;
-      default: return cvent1200tImg;
+      case 'ot-robotic-suites': return otSuiteImg;
+      case 'interventional-fluoroscopy': return cathLabImg;
+      case 'endoscopy-ultrasound': return endoscopyImg;
+      case 'biomedical-calibration': return biomedicalImg;
+      default: return otSuiteImg;
     }
   };
 

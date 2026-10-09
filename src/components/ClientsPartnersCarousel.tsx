@@ -1,5 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ChevronLeft, ChevronRight, Award } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Award,
+  Sparkles,
+  RotateCcw,
+  Play,
+  Pause,
+  Layers,
+  ShieldCheck,
+  Building2,
+} from 'lucide-react';
 
 export interface ClientPartnerItem {
   id: string;
@@ -10,7 +21,7 @@ export interface ClientPartnerItem {
 }
 
 export const CLIENT_PARTNERS: ClientPartnerItem[] = [
-  // ── 5 AUTHORISED PARTNERS (From Visiting Card) ──
+  // ── AUTHORISED OEM PARTNER BRANDS ──
   {
     id: 'fujifilm',
     name: 'FUJIFILM',
@@ -18,12 +29,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Authorised Service Partner',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <div className="flex items-center gap-1 leading-none">
-          <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 font-sans">
-            FUJIFILM
-          </span>
-          <span className="w-2 h-2 rounded-full bg-red-600 shadow-[0_0_8px_#dc2626]" />
-        </div>
+        <img src="/logos/fujifilm.png" alt="FUJIFILM" className="h-7 sm:h-8 max-w-[130px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-widest mt-1 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
           Authorised Service Partner
         </span>
@@ -37,11 +43,9 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Respiratory & ICU Leader',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <span className="font-bold text-sm sm:text-base text-[#002D62] tracking-tight leading-none">
-          Fisher &amp; Paykel
-        </span>
-        <span className="text-[8.5px] font-mono font-black tracking-[0.22em] text-[#0090D0] uppercase mt-1">
-          HEALTHCARE
+        <img src="/logos/fisher_paykel.webp" alt="Fisher & Paykel" className="h-7 sm:h-8 max-w-[140px] object-contain" />
+        <span className="text-[8px] font-mono font-bold text-[#0090D0] uppercase mt-0.5">
+          Care by Design
         </span>
       </div>
     ),
@@ -53,16 +57,37 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'technology matters...',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <div className="flex items-center gap-1.5 leading-none">
-          <span className="font-black text-lg sm:text-xl text-[#0b1b2f] tracking-tight">
-            Cardiolabs
-          </span>
-          <svg className="w-5 h-3 text-emerald-600 stroke-current fill-none stroke-2" viewBox="0 0 24 16">
-            <path d="M0 8h4l2.5-6 3.5 13 3-9 2 4 2-2H24" />
-          </svg>
-        </div>
-        <span className="text-[8.5px] font-serif italic text-slate-500 mt-1">
+        <img src="/logos/cardiolabs.png" alt="Cardiolabs" className="h-7 sm:h-8 max-w-[130px] object-contain" />
+        <span className="text-[8px] font-serif italic text-slate-500 mt-0.5">
           technology matters...
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'contec',
+    name: 'CONTEC Medical Systems',
+    category: 'partner',
+    tagline: 'Care Health Care Life',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/contec.webp" alt="CONTEC Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-wider mt-0.5">
+          Medical Systems
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'lifeline',
+    name: 'Life Line Biz',
+    category: 'partner',
+    tagline: 'Intelligent ICU Ventilation',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/lifeline.jpg" alt="Life Line Biz" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <span className="text-[7.5px] font-mono font-bold text-blue-700 uppercase tracking-wider mt-0.5">
+          Turbine Ventilators
         </span>
       </div>
     ),
@@ -74,15 +99,8 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Cradling Life, Enabling Growth',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <div className="flex items-center gap-1.5 leading-none">
-          <span className="font-black text-base sm:text-lg text-slate-900">
-            Zeal
-          </span>
-          <span className="text-[8px] font-mono font-bold text-amber-700 border border-amber-600/40 px-1 py-0.2 rounded bg-amber-50">
-            MEDICAL
-          </span>
-        </div>
-        <span className="text-[7.5px] font-mono text-slate-500 mt-1">
+        <img src="/logos/zeal.jpg" alt="Zeal Medical" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <span className="text-[7.5px] font-mono text-slate-500 mt-0.5">
           Cradling Life, Enabling Growth
         </span>
       </div>
@@ -95,16 +113,79 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Precision Healthcare',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <div className="flex items-center gap-1.5 leading-none">
-          <div className="w-5 h-5 rounded bg-emerald-700 text-white flex items-center justify-center text-[10px] font-bold shadow-xs">
-            P
-          </div>
-          <span className="font-black text-base sm:text-lg text-emerald-900 tracking-tight">
-            Plenumtek
-          </span>
-        </div>
-        <span className="text-[7px] font-mono text-emerald-700 uppercase tracking-widest mt-1">
+        <img src="/logos/plenumtek.webp" alt="Plenumtek" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <span className="text-[7.5px] font-mono text-emerald-700 uppercase tracking-widest mt-0.5">
           Biomedical Systems
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'medinain',
+    name: 'MEDINAIN',
+    category: 'partner',
+    tagline: 'Surgical Lighting Systems',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/medinain.jpg" alt="MEDINAIN" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <span className="text-[7.5px] font-mono font-bold text-teal-700 uppercase tracking-wider mt-0.5">
+          OT Surgical Lights
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'yonker',
+    name: 'Yonker Medical',
+    category: 'partner',
+    tagline: 'Precision Patient Telemetry',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/yonker.webp" alt="Yonker Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <span className="text-[7.5px] font-mono font-bold text-purple-700 uppercase tracking-wider mt-0.5">
+          Patient Monitors
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'shalya',
+    name: 'Shalya',
+    category: 'partner',
+    tagline: 'Innovation in Surgery',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/shalya.png" alt="Shalya" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <span className="text-[7.5px] font-mono font-bold text-orange-600 uppercase tracking-wider mt-0.5">
+          Electrosurgical
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'nebula',
+    name: 'Nebula Surgical',
+    category: 'partner',
+    tagline: 'Advancing Surgical Care',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/nebula.webp" alt="Nebula Surgical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <span className="text-[7.5px] font-mono font-bold text-sky-700 uppercase tracking-wider mt-0.5">
+          Surgical Equipment
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'youwell',
+    name: 'Youwell (Yuwell)',
+    category: 'partner',
+    tagline: 'We Care Every Family',
+    renderLogo: () => (
+      <div className="flex flex-col items-center justify-center">
+        <img src="/logos/youwell.jpg" alt="Youwell" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <span className="text-[7.5px] font-mono font-bold text-green-700 uppercase tracking-wider mt-0.5">
+          Respiratory &amp; ICU
         </span>
       </div>
     ),
@@ -322,6 +403,43 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
   const hasDraggedRef = useRef(false);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ── 3D FRAMER CARD DECK STATE ──
+  const [viewMode, setViewMode] = useState<'deck' | 'carousel'>('deck');
+  const [deckCategory, setDeckCategory] = useState<'all' | 'partner' | 'client'>('all');
+  const [deckOffset, setDeckOffset] = useState<number>(0);
+  const [hoveredDeckIndex, setHoveredDeckIndex] = useState<number | null>(null);
+  const [isDeckAutoPlay, setIsDeckAutoPlay] = useState<boolean>(true);
+
+  // Filter items for 3D deck
+  const deckFilteredItems = React.useMemo(() => {
+    if (deckCategory === 'all') return CLIENT_PARTNERS;
+    if (deckCategory === 'partner') return CLIENT_PARTNERS.filter((i) => i.category === 'partner');
+    return CLIENT_PARTNERS.filter((i) => i.category === 'client' || i.category === 'authority');
+  }, [deckCategory]);
+
+  // Window of 5 cards to fan out in deck
+  const deckCards = React.useMemo(() => {
+    const len = deckFilteredItems.length;
+    if (len === 0) return [];
+    const normalized = ((deckOffset % len) + len) % len;
+    const windowSize = Math.min(len, 5);
+    const result = [];
+    for (let i = 0; i < windowSize; i++) {
+      const idx = (normalized + i) % len;
+      result.push(deckFilteredItems[idx]);
+    }
+    return result;
+  }, [deckFilteredItems, deckOffset]);
+
+  // Deck autoplay timer
+  useEffect(() => {
+    if (!isDeckAutoPlay || viewMode !== 'deck') return;
+    const timer = setInterval(() => {
+      setDeckOffset((prev) => prev + 1);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [isDeckAutoPlay, viewMode, deckFilteredItems.length]);
+
   // Triple items for continuous seamless loop without end
   const displayItems = React.useMemo(() => [
     ...CLIENT_PARTNERS.map((item) => ({ ...item, uniqueKey: `set1-${item.id}` })),
@@ -454,98 +572,346 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
   };
 
   return (
-    <div id="clients-partners" className="w-full py-10 sm:py-14 bg-white border-b border-slate-200/80">
+    <div id="clients-partners" className="w-full py-12 sm:py-16 bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* ── POPULAR PAINTS SIGNATURE HEADER ── */}
-        <div className="text-center mb-8 sm:mb-10">
-          <h3 className="text-lg sm:text-2xl font-bold text-slate-800 tracking-tight font-display">
-            We Have <span className="text-amber-500 font-black">500+</span> Worldwide Trusted Clients &amp; Healthcare Partners
-          </h3>
-        </div>
-
-        {/* ── CAROUSEL WITH LEFT & RIGHT ARROWS ── */}
-        <div
-          className="relative flex items-center gap-2 sm:gap-4 select-none"
-          onMouseEnter={() => { isHoveredRef.current = true; }}
-          onMouseLeave={() => { isHoveredRef.current = false; }}
-          onTouchStart={() => { isHoveredRef.current = true; }}
-          onTouchEnd={() => { isHoveredRef.current = false; }}
-        >
-          {/* Left Navigation Arrow */}
-          <button
-            type="button"
-            onClick={() => handleScroll('left')}
-            aria-label="Previous partners"
-            className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
-          </button>
-
-          {/* Cards Track Container with Edge Gradient Fades */}
-          <div
-            ref={containerRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            className="relative flex-1 overflow-hidden py-5 px-1 -my-2 cursor-grab active:cursor-grabbing touch-pan-y"
-          >
-            {/* Left Edge Soft Fade */}
-            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-white via-white/80 to-transparent z-10" />
-
-            {/* Hardware-Accelerated Sliding Track */}
-            <div
-              ref={trackRef}
-              className="flex items-center gap-4 sm:gap-5 will-change-transform"
-              style={{
-                willChange: 'transform',
-                backfaceVisibility: 'hidden',
-              }}
-            >
-              {displayItems.map((item) => (
-                <div
-                  key={item.uniqueKey}
-                  onClick={() => {
-                    if (!hasDraggedRef.current && onSelectBrand) {
-                      onSelectBrand(item.id);
-                    }
-                  }}
-                  className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
-                  title={`${item.name} - ${item.tagline || ''}`}
-                >
-                  {/* ── Glossy Light Beam Sweep on Hover ── */}
-                  <div className="pointer-events-none absolute inset-0 -translate-x-[160%] group-hover:translate-x-[160%] transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-12 z-10" />
-
-                  {/* ── Dynamic Logo with Spring Motion & Levitation Float on Hover ── */}
-                  <div className="logo-motion-inner w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
-                    {item.renderLogo()}
-                  </div>
-
-                  {/* ── Micro Animated Status Badge with Motion Slide-Up ── */}
-                  <div className="absolute bottom-1.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 ease-out flex items-center justify-center pointer-events-none z-10">
-                    <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50/95 text-amber-700 border border-amber-300/80 shadow-xs whitespace-nowrap">
-                      {item.tagline || (item.category === 'partner' ? '★ Authorised Partner' : 'Official Hospital Client')}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Right Edge Soft Fade */}
-            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-white via-white/80 to-transparent z-10" />
+        {/* ── HEADER & CONTROLS TOOLBAR ── */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
+          {/* Section Heading */}
+          <div className="text-center sm:text-left">
+            <h3 className="text-xl sm:text-3xl font-extrabold text-slate-800 tracking-tight font-display">
+              We Have <span className="text-amber-500 font-black">500+</span> Worldwide Trusted Clients &amp; Healthcare Partners
+            </h3>
+            <p className="text-xs text-slate-500 font-mono mt-1">
+              Authorized distribution &amp; certified clinical engineering for premier global healthcare leaders
+            </p>
           </div>
 
-          {/* Right Navigation Arrow */}
-          <button
-            type="button"
-            onClick={() => handleScroll('right')}
-            aria-label="Next partners"
-            className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5 stroke-[2.5]" />
-          </button>
+          {/* Mode Switcher & Category Filters */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Category Filter Pills (when in deck mode) */}
+            {viewMode === 'deck' && (
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                <button
+                  onClick={() => { setDeckCategory('all'); setDeckOffset(0); }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                    deckCategory === 'all'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  All ({CLIENT_PARTNERS.length})
+                </button>
+                <button
+                  onClick={() => { setDeckCategory('partner'); setDeckOffset(0); }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                    deckCategory === 'partner'
+                      ? 'bg-white text-amber-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  OEM Brands
+                </button>
+                <button
+                  onClick={() => { setDeckCategory('client'); setDeckOffset(0); }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                    deckCategory === 'client'
+                      ? 'bg-white text-emerald-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  Govt &amp; Hospitals
+                </button>
+              </div>
+            )}
+
+            {/* View Mode Switcher */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+              <button
+                onClick={() => setViewMode('deck')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  viewMode === 'deck'
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+                title="3D Card Deck View (Framer Style)"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>3D Deck</span>
+              </button>
+              <button
+                onClick={() => setViewMode('carousel')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  viewMode === 'carousel'
+                    ? 'bg-amber-500 text-slate-950 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+                title="Continuous Ribbon Carousel View"
+              >
+                <span>Ribbon</span>
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* ── CASE 1: 3D FRAMER CARD DECK VIEW (Exact Math & Repulsion Physics) ── */}
+        {viewMode === 'deck' ? (
+          <div className="w-full flex flex-col items-center select-none py-4">
+            {/* Top Deck Navigation Controls */}
+            <div className="flex items-center gap-3 mb-6">
+              <button
+                type="button"
+                onClick={() => setDeckOffset((prev) => prev - 1)}
+                className="w-10 h-10 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                title="Previous Brand"
+              >
+                <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsDeckAutoPlay(!isDeckAutoPlay)}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer ${
+                  isDeckAutoPlay
+                    ? 'bg-amber-50 text-amber-700 border-amber-300 shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200'
+                }`}
+              >
+                {isDeckAutoPlay ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Auto-Cycle: ON</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Auto-Cycle</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDeckOffset((prev) => prev + 1)}
+                className="w-10 h-10 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                title="Next Brand"
+              >
+                <ChevronRight className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            </div>
+
+            {/* 3D Fanned Cards Container (Framer CardDeck Math) */}
+            <div
+              className="relative w-full max-w-5xl h-[420px] sm:h-[450px] flex items-center justify-center overflow-visible"
+              style={{ perspective: '1200px' }}
+            >
+              {/* Soft Ambient Ground Glow */}
+              <div className="absolute w-[460px] h-24 bg-amber-400/15 rounded-full blur-2xl pointer-events-none translate-y-36" />
+
+              {deckCards.map((item, idx) => {
+                const totalCards = deckCards.length;
+                const centerIndex = Math.floor(totalCards / 2);
+                const distanceToCenter = Math.abs(idx - centerIndex);
+                const isHovered = hoveredDeckIndex === idx;
+
+                const fanSettings = {
+                  spacing: 125,
+                  rotationIntensity: 11,
+                  arcIntensity: 12,
+                  scaleDecay: 0.05,
+                };
+                const hoverBoost = 1.15;
+                const hoverLift = 56;
+                const pushForce = 130;
+
+                const zIndex = isHovered ? 60 : 30 - distanceToCenter;
+                const baseScale = 1 - distanceToCenter * fanSettings.scaleDecay;
+
+                let xOffset = (idx - centerIndex) * fanSettings.spacing;
+                let yOffset = Math.pow(distanceToCenter, 2) * fanSettings.arcIntensity;
+                let rotation = (idx - centerIndex) * fanSettings.rotationIntensity;
+                let scale = baseScale;
+
+                if (hoveredDeckIndex !== null) {
+                  const distFromHover = idx - hoveredDeckIndex;
+                  const absDistFromHover = Math.abs(distFromHover);
+
+                  if (idx === hoveredDeckIndex) {
+                    yOffset -= hoverLift;
+                    scale = baseScale * hoverBoost;
+                  } else {
+                    const decay = pushForce / (absDistFromHover + 0.6);
+                    const direction = distFromHover > 0 ? 1 : -1;
+                    xOffset += direction * decay;
+                    rotation += direction * (5 / (absDistFromHover + 0.2));
+                    scale = baseScale * 0.95;
+                  }
+                }
+
+                return (
+                  <div
+                    key={`${item.id}-${idx}`}
+                    onMouseEnter={() => setHoveredDeckIndex(idx)}
+                    onMouseLeave={() => setHoveredDeckIndex(null)}
+                    onClick={() => {
+                      if (onSelectBrand) onSelectBrand(item.id);
+                    }}
+                    style={{
+                      width: '235px',
+                      height: '330px',
+                      borderRadius: '24px',
+                      zIndex: zIndex,
+                      transform: `translate(${xOffset}px, ${yOffset}px) rotate(${rotation}deg) scale(${scale})`,
+                      transition:
+                        'transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease, border-color 0.35s ease',
+                      willChange: 'transform',
+                      transformOrigin: 'center center',
+                      boxShadow: isHovered
+                        ? '0 30px 60px -10px rgba(245,158,11,0.3), 0 20px 30px -10px rgba(15,23,42,0.15)'
+                        : '0 12px 30px -5px rgba(15,23,42,0.08)',
+                    }}
+                    className={`absolute cursor-pointer rounded-[24px] p-5 flex flex-col justify-between text-center bg-gradient-to-b from-white via-white to-slate-50/90 border-2 ${
+                      isHovered ? 'border-amber-400' : 'border-slate-200/90'
+                    } transition-all duration-300 group overflow-hidden`}
+                    role="button"
+                    aria-label={`${item.name} - ${item.tagline || ''}`}
+                  >
+                    {/* Top Gloss Reflection Line */}
+                    <div className="absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent pointer-events-none" />
+
+                    {/* Card Top: Category Badge */}
+                    <div className="flex items-center justify-between text-[9px] font-mono">
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border ${
+                          item.category === 'partner'
+                            ? 'bg-amber-50 text-amber-700 border-amber-300'
+                            : item.category === 'authority'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {item.category === 'partner'
+                          ? 'Authorised OEM'
+                          : item.category === 'authority'
+                          ? 'Standards Authority'
+                          : 'Hospital Client'}
+                      </span>
+                      <span className="text-slate-400 font-bold">2026</span>
+                    </div>
+
+                    {/* Card Center: Official Logo */}
+                    <div className="my-auto py-3 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                      {item.renderLogo()}
+                    </div>
+
+                    {/* Card Bottom: Brand Name, Tagline & Verification */}
+                    <div className="pt-3 border-t border-slate-100 space-y-1">
+                      <div className="text-xs font-bold text-slate-800 tracking-tight leading-tight group-hover:text-amber-600 transition-colors">
+                        {item.name}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono truncate">
+                        {item.tagline || 'Clinical Technology'}
+                      </div>
+                      <div className="pt-1 flex items-center justify-center gap-1 text-[8.5px] font-mono text-emerald-700 font-bold">
+                        <ShieldCheck className="w-3 h-3 text-emerald-500" />
+                        <span>Verified Clinical Partner</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Helper Interaction Hint */}
+            <div className="mt-2 text-[11px] font-mono text-slate-500 flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              <span>Hover cards to experience 3D fanned push physics &bull; Click arrows to cycle brands</span>
+            </div>
+          </div>
+        ) : (
+          /* ── CASE 2: CONTINUOUS SCROLLING RIBBON CAROUSEL ── */
+          <div
+            className="relative flex items-center gap-2 sm:gap-4 select-none py-2"
+            onMouseEnter={() => { isHoveredRef.current = true; }}
+            onMouseLeave={() => { isHoveredRef.current = false; }}
+            onTouchStart={() => { isHoveredRef.current = true; }}
+            onTouchEnd={() => { isHoveredRef.current = false; }}
+          >
+            {/* Left Navigation Arrow */}
+            <button
+              type="button"
+              onClick={() => handleScroll('left')}
+              aria-label="Previous partners"
+              className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
+            </button>
+
+            {/* Cards Track Container with Edge Gradient Fades */}
+            <div
+              ref={containerRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className="relative flex-1 overflow-hidden py-5 px-1 -my-2 cursor-grab active:cursor-grabbing touch-pan-y"
+            >
+              {/* Left Edge Soft Fade */}
+              <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-r from-white via-white/80 to-transparent z-10" />
+
+              {/* Hardware-Accelerated Sliding Track */}
+              <div
+                ref={trackRef}
+                className="flex items-center gap-4 sm:gap-5 will-change-transform"
+                style={{
+                  willChange: 'transform',
+                  backfaceVisibility: 'hidden',
+                }}
+              >
+                {displayItems.map((item) => (
+                  <div
+                    key={item.uniqueKey}
+                    onClick={() => {
+                      if (!hasDraggedRef.current && onSelectBrand) {
+                        onSelectBrand(item.id);
+                      }
+                    }}
+                    className="logo-motion-card relative shrink-0 w-[170px] sm:w-[195px] h-[98px] sm:h-[108px] bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-[0_20px_35px_-8px_rgba(245,158,11,0.22),0_10px_20px_-5px_rgba(15,23,42,0.06)] hover:border-amber-400 flex flex-col items-center justify-center p-3 select-none cursor-pointer group overflow-hidden"
+                    title={`${item.name} - ${item.tagline || ''}`}
+                  >
+                    {/* Glossy Light Beam Sweep on Hover */}
+                    <div className="pointer-events-none absolute inset-0 -translate-x-[160%] group-hover:translate-x-[160%] transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-12 z-10" />
+
+                    {/* Dynamic Logo with Spring Motion on Hover */}
+                    <div className="logo-motion-inner w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
+                      {item.renderLogo()}
+                    </div>
+
+                    {/* Micro Animated Status Badge on Hover */}
+                    <div className="absolute bottom-1.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 ease-out flex items-center justify-center pointer-events-none z-10">
+                      <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50/95 text-amber-700 border border-amber-300/80 shadow-xs whitespace-nowrap">
+                        {item.tagline || (item.category === 'partner' ? '★ Authorised Partner' : 'Official Hospital Client')}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Right Edge Soft Fade */}
+              <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 sm:w-16 bg-gradient-to-l from-white via-white/80 to-transparent z-10" />
+            </div>
+
+            {/* Right Navigation Arrow */}
+            <button
+              type="button"
+              onClick={() => handleScroll('right')}
+              aria-label="Next partners"
+              className="shrink-0 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white shadow-md border border-slate-200/90 flex items-center justify-center text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5 stroke-[2.5]" />
+            </button>
+          </div>
+        )}
 
       </div>
     </div>

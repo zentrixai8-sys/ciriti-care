@@ -31,10 +31,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navLinks = [
     { label: 'Home', href: '#home', page: 'home' },
-    { label: 'Cvent 3D', href: '#cvent-3d-showcase', page: 'home' },
     { label: 'Products', href: '#products', page: 'products' },
-    { label: 'OR Tray Builder', href: '#tray-builder', page: 'home' },
-    { label: 'Metallurgy Lab', href: '#metallurgy-lab', page: 'home' },
+    { label: 'Our Clients & Reviews', href: '#clients-feedback', page: 'home' },
     { label: 'Why Us', href: '#why-us', page: 'home' },
     { label: 'Contact', href: '#contact', page: 'home' },
   ];
@@ -61,15 +59,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-out ${currentPage === 'home' && !isScrolled && !mobileMenuOpen
-          ? '-translate-y-full opacity-0 pointer-events-none'
-          : 'translate-y-0 opacity-100 pointer-events-auto'
+        ? '-translate-y-full opacity-0 pointer-events-none'
+        : 'translate-y-0 opacity-100 pointer-events-auto'
         }`}
     >
       {/* Main Ultra-Sleek Luxury Navigation Bar (Low Profile Height) */}
       <div
         className={`transition-all duration-200 ${isScrolled
-            ? 'bg-[#071326]/95 backdrop-blur-xl border-b border-cyan-500/20 shadow-xl py-1.5'
-            : 'bg-[#071326]/90 backdrop-blur-md border-b border-slate-800/80 py-2'
+          ? 'bg-[#071326]/95 backdrop-blur-xl border-b border-cyan-500/20 shadow-xl py-1.5'
+          : 'bg-[#071326]/90 backdrop-blur-md border-b border-slate-800/80 py-2'
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -82,32 +80,45 @@ export const Navbar: React.FC<NavbarProps> = ({
                 if (onNavigate) onNavigate('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer"
+              className="flex items-center gap-3 sm:gap-4 group cursor-pointer py-1"
             >
               {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
               <div className="relative flex items-center shrink-0">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-red-600 to-rose-700 border-2 border-white/90 shadow-md flex items-center justify-center text-white font-['Outfit'] font-black text-sm tracking-tighter group-hover:scale-105 transition-transform">
-                  Cc
+                <div className="w-13 h-13 sm:w-16 sm:h-16 md:w-[68px] md:h-[68px] rounded-full overflow-hidden border-2 border-white shadow-[0_0_25px_rgba(239,68,68,0.65)] ring-2 ring-red-500/50 group-hover:scale-105 group-hover:shadow-[0_0_35px_rgba(239,68,68,0.85)] transition-all bg-white flex items-center justify-center p-0.5">
+                  <img
+                    src="/images/criti_care_emblem.jpg"
+                    alt="Criti Care Medical Equipments Official Logo"
+                    className="w-full h-full object-cover scale-105"
+                  />
                 </div>
-                {/* Micro ECG pulse icon beside badge */}
-                <svg className="w-5 h-4 text-red-500 -ml-1 stroke-current fill-none stroke-2 hidden sm:block" viewBox="0 0 24 16">
-                  <path d="M0 8h5l2.5-6 3 12 3-8 2 4 2.5-2H24" />
+                {/* Connected ECG pulse line (exact match to official visiting card logo) */}
+                <svg
+                  className="w-8 sm:w-12 h-8 text-red-500 -ml-1.5 stroke-current fill-none stroke-[2.6] hidden sm:block drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse"
+                  viewBox="0 0 32 16"
+                >
+                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
                 </svg>
               </div>
 
-              <div className="flex flex-col">
-                <div className="flex items-baseline gap-1 leading-none">
-                  <span className="font-['Outfit'] font-black text-base sm:text-lg tracking-wider text-white">
+              <div className="flex flex-col justify-center">
+                <div className="flex items-baseline gap-1.5 sm:gap-2 leading-none">
+                  <span className="font-['Outfit'] font-black text-2xl sm:text-3xl lg:text-[34px] tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                     CRITI
                   </span>
-                  <span className="font-['Outfit'] font-extrabold text-base sm:text-lg tracking-wider text-red-500 flex items-center">
+                  <span className="font-['Outfit'] font-black text-2xl sm:text-3xl lg:text-[34px] tracking-wider text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)] flex items-center">
                     CARE
-                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 ml-1 shadow-[0_0_8px_#06b6d4] animate-pulse" />
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 ml-1.5 shadow-[0_0_12px_#ef4444] animate-pulse" />
                   </span>
                 </div>
-                <span className="font-mono text-[7px] sm:text-[7.5px] tracking-[0.16em] text-slate-400 uppercase font-semibold">
-                  MEDICAL EQUIPMENTS · RAIPUR & BILASPUR
-                </span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 sm:mt-1.5">
+                  <span className="font-mono text-[9px] sm:text-[11px] lg:text-[12px] tracking-[0.24em] text-red-400 uppercase font-black drop-shadow-xs">
+                    MEDICAL EQUIPMENTS
+                  </span>
+                  <span className="text-slate-500 hidden md:inline">·</span>
+                  <span className="text-[10px] sm:text-[12px] text-sky-400 font-semibold italic hidden sm:inline tracking-wide drop-shadow-xs">
+                    A Complete Healthcare Solutions
+                  </span>
+                </div>
               </div>
             </a>
 
@@ -129,8 +140,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span>{link.label}</span>
                     <span
                       className={`absolute bottom-0 left-0 h-0.5 rounded-full transition-all duration-200 ${isActive
-                          ? 'w-full bg-amber-400'
-                          : 'w-0 bg-gradient-to-r from-cyan-400 to-blue-500 group-hover/nav:w-full'
+                        ? 'w-full bg-amber-400'
+                        : 'w-0 bg-gradient-to-r from-cyan-400 to-blue-500 group-hover/nav:w-full'
                         }`}
                     />
                   </a>

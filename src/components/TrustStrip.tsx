@@ -31,10 +31,20 @@ export const TrustStrip: React.FC = () => {
                 href="#clients-partners"
                 className="group flex items-center gap-2 py-1.5 px-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-400 shadow-sm hover:shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all text-xs hover:scale-105"
               >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: brand.accent }}
-                />
+                {brand.logoUrl ? (
+                  <div className="w-5 h-5 rounded bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                    <img
+                      src={brand.logoUrl}
+                      alt={brand.name}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: brand.accent }}
+                  />
+                )}
                 <span className="font-extrabold text-white group-hover:text-amber-400 transition-colors font-display tracking-tight">
                   {brand.name}
                 </span>

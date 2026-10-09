@@ -135,7 +135,7 @@ export const Hero: React.FC<HeroProps> = ({
     anim('.hero-slash', [{ scale: '1 0' }, { scale: '1 1' }], 700, 1010, EXPO);
     settle('.hero-meet', 1140, 820, 0.985, '1.2em');
 
-    Promise.all(running.map((a) => a.finished.catch(() => {}))).then(() => {
+    Promise.all(running.map((a) => a.finished.catch(() => { }))).then(() => {
       d.classList.remove('pre');
       running.forEach((a) => a.cancel());
       running.length = 0;
@@ -153,7 +153,7 @@ export const Hero: React.FC<HeroProps> = ({
         v.pause();
         v.currentTime = 0;
       } else {
-        v.play().catch(() => {});
+        v.play().catch(() => { });
       }
     };
 
@@ -245,7 +245,7 @@ export const Hero: React.FC<HeroProps> = ({
       }}
     >
       <div className="hero-card">
-        {/* Background Specular Video Plate - Hospital Bed Commercial */}
+        {/* Background Specular Video Plate - User Selected Video */}
         <video
           ref={videoRef}
           className="hero-bg"
@@ -256,8 +256,11 @@ export const Hero: React.FC<HeroProps> = ({
           preload="auto"
           aria-hidden="true"
           poster="/products/hospital_icu_background.jpg"
-          src="/videos/hospital_bed_commercial.mp4"
-        />
+          src="/videos/new.mp4"
+        >
+          <source src="/videos/new.mp4" type="video/mp4" />
+          <source src="/videos/rrr.mp4" type="video/mp4" />
+        </video>
         <div className="hero-tint" />
 
         {/* Surgical Sterile Calibration Grid & Laser Fiducials */}
@@ -295,135 +298,6 @@ export const Hero: React.FC<HeroProps> = ({
         </svg>
 
         <div className="stack">
-          {/* Header Row: Brand, Burger, Nav Capsule, CTA */}
-          <div className="row">
-            <a
-              className="hero-brand l t"
-              style={{ ['--x' as any]: 68, ['--y' as any]: 50 }}
-              href="#home"
-              aria-label="Criti Care Medical Equipments Home"
-            >
-              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
-              <div className="relative flex items-center shrink-0">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-rose-700 border-2 border-white shadow-sm flex items-center justify-center text-white font-['Outfit'] font-black text-xs tracking-tighter">
-                  Cc
-                </div>
-                <svg className="w-4 h-3 text-red-500 -ml-0.5 stroke-current fill-none stroke-2 hidden sm:block" viewBox="0 0 24 16">
-                  <path d="M0 8h5l2.5-6 3 12 3-8 2 4 2.5-2H24" />
-                </svg>
-              </div>
-
-              <div className="hero-brand-text">
-                <div className="hero-brand-name">
-                  <span className="hero-brand-ciriti">CRITI</span>
-                  <span className="hero-brand-care">
-                    CARE
-                    <span className="hero-brand-dot" />
-                  </span>
-                </div>
-                <span className="hero-brand-sub">MEDICAL EQUIPMENTS · RAIPUR</span>
-              </div>
-            </a>
-
-            {/* Operative Field Lighting Mode Selector */}
-            <div
-              className="hero-illum-bar l t hidden sm:inline-flex"
-              style={{ ['--x' as any]: 68, ['--y' as any]: 112 }}
-              title="Select Operating Room Illumination Mode"
-            >
-              <button
-                type="button"
-                onClick={() => handleIllumSelect('daylight')}
-                className={`hero-illum-btn ${illumMode === 'daylight' ? 'active' : ''}`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                5000K Daylight
-              </button>
-              <button
-                type="button"
-                onClick={() => handleIllumSelect('sapphire')}
-                className={`hero-illum-btn ${illumMode === 'sapphire' ? 'active' : ''}`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-                Sapphire OT
-              </button>
-              <button
-                type="button"
-                onClick={() => handleIllumSelect('tcgold')}
-                className={`hero-illum-btn ${illumMode === 'tcgold' ? 'active' : ''}`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                TC-Gold Contrast
-              </button>
-            </div>
-
-            {/* Mobile Glass Burger */}
-            <button
-              className="hero-burger"
-              type="button"
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-              aria-controls="hero-site-menu"
-              onClick={handleBurgerClick}
-            >
-              <i />
-              <i />
-            </button>
-
-            {/* Menu Container: contains Nav Capsule & Primary CTA */}
-            <div className="hero-menu" id="hero-site-menu" data-open={menuOpen ? '' : undefined}>
-              <nav className="hero-nav">
-                {/* Home / Spec Icon */}
-                <svg className="hero-n-home" viewBox="0 0 20 21" fill="none" aria-hidden="true">
-                  <path
-                    d="M2 8.4 10 2l8 6.4V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"
-                    stroke="#202940"
-                    strokeWidth="1.7"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <a href="#products" onClick={handleLinkClick} className="hero-n-catalog">
-                  Catalogue
-                </a>
-
-                <hr className="hero-n-div" />
-
-                {/* Grid Icon */}
-                <svg className="hero-n-grid" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <rect x="1" y="1" width="7.4" height="7.4" rx="1.7" stroke="#202940" strokeWidth="1.7" />
-                  <rect x="11.6" y="1" width="7.4" height="7.4" rx="1.7" stroke="#202940" strokeWidth="1.7" />
-                  <rect x="1" y="11.6" width="7.4" height="7.4" rx="1.7" stroke="#202940" strokeWidth="1.7" />
-                  <rect x="11.6" y="11.6" width="7.4" height="7.4" rx="1.7" stroke="#202940" strokeWidth="1.7" />
-                </svg>
-                <a href="#metallurgy-lab" onClick={handleLinkClick} className="hero-n-lab">
-                  Metallurgy
-                </a>
-              </nav>
-
-              <button
-                className="hero-cta l t r cursor-pointer"
-                style={{ ['--x' as any]: 58, ['--y' as any]: 50 }}
-                onClick={() => {
-                  handleLinkClick();
-                  onOpenEnquiry();
-                }}
-              >
-                <span className="hero-cta-lbl">Get Quotation</span>
-                <span className="hero-knob">
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M3 13 13 3M5.5 3H13v7.5"
-                      stroke="#fff"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-              </button>
-            </div>
-          </div>
-
           {/* Hero Block: Eyebrow, H1, Tagrow, Interactive Surgical Specimen Console */}
           <div className="hero-blk">
             {/* Doctor Field Vitals HUD with Live Cardiac ECG Wave */}
@@ -465,46 +339,68 @@ export const Hero: React.FC<HeroProps> = ({
               </div>
             </div>
 
+            {/* Grand Flagship Brand Showcase (Logo + Name + Tagline) */}
             <div
-              className="hero-eyebrow l c"
-              style={{ ['--x' as any]: 65.7, ['--y' as any]: -214 }}
+              className="hero-grand-brand l c flex flex-col items-start gap-4 sm:gap-5 select-none"
+              style={{ ['--x' as any]: 62.6, ['--y' as any]: -170 }}
             >
-              <span className="hero-eyebrow-dot" />
-              <span className="hero-eyebrow-brand">CIRITI CARE™</span>
-              <span className="hero-eyebrow-sep">/</span>
-              <span className="hero-eyebrow-text">Hospital Operative Infrastructure · Raipur, CG</span>
-            </div>
-
-            <h1
-              className="hero-title l c doctor-focus-pull"
-              style={{ ['--x' as any]: 62.6, ['--y' as any]: -167.3 }}
-            >
-              <span className="sx" style={{ ['--sx' as any]: 0.9431 }}>
-                Precision Surgery
-              </span>
-              <br />
-              <span className="sx" style={{ ['--sx' as any]: 0.9792 }}>
-                Starts Here
-              </span>
-            </h1>
-
-            <div className="tagrow">
-              <span
-                className="hero-play l c"
-                style={{ ['--x' as any]: 66, ['--y' as any]: 34 }}
-                onClick={onExploreProducts}
-                title="Inspect Products"
-              >
-                <svg viewBox="0 0 13 14" fill="none" aria-hidden="true">
-                  <path d="M1.4 1.3 11.6 7 1.4 12.7z" fill="#0b1526" />
+              {/* Emblem & ECG Wave Row */}
+              <div className="flex items-center gap-3.5 sm:gap-5">
+                <div className="relative w-18 h-18 sm:w-22 sm:h-22 md:w-28 md:h-28 rounded-full overflow-hidden border-2 sm:border-3 border-white shadow-[0_0_35px_rgba(239,68,68,0.7)] ring-2 sm:ring-4 ring-red-500/40 p-0.5 sm:p-1 bg-white shrink-0 group hover:scale-105 transition-transform">
+                  <img
+                    src="/images/criti_care_emblem.jpg"
+                    alt="Criti Care Medical Equipments Official Logo"
+                    className="w-full h-full object-cover rounded-full"
+                  />
+                </div>
+                {/* Connected Glowing Red ECG Wave */}
+                <svg
+                  className="w-16 sm:w-24 md:w-32 h-10 sm:h-12 text-red-500 stroke-current fill-none stroke-[2.8] drop-shadow-[0_0_14px_rgba(239,68,68,0.85)] animate-pulse hidden sm:block -ml-2"
+                  viewBox="0 0 32 16"
+                >
+                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
                 </svg>
-              </span>
-              <span
-                className="hero-tag l c sx"
-                style={{ ['--x' as any]: 131, ['--y' as any]: 48.7, ['--sx' as any]: 0.8973 }}
-              >
-                Passivated Metallurgy. Flawless Tactile Balance.
-              </span>
+              </div>
+
+              {/* Big Prominent Name */}
+              <div className="flex flex-col">
+                <h1 className="font-['Outfit'] font-black text-4xl sm:text-6xl md:text-7xl lg:text-[82px] tracking-tight leading-none text-white drop-shadow-[0_4px_30px_rgba(0,0,0,0.95)] flex items-baseline gap-3 sm:gap-4 flex-wrap">
+                  <span className="text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
+                    CRITI
+                  </span>
+                  <span className="text-red-500 drop-shadow-[0_0_35px_rgba(239,68,68,0.85)] flex items-center">
+                    CARE
+                    <span className="inline-block w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full bg-red-500 ml-2.5 sm:ml-3.5 shadow-[0_0_18px_#ef4444] animate-pulse" />
+                  </span>
+                </h1>
+
+                {/* Taglines (Exact visiting card match) */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-2 sm:mt-3">
+                  <span className="font-mono text-xs sm:text-base md:text-xl tracking-[0.26em] text-red-400 uppercase font-black drop-shadow-md">
+                    MEDICAL EQUIPMENTS
+                  </span>
+                  <span className="text-slate-500 hidden sm:inline text-lg">·</span>
+                  <span className="text-xs sm:text-sm md:text-lg text-sky-400 font-semibold italic tracking-wide drop-shadow-sm">
+                    A Complete Healthcare Solutions
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-3.5 sm:mt-4 text-xs sm:text-sm text-slate-300">
+                  <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-semibold flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    Raipur, CG · Operating Theatre & ICU Solutions
+                  </span>
+                  <button
+                    onClick={onExploreProducts}
+                    className="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    Explore Products
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M3 8h10M9 4l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -567,33 +463,39 @@ export const Hero: React.FC<HeroProps> = ({
               </div>
             </div>
 
-            {/* Meet Tray Builder Pill */}
+            {/* Meet Hospital Network Pill */}
             <a
               className="hero-meet l b r group select-none"
               style={{ ['--x' as any]: 59, ['--y' as any]: 66 }}
-              href="#tray-builder"
+              href="#clients-feedback"
               onClick={(e) => {
                 if (onOpenTrayBuilder) {
                   e.preventDefault();
                   onOpenTrayBuilder();
                 }
               }}
-              title="Interactive 3D Surgical Tray Builder & Customizer"
+              title="Verified 150+ Hospital Network & Surgeon Feedback"
             >
               <span className="hero-thumb">
                 <span className="w-full h-full flex items-center justify-center bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white shadow-inner">
                   <svg className="w-5 h-5 text-cyan-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                    <path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16" />
+                    <path d="M3 21h18" />
+                    <path d="M9 8h1" />
+                    <path d="M9 12h1" />
+                    <path d="M9 16h1" />
+                    <path d="M14 8h1" />
+                    <path d="M14 12h1" />
+                    <path d="M14 16h1" />
                   </svg>
                 </span>
               </span>
               <div className="hero-meet-content flex flex-col justify-center text-left">
                 <span className="hero-meet-eyebrow">
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
-                  3D CONFIGURATOR
+                  INSTITUTIONAL TRUST
                 </span>
-                <b className="hero-meet-title">Surgical Tray Builder</b>
+                <b className="hero-meet-title">150+ Hospital Network</b>
               </div>
               <span className="hero-knob flex items-center justify-center">
                 <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300">

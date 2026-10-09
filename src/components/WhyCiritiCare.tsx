@@ -241,73 +241,9 @@ const INSPECTOR_INSTRUMENTS: InspectorInstrument[] = [
 export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) => {
   const [activeInstrumentId, setActiveInstrumentId] = useState<string>('scissors');
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>('tc-blade');
-  const [activePillarTab, setActivePillarTab] = useState<number>(0);
 
   const currentInstrument = INSPECTOR_INSTRUMENTS.find(i => i.id === activeInstrumentId) || INSPECTOR_INSTRUMENTS[0];
   const activeHotspot = currentInstrument.hotspots.find(h => h.id === selectedHotspotId) || currentInstrument.hotspots[0];
-
-  const pillars = [
-    {
-      id: 1,
-      icon: ShieldCheck,
-      title: "German-Grade Metallurgy",
-      badge: "AISI 420 / 316L",
-      description: "Hot-drop forged from certified medical-grade stainless steel billet matrices. Vacuum heat-treated to HRC 54-56 with gold-plated Tungsten Carbide inserts up to HRC 70.",
-      metric: "HRC 70",
-      metricLabel: "Tungsten Carbide Hardness",
-      bulletPoints: ["Uniform grain density", "Zero micro-porosity", "Nitric bath passivated"]
-    },
-    {
-      id: 2,
-      icon: Layers,
-      title: "Comprehensive OT Catalog",
-      badge: "350+ Clinical SKUs",
-      description: "Equipping complete hospital surgical departments: General Surgery, Orthopaedics, Neuro, Cardio-Thoracic, Laparoscopy, ENT, and Gynecology with standardized OT sets.",
-      metric: "350+",
-      metricLabel: "Active OT Instruments",
-      bulletPoints: ["Complete OT tray sets", "Custom instrument curation", "Pediatric & bariatric options"]
-    },
-    {
-      id: 3,
-      icon: Microscope,
-      title: "Sub-Micron Calibration",
-      badge: "±0.02 mm Tolerance",
-      description: "Box-joints, ratchet teeth, and micro-serrated scissor blades milled on multi-axis CNC machines and hand-tuned by bench artisans for effortless tactile feedback.",
-      metric: "±0.02mm",
-      metricLabel: "Machining Tolerance",
-      bulletPoints: ["Zero scissor play", "Atraumatic tissue grip", "100% stereo-microscope QC"]
-    },
-    {
-      id: 4,
-      icon: Activity,
-      title: "500+ Autoclave Cycles",
-      badge: "Zero Corrosion",
-      description: "Proprietary ASTM A967 chemical passivation forms an impermeable chromium-oxide shield, preventing pitting, rusting, and staining under repetitive high-pressure steam autoclaves.",
-      metric: "500+",
-      metricLabel: "Steam Sterilizations",
-      bulletPoints: ["Anti-glare matte finish", "Corrosion resistant", "Flash sterilization safe"]
-    },
-    {
-      id: 5,
-      icon: Truck,
-      title: "Direct Regional Dispatch",
-      badge: "Raipur Central Hub",
-      description: "Warehoused centrally in Raipur for rapid 24-48 hour dispatch across all 33 districts of Chhattisgarh and central India, preventing hospital surgical downtime.",
-      metric: "24-48 hrs",
-      metricLabel: "Emergency OT Delivery",
-      bulletPoints: ["Express hospital delivery", "Sterile packaging", "Emergency backup stocks"]
-    },
-    {
-      id: 6,
-      icon: FileText,
-      title: "Institutional Compliance",
-      badge: "GeM & Audit Ready",
-      description: "Transparent itemized quotations, batch test certificates, GST-compliant invoicing, and volume pricing designed specifically for healthcare procurement committees.",
-      metric: "100%",
-      metricLabel: "Audit & Traceability",
-      bulletPoints: ["GeM tender ready", "Laser batch codes", "Itemized hospital quotes"]
-    }
-  ];
 
   const qcSteps = [
     {
@@ -371,14 +307,14 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
           </div>
 
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 font-display leading-[1.12]">
-            Why Healthcare Institutions{' '}
+            Why Choose{' '}
             <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-teal-700 bg-clip-text text-transparent">
-              Choose Ciriti Care
+              Ciriti Care
             </span>
           </h2>
 
           <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Delivering surgical-grade dependability, sub-micron CNC precision, and 500+ autoclave cycle durability to hospitals and operating theatres across Chhattisgarh.
+            Trusted by <strong className="font-semibold text-slate-800">500+ healthcare clients across Chhattisgarh</strong> — delivering surgical-grade dependability, sub-micron CNC precision, and certified clinical equipment support.
           </p>
 
           {/* Quick Metrics Badge Strip */}
@@ -389,7 +325,7 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
             </div>
             <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200/80 shadow-xs">
               <Building2 className="w-4 h-4 text-cyan-700" />
-              <span>50+ Partner Hospitals in CG</span>
+              <span>500+ Clients in Chhattisgarh</span>
             </div>
             <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200/80 shadow-xs">
               <Award className="w-4 h-4 text-cyan-700" />
@@ -561,98 +497,6 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
 
             </div>
 
-          </div>
-        </div>
-
-
-        {/* ── 2. SIX LUXURY SURGICAL ADVANTAGE BENTO CARDS ── */}
-        <div className="mb-24">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-100/80 border border-cyan-300/80 text-cyan-900 text-xs font-mono uppercase tracking-wider mb-3 shadow-xs">
-              <Award className="w-3.5 h-3.5 text-cyan-700" />
-              <span>Engineered For Precision & Reliability</span>
-            </div>
-            <h3 className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-display tracking-tight">
-              Built on 6 Core Manufacturing Pillars
-            </h3>
-            <p className="mt-3 text-sm sm:text-base text-slate-600 font-light">
-              Every Ciriti Care instrument is backed by certified metallurgy, sub-micron CNC tolerances, and strict hospital supply protocols.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-            {pillars.map((pillar) => {
-              const IconComponent = pillar.icon;
-              return (
-                <div
-                  key={pillar.id}
-                  className="group relative rounded-3xl bg-gradient-to-b from-white via-white to-slate-50/90 border border-slate-200/90 p-8 flex flex-col justify-between hover:border-cyan-500/60 hover:-translate-y-2 hover:shadow-2xl hover:shadow-cyan-950/10 transition-all duration-400 overflow-hidden shadow-sm"
-                >
-                  {/* Subtle Background Watermark Number */}
-                  <div className="absolute top-3 right-5 text-7xl font-extrabold text-slate-900/5 select-none font-display pointer-events-none group-hover:text-cyan-600/10 transition-colors">
-                    0{pillar.id}
-                  </div>
-
-                  {/* Top Ambient Card Glow on Hover */}
-                  <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
-
-                  <div className="relative z-10">
-                    {/* Top Row: Floating Luminous Icon + Metallic Badge */}
-                    <div className="flex items-center justify-between gap-3 mb-6">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-600 to-slate-900 text-white flex items-center justify-center shadow-lg shadow-cyan-900/20 group-hover:scale-110 group-hover:shadow-cyan-600/30 transition-all duration-300">
-                        <IconComponent className="w-6 h-6 text-cyan-200" />
-                      </div>
-
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-800 bg-gradient-to-r from-cyan-50 to-sky-50 border border-cyan-200/90 px-3 py-1 rounded-full shadow-2xs">
-                        {pillar.badge}
-                      </span>
-                    </div>
-
-                    <div className="text-[11px] font-mono font-semibold text-cyan-700 tracking-wider uppercase mb-1">
-                      CAPABILITY 0{pillar.id}
-                    </div>
-
-                    <h4 className="text-xl font-bold text-slate-900 group-hover:text-cyan-900 transition-colors leading-snug font-display">
-                      {pillar.title}
-                    </h4>
-
-                    <p className="mt-3 text-sm text-slate-600 leading-relaxed font-light">
-                      {pillar.description}
-                    </p>
-                  </div>
-
-                  {/* Bottom Telemetry Box & Checkpoints */}
-                  <div className="relative z-10 mt-7 pt-6 border-t border-slate-100">
-                    
-                    {/* High-Tech Telemetry Pill */}
-                    <div className="flex items-center justify-between bg-slate-900 text-white rounded-xl px-4 py-2.5 border border-slate-800 shadow-inner mb-4">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                        <span className="text-[11px] font-mono text-slate-400">
-                          {pillar.metricLabel}
-                        </span>
-                      </div>
-                      <span className="text-sm font-bold font-mono text-cyan-300 tracking-wide">
-                        {pillar.metric}
-                      </span>
-                    </div>
-
-                    {/* Bullet Points */}
-                    <ul className="space-y-2">
-                      {pillar.bulletPoints.map((pt) => (
-                        <li key={pt} className="flex items-center gap-2.5 text-xs text-slate-700 font-medium">
-                          <span className="flex items-center justify-center w-4 h-4 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </span>
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                </div>
-              );
-            })}
           </div>
         </div>
 

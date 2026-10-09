@@ -64,32 +64,22 @@ export const CustomOrderBanner: React.FC<CustomOrderBannerProps> = ({
               </div>
 
               <h3 className="text-xl font-bold text-white font-display">
-                Building a complete department tray?
+                Equipping a complete OT or ICU department?
               </h3>
               <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                Use our interactive surgical tray configurator to assemble standard 14 to 28-piece hospital sets with silicone mats and DIN sterilization cassettes.
+                We supply turnkey department packages including turbine mechanical ventilators, anesthesia stations, surgical LED domes, and DIN sterilization cassettes tailored to your clinical capacity.
               </p>
             </div>
 
             <div className="mt-6 pt-5 border-t border-slate-800 flex items-center justify-between relative">
-              <span className="text-xs text-slate-400 font-mono">Instant Weight & RFQ Calculation</span>
-              {onOpenTrayBuilder ? (
-                <button
-                  onClick={onOpenTrayBuilder}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                >
-                  <span>Launch Configurator</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => onOpenEnquiry('Complete OT Tray Procurement')}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
-                >
-                  <span>Inquire Tray</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <span className="text-xs text-slate-400 font-mono">Turnkey Institutional Quotations</span>
+              <button
+                onClick={() => onOpenEnquiry('Complete Hospital OT & ICU Department Packages')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 rounded-lg text-xs font-bold transition-all cursor-pointer"
+              >
+                <span>Request Department Quote</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </div>

@@ -13,10 +13,17 @@ import {
   SlidersHorizontal,
   ArrowLeft,
   Award,
+  FileText,
+  Download,
 } from 'lucide-react';
 import { Instrument, PRODUCTS, CATEGORIES } from '../data/instrumentsData';
 import { InstrumentArtwork } from './InstrumentArtwork';
 import { playSurgicalRatchetClick, playDoctorMonitorBeep } from '../utils/surgicalAudio';
+import { BrochureDownloadModal } from './BrochureDownloadModal';
+import { ProductDetailModal } from './ProductDetailModal';
+import { ProductServiceCarousel3D } from './ProductServiceCarousel3D';
+import { downloadInstantBrochure } from '../utils/brochurePdfGenerator';
+
 
 interface ProductsPageProps {
   onBackToHome: () => void;
@@ -49,24 +56,51 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>(initialCategoryId || 'all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'3d' | 'grid'>('3d');
   const [actuatedId, setActuatedId] = useState<string | null>(null);
   const [toastId, setToastId] = useState<string | null>(null);
+  const [selectedBrochureProduct, setSelectedBrochureProduct] = useState<Instrument | null>(null);
+  const [isBrochureModalOpen, setIsBrochureModalOpen] = useState<boolean>(false);
+  const [selectedDetailProduct, setSelectedDetailProduct] = useState<Instrument | null>(null);
 
   // Scroll to top on mount
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const FILTER_TABS = [
-    { id: 'all', label: 'All Equipment' },
-    { id: 'icu-ventilators', label: 'ICU Ventilators' },
-    { id: 'respiratory-hfnc', label: 'High-Flow & Respiratory' },
-    { id: 'neonatal-nicu', label: 'Neonatal & NICU' },
-    { id: 'patient-monitoring', label: 'Patient Monitors' },
-    { id: 'cardiac-ecg', label: 'Cardiac & ECG' },
-    { id: 'ot-surgical-systems', label: 'OT Lights & Endoscopy' },
-    { id: 'infusion-biomedical', label: 'Infusion & Biomedical' },
-  ];
+  const handleOpenProductDetails = (prod: Instrument) => {
+    try {
+      playDoctorMonitorBeep();
+    } catch {
+      // Audio fallback
+    }
+    setSelectedDetailProduct(prod);
+    if (onViewDetails) {
+      try {
+        onViewDetails(prod);
+      } catch {
+        // Safe parent callback
+      }
+    }
+  };
+
+  const handleOpenPdfBrochure = (e: React.MouseEvent, prod: Instrument) => {
+    e.stopPropagation();
+    try {
+      playDoctorMonitorBeep();
+    } catch {
+      // Audio fallback
+    }
+    downloadInstantBrochure(prod);
+    setSelectedBrochureProduct(prod);
+    setIsBrochureModalOpen(true);
+  };
+
+
+  const FILTER_TABS = useMemo(() => [
+    { id: 'all', label: 'All Products' },
+    ...CATEGORIES.map((c) => ({ id: c.id, label: c.name })),
+  ], []);
 
   const filteredProducts = useMemo(() => {
     return PRODUCTS.filter((item) => {
@@ -106,22 +140,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
     }
   };
 
-  // Interactive 3D Physics Tilt on Mouse Movement
-  const handleMouseMove3D = (e: React.MouseEvent<HTMLDivElement>) => {
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-    const rotateX = ((y - centerY) / centerY) * -12;
-    const rotateY = ((x - centerX) / centerX) * 12;
-    card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-10px) scale(1.025)`;
-  };
 
-  const handleMouseLeave3D = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px) scale(1)';
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 animate-fadeIn">
@@ -228,27 +247,132 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
-          PRODUCTS GRID (POPULAR PAINTS COLORED CAPSULE BACKDROP STYLE)
+          PRODUCTS 3D OCTAGONAL ROTATING CYLINDER (FRAMER SERVICE_SECTION REPLICA)
           ══════════════════════════════════════════════════════════════════ */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-6">
         
-        {/* Results Counter */}
-        <div className="flex items-center justify-between mb-8 text-xs font-mono text-slate-500">
-          <div>
-            Showing <strong className="text-slate-900">{filteredProducts.length}</strong> certified surgical instruments
-            {activeFilter !== 'all' && <span className="ml-1 text-cyan-700 font-bold uppercase">({activeFilter})</span>}
+        {/* Top Control Bar with Results Count & View Mode Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-3 w-3 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-cyan-500" />
+            </span>
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-800">
+              Showing {filteredProducts.length} Systems
+            </span>
+            {activeFilter !== 'all' && (
+              <span className="text-xs font-mono text-cyan-800 bg-cyan-100 px-2.5 py-0.5 rounded-full font-semibold uppercase">
+                {activeFilter}
+              </span>
+            )}
           </div>
 
-          {activeFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setActiveFilter('all')}
-              className="text-amber-600 hover:text-amber-700 font-bold cursor-pointer"
-            >
-              Reset Filters ✕
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {activeFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter('all')}
+                className="text-xs text-amber-600 hover:text-amber-700 font-bold cursor-pointer mr-2"
+              >
+                Reset Filters ✕
+              </button>
+            )}
+
+            {/* View Mode Toggle: 3D Cylinder Carousel vs Full Grid */}
+            <div className="inline-flex items-center p-1 bg-slate-200/90 rounded-xl border border-slate-300/80 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  viewMode === '3d'
+                    ? 'bg-slate-950 text-white shadow-md'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>3D Cylinder Carousel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  viewMode === 'grid'
+                    ? 'bg-slate-950 text-white shadow-md'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Grid Catalog</span>
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* 3D Rotating Carousel Frame */}
+        {viewMode === '3d' && (
+          <div className="relative rounded-3xl bg-[#06060f] border border-slate-800/90 shadow-2xl overflow-hidden p-4 sm:p-8 mb-12">
+            {/* Ambient Lighting */}
+            <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-[140px] pointer-events-none" />
+            <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-[140px] pointer-events-none" />
+
+            <div className="text-center mb-4">
+              <span className="text-[11px] font-mono text-cyan-400 uppercase tracking-widest font-bold">
+                ✦ 3D ROTATING OCTAGONAL CAROUSEL ✦
+              </span>
+              <p className="text-xs text-slate-400 mt-1">
+                Auto-rotates every 4s · Hover to pause · Click cards to open instant details
+              </p>
+            </div>
+
+            <ProductServiceCarousel3D
+              products={filteredProducts}
+              onViewDetails={handleOpenProductDetails}
+              onEnquireNow={onEnquireNow}
+              onAddToTray={(prod) => {
+                if (onAddToTray) {
+                  onAddToTray(prod);
+                  setToastId(prod.id);
+                  setTimeout(() => setToastId(null), 1400);
+                }
+              }}
+              onOpenBrochure={(prod) => {
+                downloadInstantBrochure(prod);
+                setSelectedBrochureProduct(prod);
+                setIsBrochureModalOpen(true);
+              }}
+              trayProductIds={trayProductIds}
+              cardDepth={410}
+              autoPlaySpeed={4000}
+            />
+
+            <div className="text-center mt-6 pt-4 border-t border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className="inline-flex items-center gap-2 text-xs font-mono text-slate-400 hover:text-amber-400 transition-colors cursor-pointer"
+              >
+                <span>Or view all {filteredProducts.length} items in Full Grid layout</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          PRODUCTS GRID (POPULAR PAINTS COLORED CAPSULE BACKDROP STYLE)
+          ══════════════════════════════════════════════════════════════════ */}
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${viewMode === '3d' ? 'pt-4 pb-16' : 'py-12'}`}>
+        
+        {viewMode === '3d' && (
+          <div className="mb-8 flex items-center justify-between pb-3 border-b border-slate-200">
+            <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-800">
+              Complete Hospital Catalog ({filteredProducts.length} Systems)
+            </h3>
+            <span className="text-xs font-mono text-slate-500">Instant One-Click Modal &amp; PDF Download</span>
+          </div>
+        )}
 
         {/* 4-Column Responsive Grid */}
         {filteredProducts.length > 0 ? (
@@ -268,9 +392,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                   className="card-3d-wrapper"
                 >
                   <div
-                    onMouseMove={handleMouseMove3D}
-                    onMouseLeave={handleMouseLeave3D}
-                    className="card-3d-box relative flex flex-col justify-between bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden h-full group"
+                    onClick={() => {
+                      handleOpenProductDetails(product);
+                    }}
+                    className="card-3d-box relative flex flex-col justify-between bg-white rounded-2xl border border-slate-200/90 hover:border-amber-400 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden h-full group cursor-pointer"
                   >
                     {/* 3D Dynamic Specular Glare */}
                     <div className="glare-3d" />
@@ -286,7 +411,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                     <div>
                       {/* Visual Stage with 3D Depth & Popular Paints Colored Pill Backdrop */}
                       <div
-                        onClick={() => onViewDetails(product)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenProductDetails(product);
+                        }}
                         className="relative h-60 bg-slate-950 flex items-center justify-center overflow-hidden cursor-pointer p-4 preserve-3d"
                       >
                         {/* Popular Paints Signature Horizontal Pill Backdrop */}
@@ -333,7 +461,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                         <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none z-20">
                           <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-slate-900 text-xs font-bold rounded-xl shadow-xl">
                             <Eye className="w-3.5 h-3.5 text-cyan-700" />
-                            <span>3D Inspect</span>
+                            <span>Inspect Specs</span>
                           </span>
                         </div>
                       </div>
@@ -345,7 +473,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                         </div>
 
                         <h3
-                          onClick={() => onViewDetails(product)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenProductDetails(product);
+                          }}
                           className="text-base font-bold text-slate-900 group-hover:text-amber-600 transition-colors line-clamp-1 cursor-pointer font-display"
                         >
                           {product.name}
@@ -358,13 +489,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                         {/* Specifications Summary */}
                         <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] font-mono">
                           <div>
-                            <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Steel:</span>
+                            <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Material:</span>
                             <span className="font-semibold text-slate-800 truncate block">
                               {product.specifications.material.split(',')[0]}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Hardness:</span>
+                            <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Standard:</span>
                             <span className="font-semibold text-slate-800 truncate block">
                               {product.specifications.grade}
                             </span>
@@ -375,42 +506,72 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
 
                     {/* Card Bottom Actions with 3D Depth */}
                     <div className="layer-3d-actions p-5 pt-0">
-                    <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
-                      {onAddToTray && (
+                      <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
+                        {onAddToTray && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleAddWithFeedback(e, product)}
+                            className={`py-2 px-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                              isInTray
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            }`}
+                            title="Add to Hospital Quote Tray"
+                          >
+                            {isInTray ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="hidden sm:inline">Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Tray</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                        {/* PDF Brochure Download */}
                         <button
                           type="button"
-                          onClick={(e) => handleAddWithFeedback(e, product)}
-                          className={`py-2.5 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                            isInTray
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                          }`}
-                          title="Add to Hospital Quote Tray"
+                          onClick={(e) => handleOpenPdfBrochure(e, product)}
+                          className="py-2 px-2.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-600 text-white transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs hover:scale-105 active:scale-95"
+                          title="Download Official PDF Brochure"
                         >
-                          {isInTray ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Added</span>
-                            </>
-                          ) : (
-                            <>
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Tray</span>
-                            </>
-                          )}
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>PDF</span>
+                          <Download className="w-3 h-3" />
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => onEnquireNow(product)}
-                        className="flex-1 py-2.5 px-3 text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600 rounded-xl shadow-xs cursor-pointer text-center flex items-center justify-center gap-1.5 transition-all"
-                      >
-                        <span>Get Quote</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                        {/* View Details Primary Action Button */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenProductDetails(product);
+                          }}
+                          className="flex-1 py-2 px-3 text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl shadow-xs cursor-pointer text-center flex items-center justify-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                          title="Open Verified Product Technical Specifications"
+                        >
+                          <Eye className="w-3.5 h-3.5 stroke-[2.5]" />
+                          <span>View Details</span>
+                        </button>
+
+                        {/* Direct Quick Quote Enquiry */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEnquireNow(product);
+                          }}
+                          className="py-2 px-2 text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                          title="Quick Price Enquiry"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
                 </div>
               </div>
             );
@@ -474,6 +635,22 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
         </div>
       </div>
 
+      {/* Brochure Lead Capture & Download PDF Modal */}
+      <BrochureDownloadModal
+        product={selectedBrochureProduct}
+        isOpen={isBrochureModalOpen}
+        onClose={() => setIsBrochureModalOpen(false)}
+      />
+
+      {/* Complete Technical Specifications Product Detail Modal */}
+      <ProductDetailModal
+        product={selectedDetailProduct}
+        onClose={() => setSelectedDetailProduct(null)}
+        onEnquireNow={(prod) => {
+          setSelectedDetailProduct(null);
+          onEnquireNow(prod);
+        }}
+      />
     </div>
   );
 };

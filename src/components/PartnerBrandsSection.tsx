@@ -31,103 +31,40 @@ export const PartnerBrandsSection: React.FC<PartnerBrandsSectionProps> = ({ onOp
     (b) => activeCategory === 'all' || b.categoryTag === activeCategory
   );
 
-  // Custom Logo Renderers matching official corporate identities on visiting card
+  // Custom Logo Renderers matching official corporate identities
   const renderBrandLogo = (brand: PartnerBrand) => {
-    switch (brand.id) {
-      case 'fujifilm':
-        return (
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="text-2xl sm:text-3xl font-black tracking-tighter text-white font-sans">
-                FUJIFILM
-              </span>
-              <span className="w-2.5 h-2.5 rounded-full bg-red-600 shadow-[0_0_12px_#dc2626] animate-pulse" />
-            </div>
-            <div className="inline-flex items-center gap-1 mt-0.5">
-              <span className="text-[10px] font-mono font-bold tracking-widest text-red-400 uppercase bg-red-950/80 px-2 py-0.5 rounded border border-red-500/40">
-                ★ Authorised Service Partner
-              </span>
-            </div>
+    if (brand.logoUrl) {
+      return (
+        <div className="flex items-center gap-3.5">
+          <div className="h-14 px-3.5 bg-white/95 rounded-2xl flex items-center justify-center shadow-lg border border-white/20 shrink-0">
+            <img
+              src={brand.logoUrl}
+              alt={brand.name}
+              className="max-h-9 max-w-[130px] object-contain"
+            />
           </div>
-        );
-
-      case 'fisher-paykel':
-        return (
           <div className="flex flex-col">
-            <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-bold tracking-tight text-white font-display">
-                Fisher &amp; Paykel
-              </span>
-            </div>
-            <span className="text-xs font-mono font-black tracking-[0.25em] text-cyan-400 uppercase mt-0.5">
-              HEALTHCARE
+            <span className="text-xl sm:text-2xl font-black tracking-tight text-white font-display">
+              {brand.name}
+            </span>
+            <span className="text-xs font-mono text-cyan-300/90 font-medium">
+              {brand.tagline}
             </span>
           </div>
-        );
-
-      case 'cardiolabs':
-        return (
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">
-                Cardiolabs
-              </span>
-              <svg className="w-6 h-4 text-emerald-400 stroke-current fill-none stroke-2" viewBox="0 0 24 16">
-                <path d="M0 8h4l2.5-6 3.5 13 3-9 2 4 2-2H24" />
-              </svg>
-            </div>
-            <span className="text-[11px] font-serif italic text-emerald-300 tracking-wide mt-0.5">
-              technology matters...
-            </span>
-          </div>
-        );
-
-      case 'zeal-medical':
-        return (
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 font-bold text-sm">
-                Zm
-              </div>
-              <div>
-                <span className="text-xl sm:text-2xl font-black tracking-tight text-white font-display">
-                  Zeal
-                </span>
-                <span className="text-xs font-mono font-bold text-amber-400 ml-1 tracking-widest uppercase">
-                  MEDICAL
-                </span>
-              </div>
-            </div>
-            <span className="text-[10px] font-mono text-amber-300/90 tracking-wider mt-0.5">
-              Cradling Life, Enabling Growth.
-            </span>
-          </div>
-        );
-
-      case 'plenumtek':
-        return (
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-green-500/20 border border-green-500/50 flex items-center justify-center text-green-400">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <span className="text-xl sm:text-2xl font-black tracking-tight text-white font-display">
-                Plenumtek
-              </span>
-            </div>
-            <span className="text-[10.5px] font-mono text-green-400 tracking-wider uppercase mt-0.5">
-              Precision Biomedical Systems
-            </span>
-          </div>
-        );
-
-      default:
-        return (
-          <h3 className="text-2xl font-black text-white font-display">
-            {brand.name}
-          </h3>
-        );
+        </div>
+      );
     }
+
+    return (
+      <div className="flex flex-col">
+        <h3 className="text-2xl font-black text-white font-display">
+          {brand.name}
+        </h3>
+        <span className="text-xs font-mono text-slate-300">
+          {brand.tagline}
+        </span>
+      </div>
+    );
   };
 
   const getBrandIcon = (id: string) => {

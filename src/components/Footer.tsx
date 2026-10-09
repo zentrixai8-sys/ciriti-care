@@ -15,14 +15,6 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   const currentYear = new Date().getFullYear();
 
-  const authorizedNetwork = [
-    { name: 'FUJIFILM', role: 'Authorised Service Partner' },
-    { name: 'Fisher & Paykel Healthcare', role: 'Respiratory & ICU' },
-    { name: 'Cardiolabs', role: 'Critical Care Ventilators' },
-    { name: 'Zeal Medical', role: 'Neonatal & NICU' },
-    { name: 'Plenumtek', role: 'Biomedical Systems' },
-    { name: 'BISTOS', role: 'Fetal & Maternal Monitoring' },
-  ];
 
   const serviceOfferings = [
     {
@@ -47,9 +39,9 @@ export const Footer: React.FC<FooterProps> = ({
       },
     },
     {
-      title: 'Hospital Tray Builder',
+      title: 'Our Clients & Reviews',
       action: () => {
-        const el = document.getElementById('tray-builder');
+        const el = document.getElementById('clients-feedback');
         el?.scrollIntoView({ behavior: 'smooth' });
       },
     },
@@ -83,11 +75,11 @@ export const Footer: React.FC<FooterProps> = ({
 
   return (
     <footer className="bg-slate-950 text-white border-t border-slate-800/80 font-sans">
-      
+
       {/* Main Footer Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 sm:pb-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
-          
+
           {/* ── COL 1: Company Profile & Credentials (Cols 4) ── */}
           <div className="lg:col-span-4 space-y-4">
             <div className="flex items-center gap-3">
@@ -121,10 +113,14 @@ export const Footer: React.FC<FooterProps> = ({
                   Authorised Service Partner: <strong className="text-white">FUJIFILM</strong>
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-300">
-                <Award className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="flex items-center gap-2.5 text-xs text-slate-300">
+                <img
+                  src="/founder.png"
+                  alt={BUSINESS_INFO.executive}
+                  className="w-7 h-7 rounded-full object-cover border border-amber-400/80 shadow-xs shrink-0"
+                />
                 <span>
-                  Leadership: <strong className="text-white">{BUSINESS_INFO.executive}</strong> ({BUSINESS_INFO.designation})
+                  Founder &amp; Chief Executive: <strong className="text-white">{BUSINESS_INFO.executive}</strong>
                 </span>
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -185,7 +181,7 @@ export const Footer: React.FC<FooterProps> = ({
             <h4 className="text-xs font-mono uppercase tracking-wider text-slate-200 font-bold">
               Offices &amp; Contact
             </h4>
-            
+
             <div className="space-y-3 text-xs text-slate-300">
               {/* Head Office Raipur */}
               <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-900/50 border border-slate-800/80">
@@ -246,28 +242,6 @@ export const Footer: React.FC<FooterProps> = ({
 
         </div>
 
-        {/* ── SLEEK AUTHORISED NETWORK STRIP (Replaces clunky vertical list) ── */}
-        <div className="mt-12 pt-6 border-t border-slate-900 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Award className="w-4 h-4 text-amber-400 shrink-0" />
-            <span className="font-semibold text-slate-300 uppercase tracking-wider text-[11px] font-mono">
-              Authorized Service &amp; Distribution Network:
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-            {authorizedNetwork.map((brand) => (
-              <span
-                key={brand.name}
-                className="px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-800 text-slate-300 text-[11px] font-medium flex items-center gap-1.5"
-              >
-                <span className="text-white font-semibold">{brand.name}</span>
-                <span className="text-[9px] font-mono text-cyan-400 bg-cyan-950/60 px-1 py-0.2 rounded border border-cyan-800/40">
-                  {brand.role}
-                </span>
-              </span>
-            ))}
-          </div>
-        </div>
 
         {/* ── REGIONAL HEALTHCARE SUPPLY STRIP ── */}
         <div className="mt-6 pt-6 border-t border-slate-900/60 text-slate-400 text-xs">
@@ -287,37 +261,40 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* ── BOTTOM LEGAL & ATTRIBUTION BAR ── */}
-        <div className="mt-8 pt-6 border-t border-slate-900/60 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-400 text-xs">
+        <div className="mt-10 pt-6 border-t border-slate-900/80 flex flex-col lg:flex-row items-center justify-between gap-4 text-slate-400 text-xs">
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
-            <p>
-              © {currentYear} {BUSINESS_INFO.name}. All rights reserved. Raipur &amp; Bilaspur, Chhattisgarh.
+            <p className="text-slate-400">
+              © {currentYear} <span className="text-slate-300 font-medium">{BUSINESS_INFO.name}</span>. All rights reserved.
             </p>
-            <span className="hidden sm:inline text-slate-700">|</span>
-            {/* Designed By zentrixs.in */}
-            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-400 bg-slate-900/90 px-2.5 py-1 rounded-full border border-slate-800">
-              <span className="text-slate-400">Designed By</span>
-              <a
-                href="https://zentrixs.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 hover:from-cyan-300 hover:to-indigo-300 tracking-wider transition-all"
-              >
+            <span className="hidden sm:inline text-slate-700">·</span>
+            <span className="text-slate-400 text-[11px]">Raipur &amp; Bilaspur, Chhattisgarh</span>
+            <span className="hidden sm:inline text-slate-700">·</span>
+            {/* Professional Designed By Badge */}
+            <a
+              href="https://zentrixs.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 hover:bg-slate-850 text-slate-400 hover:text-white border border-slate-800/90 hover:border-slate-700 text-[11px] font-medium transition-all group shadow-xs"
+            >
+              <span className="text-slate-400">Designed by</span>
+              <span className="font-semibold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-300 group-hover:from-cyan-300 group-hover:to-white transition-all">
                 zentrixs.in
-              </a>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_6px_#38bdf8]" />
-            </div>
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80 group-hover:bg-cyan-300 shadow-[0_0_6px_#38bdf8] transition-all" />
+            </a>
           </div>
+
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
             <button
               onClick={onOpenPrivacy}
-              className="hover:text-cyan-400 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer font-medium"
             >
               Privacy Policy
             </button>
             <span className="text-slate-700">·</span>
             <button
               onClick={onOpenTerms}
-              className="hover:text-cyan-400 transition-colors cursor-pointer"
+              className="text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer font-medium"
             >
               Terms of Supply
             </button>
@@ -327,7 +304,7 @@ export const Footer: React.FC<FooterProps> = ({
                 localStorage.removeItem('criti_cookie_consent');
                 window.dispatchEvent(new Event('open-cookie-banner'));
               }}
-              className="hover:text-cyan-400 transition-colors cursor-pointer inline-flex items-center gap-1 text-slate-400"
+              className="text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer inline-flex items-center gap-1.5 font-medium"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
               <span>Cookies &amp; Security</span>

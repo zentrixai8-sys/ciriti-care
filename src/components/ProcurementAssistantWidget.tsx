@@ -64,11 +64,11 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
 
   return (
     <>
-      {/* Floating Trigger Button (Bottom-Right, distinct from WhatsApp) */}
-      <div className="fixed bottom-6 right-20 z-40 hidden sm:block">
+      {/* Floating Trigger Button (Bottom-Left, completely separated from WhatsApp CTA) */}
+      <div className="fixed bottom-6 left-6 z-40 hidden sm:block">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="group relative flex items-center gap-2 pl-3 pr-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-full shadow-2xl border border-slate-700 transition-all hover:scale-105 active:scale-95 cursor-pointer ring-1 ring-cyan-500/30"
+          className="group relative flex items-center gap-2 pl-3 pr-4 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-white rounded-full shadow-2xl border border-slate-700/80 transition-all hover:scale-105 active:scale-95 cursor-pointer ring-1 ring-cyan-500/30 backdrop-blur-md"
           aria-label="Open Ciriti Care OT Assistant"
         >
           <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shrink-0 shadow-sm">
@@ -81,7 +81,7 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
 
       {/* Floating Modal / Drawer */}
       {isOpen && (
-        <div className="fixed bottom-20 right-6 z-50 w-[92vw] sm:w-[400px] max-h-[85vh] bg-slate-950 text-white border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-bottom-5 duration-200">
+        <div className="fixed bottom-20 left-6 z-50 w-[92vw] sm:w-[400px] max-h-[85vh] bg-slate-950 text-white border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-bottom-5 duration-200">
           
           {/* Header */}
           <div className="p-4 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between">
