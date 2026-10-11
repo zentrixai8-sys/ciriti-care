@@ -199,7 +199,7 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
 
             {/* Product Quick Recap Pill */}
             <div className="mt-4 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 w-full text-left flex items-center gap-3">
-              <img
+              <img loading="lazy" decoding="async"
                 src={product.imageUrl}
                 alt={product.name}
                 className="w-12 h-12 object-cover rounded-lg border border-slate-700 shrink-0"

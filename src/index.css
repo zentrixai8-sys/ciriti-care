@@ -2776,3 +2776,32 @@ html.pre .hero-dot {
     width: 100%;
   }
 }
+
+/* ── Phones & tablets: drop frosted-glass blur ──
+   backdrop-filter re-blurs everything behind an element on every scrolled frame, which is the most
+   common cause of janky scrolling on phone GPUs. The affected panels are 80–95% opaque already. */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  *,
+  *::before,
+  *::after,
+  .hero-stats-glass {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Phones: heartbeat icon without the animated drop-shadow glow (animating `filter` repaints every
+   frame; transform + opacity stay on the GPU). Same beat rhythm. */
+@keyframes doctorCardiacBeatLite {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  14% { transform: scale(1.18); opacity: 1; }
+  28% { transform: scale(1.03); opacity: 0.92; }
+  42% { transform: scale(1.12); opacity: 1; }
+  60% { transform: scale(1); opacity: 0.85; }
+}
+
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .doctor-cardiac-pulse {
+    animation-name: doctorCardiacBeatLite;
+  }
+}

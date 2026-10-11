@@ -309,7 +309,7 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 font-display leading-[1.12]">
             Why Choose{' '}
             <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-teal-700 bg-clip-text text-transparent">
-              Ciriti Care
+              Criti Care
             </span>
           </h2>
 
@@ -391,7 +391,7 @@ export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) =
 
                 {/* Instrument Display Frame */}
                 <div className="relative w-full max-w-md aspect-4/3 rounded-2xl overflow-hidden shadow-md bg-white border border-slate-200/80 flex items-center justify-center group">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={currentInstrument.image}
                     alt={currentInstrument.name}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

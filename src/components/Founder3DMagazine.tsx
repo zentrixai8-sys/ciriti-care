@@ -253,7 +253,7 @@ export const Founder3DMagazine: React.FC = () => {
               />
 
               {/* Full Cover Background: Founder Portrait - Full Hero Focus */}
-              <img
+              <img loading="lazy" decoding="async"
                 src={activeStyle.src}
                 alt={`${BUSINESS_INFO.executive} - Founder`}
                 className="absolute inset-0 w-full h-full object-cover object-top filter brightness-105 contrast-105 group-hover:scale-105 transition-all duration-700"
@@ -339,7 +339,7 @@ export const Founder3DMagazine: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-3 mb-4">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={activeStyle.src}
                       alt={BUSINESS_INFO.executive}
                       className="w-16 h-16 rounded-2xl object-cover object-top border-2 border-amber-400/80 shadow-xl shrink-0"

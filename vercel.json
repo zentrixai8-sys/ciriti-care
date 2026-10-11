@@ -1,8 +1,8 @@
 {
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/"
-    }
+    { "source": "/products", "destination": "/products/index.html" },
+    { "source": "/privacy-policy", "destination": "/privacy-policy/index.html" },
+    { "source": "/login", "destination": "/login/index.html" },
+    { "source": "/(.*)", "destination": "/" }
   ]
 }

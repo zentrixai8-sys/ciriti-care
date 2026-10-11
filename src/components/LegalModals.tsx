@@ -45,7 +45,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
           {type === 'privacy' ? (
             <>
               <p>
-                <strong>Ciriti Care</strong> is dedicated to protecting the privacy of healthcare professionals, hospitals, surgical centers, and clients who interact with our product catalog and request quotations.
+                <strong>Criti Care</strong> is dedicated to protecting the privacy of healthcare professionals, hospitals, surgical centers, and clients who interact with our product catalog and request quotations.
               </p>
               <h4 className="font-bold text-slate-900 text-sm">1. Information Collection</h4>
               <p>
@@ -57,13 +57,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               </p>
               <h4 className="font-bold text-slate-900 text-sm">3. Contact</h4>
               <p>
-                If you have questions regarding data privacy, please contact Ciriti Care at Sarona, Wallfort Salasar, Raipur, Chhattisgarh, India, or call {BUSINESS_INFO.displayPhone}.
+                If you have questions regarding data privacy, please contact Criti Care at Sarona, Wallfort Salasar, Raipur, Chhattisgarh, India, or call {BUSINESS_INFO.displayPhone}.
               </p>
             </>
           ) : (
             <>
               <p>
-                Welcome to <strong>Ciriti Care</strong>. By reviewing our surgical instruments catalog or submitting quotation requests, you agree to the standard commercial terms detailed below.
+                Welcome to <strong>Criti Care</strong>. By reviewing our surgical instruments catalog or submitting quotation requests, you agree to the standard commercial terms detailed below.
               </p>
               <h4 className="font-bold text-slate-900 text-sm">1. Product Descriptions & Quotations</h4>
               <p>

@@ -1,5 +1,10 @@
-import jsPDF from 'jspdf';
+import type jsPDFType from 'jspdf';
 import { Instrument } from '../data/instrumentsData';
+
+// jsPDF (~350 KB) is only needed when someone downloads a brochure, so it is loaded on demand
+// instead of shipping with every page view.
+let jsPDFModule: Promise<typeof jsPDFType> | null = null;
+const loadJsPDF = () => (jsPDFModule ??= import('jspdf').then((m) => m.default));
 
 export interface LeadCustomerInfo {
   fullName: string;
@@ -10,10 +15,13 @@ export interface LeadCustomerInfo {
   designation?: string;
 }
 
-export function generateProductBrochurePDF(
-  product: Instrument,
-  customer: LeadCustomerInfo
-): void {
+export function generateProductBrochurePDF(product: Instrument, customer: LeadCustomerInfo): void {
+  loadJsPDF()
+    .then((jsPDF) => buildBrochurePDF(jsPDF, product, customer))
+    .catch((err) => console.error('Brochure PDF could not be generated', err));
+}
+
+function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer: LeadCustomerInfo): void {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

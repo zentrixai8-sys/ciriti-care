@@ -222,7 +222,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
                 <div className="space-y-4">
                   {/* Visual Image */}
                   <div className="relative h-60 rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={current.image}
                       alt={current.title}
                       className="w-full h-full object-cover"
@@ -354,7 +354,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ onSelectCa
 
                 {/* Main Photo Card */}
                 <div className="relative w-full max-w-md aspect-4/3 rounded-2xl overflow-hidden shadow-lg bg-white border border-slate-200 group">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={getCategoryMedia(activeCategory.id)}
                     alt={activeCategory.name}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"

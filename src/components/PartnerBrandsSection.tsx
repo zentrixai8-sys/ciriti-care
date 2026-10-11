@@ -37,7 +37,7 @@ export const PartnerBrandsSection: React.FC<PartnerBrandsSectionProps> = ({ onOp
       return (
         <div className="flex items-center gap-3.5">
           <div className="h-14 px-3.5 bg-white/95 rounded-2xl flex items-center justify-center shadow-lg border border-white/20 shrink-0">
-            <img
+            <img loading="lazy" decoding="async"
               src={brand.logoUrl}
               alt={brand.name}
               className="max-h-9 max-w-[130px] object-contain"

@@ -56,7 +56,7 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
 
     const query = message.trim();
     const whatsappUrl = `https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(
-      `Hello Ciriti Care Specialist,\n\nI have a requirement for:\n"${query}"\n\nPlease send availability, technical specs, and best hospital pricing.`
+      `Hello Criti Care Specialist,\n\nI have a requirement for:\n"${query}"\n\nPlease send availability, technical specs, and best hospital pricing.`
     )}`;
     window.open(whatsappUrl, '_blank');
     setMessage('');
@@ -69,7 +69,7 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="group relative flex items-center gap-2 pl-3 pr-4 py-2.5 bg-slate-900/95 hover:bg-slate-800 text-white rounded-full shadow-2xl border border-slate-700/80 transition-all hover:scale-105 active:scale-95 cursor-pointer ring-1 ring-cyan-500/30 backdrop-blur-md"
-          aria-label="Open Ciriti Care OT Assistant"
+          aria-label="Open Criti Care OT Assistant"
         >
           <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shrink-0 shadow-sm">
             <Bot className="w-4 h-4" />
@@ -90,7 +90,7 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
                 <Bot className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white leading-tight">Ciriti Care OT Matcher</h3>
+                <h3 className="text-sm font-bold text-white leading-tight">Criti Care OT Matcher</h3>
                 <p className="text-[11px] text-cyan-400 font-mono">Clinical Procurement Specialist</p>
               </div>
             </div>
@@ -144,7 +144,7 @@ export const ProcurementAssistantWidget: React.FC<ProcurementAssistantWidgetProp
                       <div className="flex items-center gap-2 pt-1">
                         <a
                           href={`https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(
-                            `Hello Ciriti Care Raipur,\n\nI need quotation for: ${action.title} (${action.subtitle}).\nPlease share price, inventory in Raipur, and delivery details.`
+                            `Hello Criti Care Raipur,\n\nI need quotation for: ${action.title} (${action.subtitle}).\nPlease share price, inventory in Raipur, and delivery details.`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"

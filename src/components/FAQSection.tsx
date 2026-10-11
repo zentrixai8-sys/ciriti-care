@@ -86,7 +86,7 @@ export const FAQSection: React.FC = () => {
               <span>Call Now</span>
             </a>
             <a
-              href={`https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent('Hello Ciriti Care, I have a technical query regarding surgical instruments.')}`}
+              href={`https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent('Hello Criti Care, I have a technical query regarding surgical instruments.')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-xs transition-colors cursor-pointer"

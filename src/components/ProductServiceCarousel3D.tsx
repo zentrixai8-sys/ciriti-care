@@ -213,7 +213,7 @@ export const ProductServiceCarousel3D: React.FC<ProductServiceCarousel3DProps> =
                   }}
                 >
                   <div className="relative w-full h-44 overflow-hidden bg-slate-950 flex items-center justify-center">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={prod.imageUrl}
                       alt={prod.name}
                       className="w-full h-full object-cover"
@@ -518,7 +518,7 @@ const CarouselCard: React.FC<CarouselCardProps> = ({
     >
       {/* Top Image Showcase */}
       <div style={{ position: 'relative', width: '100%', flex: 1, overflow: 'hidden', minHeight: 190, background: '#020617' }}>
-        <img
+        <img loading="lazy" decoding="async"
           src={product.imageUrl}
           alt={product.name}
           style={{

@@ -38,7 +38,7 @@ export const TrayDrawer: React.FC<TrayDrawerProps> = ({
       )
       .join('\n');
 
-    const text = `Hello Ciriti Care Raipur,\n\nI would like an institutional quote for the following surgical instruments from my tray:\n\n${list}\n\nTotal Instruments: ${totalItemsCount} pcs\nPlease provide availability, pricing, and delivery schedule.`;
+    const text = `Hello Criti Care Raipur,\n\nI would like an institutional quote for the following surgical instruments from my tray:\n\n${list}\n\nTotal Instruments: ${totalItemsCount} pcs\nPlease provide availability, pricing, and delivery schedule.`;
     return `https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(text)}`;
   };
 

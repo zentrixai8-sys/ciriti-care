@@ -1,16 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Lenis from 'lenis';
 import { setLenis, smoothScrollTo } from './utils/smoothScroll';
 import { Page, Route, currentUrl, readRoute, routeUrl } from './utils/router';
+import { applySeo } from './seo/applySeo';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ClientsPartnersCarousel } from './components/ClientsPartnersCarousel';
 import { LegacyStatsStrip } from './components/LegacyStatsStrip';
 import { CategoriesSection } from './components/CategoriesSection';
 import { ProductShowcase } from './components/ProductShowcase';
-import { ProductsPage } from './components/ProductsPage';
-import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
-import { LoginPage } from './components/LoginPage';
 import { ClientsAndFeedbackSection } from './components/ClientsAndFeedbackSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { AboutSection } from './components/AboutSection';
@@ -26,14 +24,12 @@ import { CookieSecurityBanner } from './components/CookieSecurityBanner';
 import { TrayDrawer, TrayItem } from './components/TrayDrawer';
 import { Instrument } from './data/instrumentsData';
 
-type PendingScroll = { target: string | number | 'top'; immediate: boolean };
+// Secondary pages load on demand so the home page ships less JavaScript
+const ProductsPage = lazy(() => import('./components/ProductsPage').then((m) => ({ default: m.ProductsPage })));
+const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
+const LoginPage = lazy(() => import('./components/LoginPage').then((m) => ({ default: m.LoginPage })));
 
-const PAGE_TITLES: Record<Page, string> = {
-  home: 'Ciriti Care — Precision Surgical & Medical Instruments | Raipur',
-  products: 'Products — Ciriti Care Medical Equipments | Raipur',
-  privacy: 'Privacy Policy — Ciriti Care Medical Equipments | Raipur',
-  login: 'Client Login — Ciriti Care Medical Equipments | Raipur',
-};
+type PendingScroll = { target: string | number | 'top'; immediate: boolean };
 
 export default function App() {
   const [initialRoute] = useState(readRoute);
@@ -101,27 +97,32 @@ export default function App() {
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
 
-  // Luxury Smooth Scroll Engine
+  // Luxury Smooth Scroll Engine — desktop only. Touch devices keep their native momentum scrolling,
+  // which is smoother than any JS engine there (Lenis can't smooth touch, it only added per-frame work).
   useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.8,
-      infinite: false,
-    });
+    const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    const lenis = isTouch
+      ? null
+      : new Lenis({
+          duration: 1.2,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          orientation: 'vertical',
+          gestureOrientation: 'vertical',
+          smoothWheel: true,
+          wheelMultiplier: 1.0,
+          infinite: false,
+        });
     lenisRef.current = lenis;
     setLenis(lenis);
 
-    let animId: number;
-    function raf(time: number) {
-      lenis.raf(time);
+    let animId = 0;
+    if (lenis) {
+      const raf = (time: number) => {
+        lenis.raf(time);
+        animId = requestAnimationFrame(raf);
+      };
       animId = requestAnimationFrame(raf);
     }
-    animId = requestAnimationFrame(raf);
 
     // Plain <a href="#section"> links anywhere on the site go through the router.
     // Links whose own onClick already handled navigation (preventDefault) are skipped.
@@ -139,7 +140,7 @@ export default function App() {
     return () => {
       cancelAnimationFrame(animId);
       document.removeEventListener('click', handleAnchorClick);
-      lenis.destroy();
+      lenis?.destroy();
       lenisRef.current = null;
       setLenis(null);
     };
@@ -181,9 +182,13 @@ export default function App() {
     };
   }, []);
 
-  // After a page renders: set the tab title and run any pending scroll
+  // Title, description, canonical and social tags for the current page / category
   useEffect(() => {
-    document.title = PAGE_TITLES[currentPage];
+    applySeo(currentPage, selectedCategoryId);
+  }, [currentPage, selectedCategoryId]);
+
+  // After a page renders, run any pending scroll
+  useEffect(() => {
     const pending = pendingScroll.current;
     if (!pending) return;
     let settleTimer = 0;
@@ -204,14 +209,15 @@ export default function App() {
     };
   }, [currentPage]);
 
-  // Pause background Lenis engine when any modal or drawer is open for butter-smooth inner scrolling
+  // Freeze the page behind any open modal or drawer (Lenis on desktop, overflow lock on touch devices)
   useEffect(() => {
-    if (!lenisRef.current) return;
-    if (selectedProduct || isTrayDrawerOpen || legalModalType) {
-      lenisRef.current.stop();
-    } else {
-      lenisRef.current.start();
+    const open = !!(selectedProduct || isTrayDrawerOpen || legalModalType);
+    if (lenisRef.current) {
+      if (open) lenisRef.current.stop();
+      else lenisRef.current.start();
+      return;
     }
+    document.documentElement.style.overflow = open ? 'hidden' : '';
   }, [selectedProduct, isTrayDrawerOpen, legalModalType]);
 
   const handleOpenEnquiry = (productName?: string) => {
@@ -295,6 +301,7 @@ export default function App() {
       />
 
       <main className="flex-1">
+        <Suspense fallback={<div className="min-h-screen bg-[#050b18]" />}>
         {currentPage === 'products' ? (
           /* ── DEDICATED PRODUCTS PAGE (POPULAR PAINTS /PRODUCTS REPLICA) ── */
           <ProductsPage
@@ -352,10 +359,10 @@ export default function App() {
             {/* Institutional Clients & Client Feedback Section */}
             <ClientsAndFeedbackSection />
 
-            {/* About Ciriti Care */}
+            {/* About Criti Care */}
             <AboutSection />
 
-            {/* Why Ciriti Care & 6-Stage QC Timeline */}
+            {/* Why Criti Care & 6-Stage QC Timeline */}
             <WhyCiritiCare onOpenEnquiry={() => handleOpenEnquiry()} />
 
             {/* How It Works */}
@@ -371,6 +378,7 @@ export default function App() {
             <ContactSection />
           </>
         )}
+        </Suspense>
       </main>
 
       {/* Premium Dark Footer */}

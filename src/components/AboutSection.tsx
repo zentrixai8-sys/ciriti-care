@@ -46,7 +46,7 @@ export const AboutSection: React.FC = () => {
                 {/* Founder Executive Portrait Badge */}
                 <div className="relative shrink-0 group">
                   <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-amber-500 via-sky-400 to-amber-500 opacity-60 blur-sm group-hover:opacity-100 transition-opacity" />
-                  <img
+                  <img loading="lazy" decoding="async"
                     src="/founder_executive.jpg"
                     alt={BUSINESS_INFO.executive}
                     className="relative w-20 h-24 sm:w-24 sm:h-28 rounded-2xl object-cover object-top border-2 border-amber-400/90 shadow-2xl"

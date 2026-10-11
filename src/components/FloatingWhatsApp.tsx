@@ -27,7 +27,7 @@ export const FloatingWhatsApp: React.FC = () => {
         target="_blank"
         rel="noopener noreferrer"
         className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-xl hover:shadow-emerald-500/30 transition-all duration-300 hover:scale-105 active:scale-95 border-2 border-white"
-        aria-label="Chat on WhatsApp with Ciriti Care (9425504049)"
+        aria-label="Chat on WhatsApp with Criti Care (9425504049)"
       >
         {/* Pulse Ring */}
         <span className="absolute -inset-0.5 rounded-full bg-emerald-400 opacity-40 animate-ping pointer-events-none group-hover:opacity-0" />

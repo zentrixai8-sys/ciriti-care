@@ -148,7 +148,7 @@ export const MetallurgyLab: React.FC = () => {
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed mb-6">
-                Ciriti Care instruments undergo multi-stage ultrasonic nitric passivation to ensure corrosion resistance across repeated steam sterilizations.
+                Criti Care instruments undergo multi-stage ultrasonic nitric passivation to ensure corrosion resistance across repeated steam sterilizations.
               </p>
 
               {/* Interactive Cycle Simulator Slider */}

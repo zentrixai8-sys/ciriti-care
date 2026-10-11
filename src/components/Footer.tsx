@@ -101,7 +101,7 @@ export const Footer: React.FC<FooterProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                <img
+                <img loading="lazy" decoding="async"
                   src="/founder.png"
                   alt={BUSINESS_INFO.executive}
                   className="w-7 h-7 rounded-full object-cover border border-amber-400/80 shadow-xs shrink-0"

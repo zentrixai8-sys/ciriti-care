@@ -113,7 +113,7 @@ const Avatar: React.FC<{ t: GlobeTestimonial; size: number; ink: string; fontSiz
   useEffect(() => setFailed(false), [t.photo]);
 
   return t.photo && !failed ? (
-    <img
+    <img loading="lazy" decoding="async"
       src={t.photo}
       alt=""
       draggable={false}

@@ -50,7 +50,7 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
   };
 
   const handleWhatsAppForward = () => {
-    const text = `Hello Ciriti Care,\n\nRFQ Reference: ${quoteReference}\nName: ${formData.name}\nOrganization: ${formData.organization || 'Individual'}\nPhone: ${formData.phone}\nEmail: ${formData.email || 'N/A'}\nProduct: ${formData.product || 'General Catalog Inquiry'}\nQuantity: ${formData.quantity}\nRequirements: ${formData.message || 'Please provide best institutional price and delivery timeline.'}`;
+    const text = `Hello Criti Care,\n\nRFQ Reference: ${quoteReference}\nName: ${formData.name}\nOrganization: ${formData.organization || 'Individual'}\nPhone: ${formData.phone}\nEmail: ${formData.email || 'N/A'}\nProduct: ${formData.product || 'General Catalog Inquiry'}\nQuantity: ${formData.quantity}\nRequirements: ${formData.message || 'Please provide best institutional price and delivery timeline.'}`;
     const url = `https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };

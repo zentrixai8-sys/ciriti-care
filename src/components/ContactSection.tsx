@@ -176,7 +176,7 @@ export const ContactSection: React.FC = () => {
             {/* Interactive Clean Map Canvas */}
             <div className="relative flex-1 min-h-[340px] bg-slate-100 overflow-hidden">
               <iframe
-                title="Ciriti Care Location Map"
+                title="Criti Care Location Map"
                 src="https://maps.google.com/maps?q=Sarona%2C%20Wallfort%20Salasar%2C%20Raipur%2C%20Chhattisgarh&t=&z=14&ie=UTF8&iwloc=&output=embed"
                 className="w-full h-full min-h-[350px] border-0"
                 loading="lazy"

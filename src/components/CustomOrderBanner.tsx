@@ -101,7 +101,7 @@ export const CustomOrderBanner: React.FC<CustomOrderBannerProps> = ({
 
           <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
             <a
-              href={`https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent('Hello Ciriti Care Raipur, I would like to request an institutional catalog and pricing quotation.')}`}
+              href={`https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent('Hello Criti Care Raipur, I would like to request an institutional catalog and pricing quotation.')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-3 text-xs font-bold text-slate-950 bg-cyan-300 hover:bg-cyan-200 rounded-xl transition-all shadow-md cursor-pointer whitespace-nowrap"

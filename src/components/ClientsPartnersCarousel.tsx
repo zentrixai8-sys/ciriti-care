@@ -29,7 +29,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Authorised Service Partner',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/fujifilm.png" alt="FUJIFILM" className="h-7 sm:h-8 max-w-[130px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/fujifilm.png" alt="FUJIFILM" className="h-7 sm:h-8 max-w-[130px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-widest mt-1 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
           Authorised Service Partner
         </span>
@@ -43,7 +43,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Respiratory & ICU Leader',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <img src="/logos/fisher_paykel.webp" alt="Fisher & Paykel" className="h-7 sm:h-8 max-w-[140px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/fisher_paykel.webp" alt="Fisher & Paykel" className="h-7 sm:h-8 max-w-[140px] object-contain" />
         <span className="text-[8px] font-mono font-bold text-[#0090D0] uppercase mt-0.5">
           Care by Design
         </span>
@@ -57,7 +57,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'technology matters...',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/cardiolabs.png" alt="Cardiolabs" className="h-7 sm:h-8 max-w-[130px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/cardiolabs.png" alt="Cardiolabs" className="h-7 sm:h-8 max-w-[130px] object-contain" />
         <span className="text-[8px] font-serif italic text-slate-500 mt-0.5">
           technology matters...
         </span>
@@ -71,7 +71,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Care Health Care Life',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/contec.webp" alt="CONTEC Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/contec.webp" alt="CONTEC Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-wider mt-0.5">
           Medical Systems
         </span>
@@ -85,7 +85,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Intelligent ICU Ventilation',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/lifeline.jpg" alt="Life Line Biz" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/lifeline.jpg" alt="Life Line Biz" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-blue-700 uppercase tracking-wider mt-0.5">
           Turbine Ventilators
         </span>
@@ -99,7 +99,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Cradling Life, Enabling Growth',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <img src="/logos/zeal.jpg" alt="Zeal Medical" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/zeal.jpg" alt="Zeal Medical" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
         <span className="text-[7.5px] font-mono text-slate-500 mt-0.5">
           Cradling Life, Enabling Growth
         </span>
@@ -113,7 +113,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Precision Healthcare',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/plenumtek.webp" alt="Plenumtek" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/plenumtek.webp" alt="Plenumtek" className="h-7 sm:h-8 max-w-[120px] object-contain" />
         <span className="text-[7.5px] font-mono text-emerald-700 uppercase tracking-widest mt-0.5">
           Biomedical Systems
         </span>
@@ -127,7 +127,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Surgical Lighting Systems',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/medinain.jpg" alt="MEDINAIN" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/medinain.jpg" alt="MEDINAIN" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-teal-700 uppercase tracking-wider mt-0.5">
           OT Surgical Lights
         </span>
@@ -141,7 +141,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Precision Patient Telemetry',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/yonker.webp" alt="Yonker Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/yonker.webp" alt="Yonker Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-purple-700 uppercase tracking-wider mt-0.5">
           Patient Monitors
         </span>
@@ -155,7 +155,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Innovation in Surgery',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/shalya.png" alt="Shalya" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/shalya.png" alt="Shalya" className="h-7 sm:h-8 max-w-[120px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-orange-600 uppercase tracking-wider mt-0.5">
           Electrosurgical
         </span>
@@ -169,7 +169,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Advancing Surgical Care',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/nebula.webp" alt="Nebula Surgical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/nebula.webp" alt="Nebula Surgical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-sky-700 uppercase tracking-wider mt-0.5">
           Surgical Equipment
         </span>
@@ -183,7 +183,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'We Care Every Family',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img src="/logos/youwell.jpg" alt="Youwell" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/youwell.jpg" alt="Youwell" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-green-700 uppercase tracking-wider mt-0.5">
           Respiratory &amp; ICU
         </span>
@@ -388,6 +388,7 @@ interface ClientsPartnersCarouselProps {
 export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = ({ onSelectBrand }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
 
   // High-precision float positions (prevents DOM scrollLeft integer truncation)
   const currentPosRef = useRef(0);
@@ -467,9 +468,12 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
     return () => window.removeEventListener('resize', updateMetrics);
   }, [updateMetrics]);
 
-  // Butter-Smooth 60/120fps GPU Animation Loop
+  // Butter-Smooth 60/120fps GPU Animation Loop — only runs while the section is on screen and the
+  // tab is visible (left running, it forced a repaint every frame on the whole page, hurting mobile scroll)
   useEffect(() => {
-    let animId: number;
+    let animId = 0;
+    let running = false;
+    let onScreen = false;
     let lastTime = performance.now();
     const speed = 0.65; // ~40px per second, ultra-smooth & legible
 
@@ -518,12 +522,34 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
         trackRef.current.style.transform = `translate3d(-${currentPosRef.current}px, 0, 0)`;
       }
 
-      animId = requestAnimationFrame(step);
+      if (running) animId = requestAnimationFrame(step);
     };
 
-    animId = requestAnimationFrame(step);
-    return () => {
+    const start = () => {
+      if (running || !onScreen || document.hidden) return;
+      running = true;
+      lastTime = performance.now();
+      animId = requestAnimationFrame(step);
+    };
+    const stop = () => {
+      running = false;
       cancelAnimationFrame(animId);
+    };
+
+    const section = sectionRef.current;
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      if (onScreen) start();
+      else stop();
+    });
+    if (section) io.observe(section);
+    const onVisibility = () => (document.hidden ? stop() : start());
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      stop();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     };
   }, [updateMetrics]);
@@ -572,7 +598,7 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
   };
 
   return (
-    <div id="clients-partners" className="w-full py-12 sm:py-16 bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/80">
+    <div ref={sectionRef} id="clients-partners" className="w-full py-12 sm:py-16 bg-gradient-to-b from-white via-slate-50/50 to-white border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* ── HEADER & CONTROLS TOOLBAR ── */}

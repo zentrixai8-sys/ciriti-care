@@ -52,7 +52,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onStartEnquiry }) => {
               </div>
 
               <div className="mt-6 pt-3 border-t border-slate-200 text-[11px] font-mono text-slate-500">
-                Ciriti Care Raipur
+                Criti Care Raipur
               </div>
             </div>
           ))}

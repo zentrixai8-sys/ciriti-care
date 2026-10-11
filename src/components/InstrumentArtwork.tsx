@@ -130,7 +130,7 @@ export const InstrumentArtwork: React.FC<InstrumentArtworkProps> = ({
       <div className="relative w-full h-full flex items-center justify-center p-3">
         <img
           src={imageSrc}
-          alt={`Ciriti Care ${id} German Surgical Instrument`}
+          alt={`Criti Care ${id} German Surgical Instrument`}
           loading="lazy"
           className={`w-full h-full object-cover rounded-xl transition-all duration-700 filter drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)] ${
             isHovered ? 'scale-105 brightness-105 contrast-105' : 'scale-100 brightness-100'

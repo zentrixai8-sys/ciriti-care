@@ -52,7 +52,7 @@ export const SurgicalTrayBuilder: React.FC<SurgicalTrayBuilderProps> = ({ onOpen
       .filter(Boolean)
       .join('\n');
 
-    const msg = `Hello Ciriti Care Raipur,\n\nI would like an institutional quote for:\nSet: ${activePreset.name} (${activePreset.department})\nTotal Instruments: ${totalPieces} pcs\n\nItemized Breakdown:\n${itemsSummary}\n\nPlease share price, availability, and delivery timeframe.`;
+    const msg = `Hello Criti Care Raipur,\n\nI would like an institutional quote for:\nSet: ${activePreset.name} (${activePreset.department})\nTotal Instruments: ${totalPieces} pcs\n\nItemized Breakdown:\n${itemsSummary}\n\nPlease share price, availability, and delivery timeframe.`;
     return `https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -245,7 +245,7 @@ export const SurgicalTrayBuilder: React.FC<SurgicalTrayBuilderProps> = ({ onOpen
             <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-800/40 text-xs text-cyan-200 leading-relaxed flex items-start gap-3">
               <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
               <span>
-                All instruments inside this surgical tray are laser-serialized with DIN batch code and covered by Ciriti Care’s 5-Year Raipur Autoclave Integrity Guarantee.
+                All instruments inside this surgical tray are laser-serialized with DIN batch code and covered by Criti Care’s 5-Year Raipur Autoclave Integrity Guarantee.
               </span>
             </div>
 
