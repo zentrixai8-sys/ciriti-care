@@ -1,605 +1,319 @@
 import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Layers, 
-  Headphones, 
-  Truck, 
-  FileText, 
-  Activity, 
-  Sparkles, 
-  CheckCircle2, 
-  ArrowRight, 
-  Microscope, 
-  Gauge, 
-  Flame, 
-  Award, 
-  Boxes,
-  Zap,
-  RotateCcw,
+import {
+  Sparkles,
+  ArrowRight,
+  Stethoscope,
+  Wrench,
+  HeartPulse,
   Check,
-  ChevronRight,
-  Crosshair,
-  BadgeCheck,
-  Building2,
-  TrendingUp,
-  Cpu
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-// High-Res Instrument Images
-import scissorsImg from '../assets/images/surgical_scissors_tc_1790249619939.jpg';
-import needleHolderImg from '../assets/images/needle_holder_tc_1790249639288.jpg';
-import forcepsImg from '../assets/images/tissue_forceps_adson_1790249663906.jpg';
-import retractorImg from '../assets/images/surgical_retractor_weitlaner_1790249714534.jpg';
 
 interface WhyCiritiCareProps {
   onOpenEnquiry?: (productName?: string) => void;
 }
 
-interface Hotspot {
+interface CapabilityCategory {
   id: string;
-  x: number; // percentage
-  y: number; // percentage
-  title: string;
-  spec: string;
-  desc: string;
-  metric: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tagline: string;
+  description: string;
+  highlightMetric: { value: string; label: string };
+  bulletPoints: string[];
+  keyTechnologies: string[];
 }
 
-interface InspectorInstrument {
-  id: string;
-  name: string;
-  category: string;
-  image: string;
-  alloy: string;
-  hardness: string;
-  surfaceFinish: string;
-  autoclaveRating: string;
-  hotspots: Hotspot[];
-  features: string[];
-}
+const CAPABILITIES: CapabilityCategory[] = [
+  {
+    id: 'icu-care',
+    label: 'Critical Care & ICU Infrastructure',
+    icon: HeartPulse,
+    tagline: 'Life-Support Ventilation & Neonatal Ecosystems',
+    description:
+      'Turnkey setup of tertiary-care ICUs, HDUs, and NICUs. We supply and support flagship turbine and compressed-gas mechanical ventilators, Optiflow high-flow therapy, and precision neonatal radiant warmers designed for continuous 24/7 bedside reliability.',
+    highlightMetric: { value: '99.98%', label: 'Uptime Reliability Across 500+ Installed ICU Beds' },
+    bulletPoints: [
+      'Adult, Paediatric & Micro-Tidal Neonatal ICU Ventilators (Swiss CMOSens Micro-Flow)',
+      'F&P Optiflow+ High-Flow Nasal Cannula (HFNC) with real-time FiO2 & SpO2 tracking',
+      'Advanced neonatal radiant warmers with micro-controller quartz heating & phototherapy',
+      'Central telemetry patient monitors with arrhythmia diagnostics and wireless central nurse station',
+    ],
+    keyTechnologies: ['Swiss CMOSens Sensors', 'Turbine Micro-Blowers', 'Optiflow+ Technology', 'Central Telemetry'],
+  },
+  {
+    id: 'ot-systems',
+    label: 'Operation Theatre & Surgical Optics',
+    icon: Stethoscope,
+    tagline: 'Shadowless Lighting, 4K Optics & Surgical Suites',
+    description:
+      'Engineering modular surgical suites and modern operating rooms. Featuring 5-petal multi-lens shadowless LED surgical lights, surgical mobile C-Arms, wireless 1080p endoscopy camera systems, and titanium-reinforced surgical instrumentation.',
+    highlightMetric: { value: '160k Lux', label: 'Shadowless Deep-Cavity Surgical Illumination' },
+    bulletPoints: [
+      'Ceiling-mounted 5-petal LED surgical lights with 160,000 Lux deep-cavity optics & Endo ambient mode',
+      'High-frequency mobile surgical C-Arm fluoroscopy for trauma, spine, and ortho interventions',
+      'Ultra-sensitive CMOS wireless endoscopy camera systems with universal optical couplers',
+      'Micro-milled tungsten carbide (TC) scissors, needle holders, and DIN sterilization container systems',
+    ],
+    keyTechnologies: ['5-Petal LED Optics', 'CRI Ra ≥ 96 German LEDs', '40kHz Pulsed Fluoroscopy', 'DIN 58953 Sterilization'],
+  },
+  {
+    id: 'biomedical-support',
+    label: 'Biomedical Engineering & Lifecycle Care',
+    icon: Wrench,
+    tagline: '24/7 Clinical Support, Calibration & Ready Spares',
+    description:
+      'Medical equipment is only as dependable as the engineers behind it. Our dedicated biomedical engineering division delivers on-site calibration, preventive maintenance contracts (AMC/CMC), and immediate spare-parts availability across Chhattisgarh.',
+    highlightMetric: { value: '< 2 Hours', label: 'Average Emergency On-Site Response Time' },
+    bulletPoints: [
+      'NABL-traceable digital calibration for ventilators, patient monitors, and volumetric syringe drivers',
+      'Immediate emergency standby backup units during scheduled hospital maintenance',
+      'Comprehensive on-site doctor, nursing, and biomedical technician clinical operation training',
+      'Genuine OEM spare parts, exhalation valves, bacterial filters, and autoclavable patient circuits in stock',
+    ],
+    keyTechnologies: ['Sub-Micron Calibration', 'NABL Traceability', '24/7 On-Call Engineers', 'Ready Emergency Stock'],
+  },
+];
 
-const INSPECTOR_INSTRUMENTS: InspectorInstrument[] = [
-  {
-    id: 'scissors',
-    name: 'Metzenbaum SuperCut TC Scissors',
-    category: 'Dissecting & Soft Tissue Shear',
-    image: scissorsImg,
-    alloy: 'AISI 420 Martensitic German Stainless',
-    hardness: 'HRC 70 (TC Inlay) / HRC 54 (Body)',
-    surfaceFinish: 'Matte Satin Anti-Glare (ASTM A967)',
-    autoclaveRating: '500+ Steam Sterilizations @ 134°C',
-    hotspots: [
-      {
-        id: 'tc-blade',
-        x: 32,
-        y: 28,
-        title: 'Tungsten Carbide Micro-Inlay',
-        spec: 'HRC 70 Hardness Matrix',
-        desc: 'Vacuum-brazed gold TC inserts maintain a razor-sharp shearing edge 5x longer than standard stainless steel.',
-        metric: '5x Longer Edge Life'
-      },
-      {
-        id: 'box-joint',
-        x: 48,
-        y: 48,
-        title: 'Sub-Micron Box-Joint Axis',
-        spec: '±0.02 mm CNC Tolerance',
-        desc: 'Eliminates blade play and wobble, delivering effortless scissor shear with zero scissor jaw splay.',
-        metric: 'Zero Axis Play'
-      },
-      {
-        id: 'gold-rings',
-        x: 68,
-        y: 75,
-        title: 'Ergonomic Gold-Plated Finger Rings',
-        spec: 'Gold Standard TC Identifier',
-        desc: 'Chamfered inner ring radii prevent surgeon digit fatigue during lengthy cardiovascular and neuro cases.',
-        metric: 'Zero-Fatigue Ergonomics'
-      }
-    ],
-    features: [
-      'Micro-serrated lower blade prevents tissue slippage',
-      'Proprietary nitric bath passivation eliminates free iron',
-      'Laser-etched lot barcode for OT traceability'
-    ]
-  },
-  {
-    id: 'needle-holder',
-    name: 'Mayo-Hegar Tungsten Carbide Needle Holder',
-    category: 'Suture Grip & Micro-Vascular Suture',
-    image: needleHolderImg,
-    alloy: 'AISI 316L & 420 High-Carbon Surgical Steel',
-    hardness: 'HRC 70 Cross-Hatch TC Pyramids',
-    surfaceFinish: 'Passivated Non-Reflective Satin',
-    autoclaveRating: '600+ Standard Autoclave Cycles',
-    hotspots: [
-      {
-        id: 'tc-jaw',
-        x: 30,
-        y: 25,
-        title: 'Precision Cross-Hatch TC Jaws',
-        spec: '0.4mm Pyramid Pitch',
-        desc: 'Micro-pyramidal teeth grip needles securely without slipping or fracturing delicate surgical needles.',
-        metric: '100% Needle Grip Security'
-      },
-      {
-        id: 'ratchet',
-        x: 65,
-        y: 72,
-        title: '3-Step Calibrated Ratchet Lock',
-        spec: 'Calibrated Release Tension',
-        desc: 'Smooth tactile ratchet engagement allows one-handed clamping and release without needle deflection.',
-        metric: 'Smooth 1-Hand Release'
-      },
-      {
-        id: 'shank',
-        x: 48,
-        y: 50,
-        title: 'Tempered Resilient Shank',
-        spec: 'High Flexural Fatigue Strength',
-        desc: 'Absorbs clamping torque smoothly without permanent deformation or micro-fracturing.',
-        metric: 'HRC 54 Flex Resilience'
-      }
-    ],
-    features: [
-      'Gold ring electroplating denotes premium TC jaws',
-      'Ultra-narrow bevel for deep cavity suture access',
-      'Autoclave and flash-sterilization certified'
-    ]
-  },
-  {
-    id: 'forceps',
-    name: 'Adson Micro Tissue Forceps 1x2 Teeth',
-    category: 'Delicate Tissue Grasping & Plastic Surgery',
-    image: forcepsImg,
-    alloy: 'Medical Grade AISI 316L Surgical Steel',
-    hardness: 'HRC 52-54 Spring-Tempered Blades',
-    surfaceFinish: 'Electro-Polished Anti-Passivation Shield',
-    autoclaveRating: '500+ Hospital Sterilizations',
-    hotspots: [
-      {
-        id: 'micro-teeth',
-        x: 28,
-        y: 22,
-        title: '1x2 Interlocking Atraumatic Teeth',
-        spec: '0.8mm Micro Tip Profile',
-        desc: 'Interlocking micro-teeth provide secure grasp on delicate fascia and skin margins with minimal crush trauma.',
-        metric: 'Atraumatic Tissue Hold'
-      },
-      {
-        id: 'ribbed-grip',
-        x: 52,
-        y: 50,
-        title: 'Wide Serrated Thumb Grip',
-        spec: 'Non-Slip Transverse Flutes',
-        desc: 'Wide handle flutes provide tactile stability even when gloved hands are wet or handling fluids.',
-        metric: 'Tactile Stability'
-      },
-      {
-        id: 'spring-joint',
-        x: 75,
-        y: 78,
-        title: 'Calibrated Spring Tension Base',
-        spec: 'Spring Force Balanced at 2.4N',
-        desc: 'Consistent opening resistance reduces surgeon hand fatigue over hours of micro-vascular closure.',
-        metric: 'Balanced 2.4N Tension'
-      }
-    ],
-    features: [
-      'Perfect tip-to-tip alignment inspected under 40x stereo optics',
-      'Corrosion resistant under acidic blood & saline exposure',
-      'Smooth outer edges to avoid snagging suture threads'
-    ]
-  },
-  {
-    id: 'retractor',
-    name: 'Weitlaner Self-Retaining OT Retractor',
-    category: 'Surgical Exposure & Wound Retraction',
-    image: retractorImg,
-    alloy: 'AISI 420 High-Tensile Forged Alloy',
-    hardness: 'HRC 52-56 Quenched & Tempered',
-    surfaceFinish: 'Matte Electroless Passivated',
-    autoclaveRating: '500+ Steam Autoclaves',
-    hotspots: [
-      {
-        id: 'prongs',
-        x: 26,
-        y: 26,
-        title: 'Blunt 3x4 Calibrated Prongs',
-        spec: 'Rounded Atraumatic Prongs',
-        desc: 'Evenly distributes retraction tension across tissue planes without causing focal ischemic necrosis.',
-        metric: 'Even Force Distribution'
-      },
-      {
-        id: 'cam-lock',
-        x: 58,
-        y: 56,
-        title: 'Precision Cam-Action Ratchet Lock',
-        spec: 'Multi-Position Retraction Lock',
-        desc: 'Instant self-locking mechanism holds surgical cavity open hands-free at precise millimeter widths.',
-        metric: 'Instant Hands-Free Lock'
-      },
-      {
-        id: 'hinge',
-        x: 44,
-        y: 44,
-        title: 'Heavy-Duty CNC Pivot Joint',
-        spec: 'Reinforced Box Construction',
-        desc: 'Withstands maximum retraction torque in spine and orthopedic deep-wound exposures.',
-        metric: 'High-Torque Resistance'
-      }
-    ],
-    features: [
-      'Smooth release trigger for rapid wound closure',
-      'Satin matte coating prevents blinding OT overhead glare',
-      'Supplied in sterile protective silicone tip guards'
-    ]
-  }
+
+const STATS = [
+  { value: '500+', label: 'Healthcare Facilities', subtext: 'Trust Criti Care across Chhattisgarh' },
+  { value: '< 2 hrs', label: 'Emergency Response', subtext: 'Dedicated regional service engineers' },
+  { value: '100%', label: 'Certified Genuine OEM', subtext: 'Direct factory warranty & genuine spares' },
+  { value: '24 / 7', label: 'Clinical Uptime Support', subtext: 'Continuous patient safety assurance' },
 ];
 
 export const WhyCiritiCare: React.FC<WhyCiritiCareProps> = ({ onOpenEnquiry }) => {
-  const [activeInstrumentId, setActiveInstrumentId] = useState<string>('scissors');
-  const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>('tc-blade');
+  const [activeTabId, setActiveTabId] = useState<string>('icu-care');
 
-  const currentInstrument = INSPECTOR_INSTRUMENTS.find(i => i.id === activeInstrumentId) || INSPECTOR_INSTRUMENTS[0];
-  const activeHotspot = currentInstrument.hotspots.find(h => h.id === selectedHotspotId) || currentInstrument.hotspots[0];
-
-  const qcSteps = [
-    {
-      step: "01",
-      title: "Martensitic Hot Drop Forging",
-      desc: "AISI 420 billet hot-forged at 1,150°C for uniform structural grain density.",
-      spec: "1,150°C Forge Matrix",
-      icon: Flame
-    },
-    {
-      step: "02",
-      title: "5-Axis CNC Micro-Milling",
-      desc: "Micro-serration blade profiling and calibrated box-joint tolerances with zero play.",
-      spec: "±0.02 mm Precision",
-      icon: Gauge
-    },
-    {
-      step: "03",
-      title: "Vacuum Heat Treatment",
-      desc: "Atmospheric quench quenching achieving HRC 54 body & HRC 70 TC tips.",
-      spec: "HRC 54–70 Hardness",
-      icon: Zap
-    },
-    {
-      step: "04",
-      title: "Artisan Bench Alignment",
-      desc: "Individual hand-finishing for blade shear tension, ratchet feel, and tip closure.",
-      spec: "100% Hand Tuned",
-      icon: Award
-    },
-    {
-      step: "05",
-      title: "Nitric Acid Passivation",
-      desc: "ASTM A967 chemical bath removes free iron to form an anti-corrosion barrier.",
-      spec: "ASTM A967 Standard",
-      icon: ShieldCheck
-    },
-    {
-      step: "06",
-      title: "Laser Lot & Optical QC",
-      desc: "Stereo-microscopic edge inspection and permanent laser batch traceability.",
-      spec: "Optical Inspection",
-      icon: Microscope
-    }
-  ];
+  const activeCapability = CAPABILITIES.find((c) => c.id === activeTabId) || CAPABILITIES[0];
 
   return (
-    <section id="why-us" className="py-24 bg-[#F8FAFC] border-b border-slate-200 text-slate-900 relative overflow-hidden scroll-mt-16">
-      
-      {/* Background Subtle Medical Grid Pattern */}
-      <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:28px_28px] opacity-40 pointer-events-none" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-cyan-500/5 blur-[120px] rounded-full pointer-events-none" />
+    <section
+      id="why-us"
+      className="py-24 sm:py-32 bg-white text-slate-900 relative overflow-hidden scroll-mt-16 select-none"
+    >
+      {/* Subtle ambient lighting without boxes or boundaries */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-[900px] h-[350px] bg-sky-100/50 blur-[130px] rounded-full -z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-10 right-10 w-[500px] h-[300px] bg-teal-100/40 blur-[110px] rounded-full -z-10"
+      />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-        {/* ── SECTION HEADER ── */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-20">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-mono uppercase tracking-wider mb-4 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
-            <span>Surgical Metallurgy & Manufacturing Standards</span>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* ── 1. HEADER: CLEAN EDITORIAL TYPOGRAPHY WITH SMOOTH MOTION ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-60px' }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          className="text-center max-w-3xl mx-auto mb-16 sm:mb-20"
+        >
+          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.22em] text-cyan-800 font-bold mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-cyan-600 animate-pulse" />
+            <span>CRITICAL CARE &amp; SURGICAL INFRASTRUCTURE LEADERSHIP</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 font-display leading-[1.12]">
-            Why Choose{' '}
-            <span className="bg-gradient-to-r from-cyan-700 via-sky-600 to-teal-700 bg-clip-text text-transparent">
-              Criti Care
-            </span>
+          <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 font-display leading-[1.08]">
+            Why Criti Care<span className="text-cyan-600">.</span>
           </h2>
 
-          <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Trusted by <strong className="font-semibold text-slate-800">500+ healthcare clients across Chhattisgarh</strong> — delivering surgical-grade dependability, sub-micron CNC precision, and certified clinical equipment support.
+          <p className="mt-5 text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
+            Trusted by over <span className="font-semibold text-slate-900">500+ healthcare institutions across Chhattisgarh</span>. We don’t just supply equipment — we engineer, calibrate, and support the life-saving technology your surgeons and clinicians rely on every day.
           </p>
+        </motion.div>
 
-          {/* Quick Metrics Badge Strip */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-6 text-xs font-mono text-slate-700">
-            <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200/80 shadow-xs">
-              <ShieldCheck className="w-4 h-4 text-cyan-700" />
-              <span>ISO 13485:2016 Compliant</span>
-            </div>
-            <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200/80 shadow-xs">
-              <Building2 className="w-4 h-4 text-cyan-700" />
-              <span>500+ Clients in Chhattisgarh</span>
-            </div>
-            <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-lg border border-slate-200/80 shadow-xs">
-              <Award className="w-4 h-4 text-cyan-700" />
-              <span>100% Optical QC Inspected</span>
-            </div>
-          </div>
-        </div>
+        {/* ── 2. KEY METRICS: CONTAINER-FREE FLOATING NUMBERS WITH MOTION ── */}
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: '-40px' }}
+          variants={{
+            hidden: { opacity: 0 },
+            visible: {
+              opacity: 1,
+              transition: { staggerChildren: 0.1 },
+            },
+          }}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-12 pb-16 mb-20 border-b border-slate-100"
+        >
+          {STATS.map((stat, idx) => (
+            <motion.div
+              key={idx}
+              variants={{
+                hidden: { opacity: 0, y: 18 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
+              }}
+              whileHover={{ y: -4 }}
+              className="flex flex-col items-center sm:items-start text-center sm:text-left transition-transform duration-200"
+            >
+              <span className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 font-display">
+                <span className="bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-800 bg-clip-text text-transparent">
+                  {stat.value}
+                </span>
+              </span>
+              <span className="mt-2 text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                {stat.label}
+              </span>
+              <span className="mt-1 text-xs text-slate-500 leading-snug">
+                {stat.subtext}
+              </span>
+            </motion.div>
+          ))}
+        </motion.div>
 
-
-        {/* ── 1. INTERACTIVE 3D SURGICAL INSTRUMENT PRECISION INSPECTOR ── */}
-        <div className="mb-20">
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden">
-            
-            {/* Top Bar with Instrument Selector Tabs */}
-            <div className="bg-slate-900 text-white px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-cyan-600/30 text-cyan-400 border border-cyan-500/30">
-                  <Crosshair className="w-5 h-5 animate-spin" style={{ animationDuration: '10s' }} />
-                </div>
-                <div>
-                  <span className="text-[11px] font-mono text-cyan-400 uppercase tracking-wider font-semibold">
-                    Interactive Metallurgy Inspector
-                  </span>
-                  <h3 className="text-lg font-bold text-white font-display">
-                    Explore Surgical Instrument Engineering
-                  </h3>
-                </div>
-              </div>
-
-              {/* Selector Tabs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-                {INSPECTOR_INSTRUMENTS.map((inst) => (
-                  <button
-                    key={inst.id}
-                    onClick={() => {
-                      setActiveInstrumentId(inst.id);
-                      setSelectedHotspotId(inst.hotspots[0].id);
-                    }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center gap-2 ${
-                      activeInstrumentId === inst.id
-                        ? 'bg-cyan-600 text-white font-semibold shadow-md'
-                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-                    }`}
-                  >
-                    <span>{inst.name.split(' ')[0]} {inst.name.split(' ')[1]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Inspector Body: Visual Stage + Interactive Hotspots + Metallurgy Telemetry */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
-              
-              {/* Left Stage: High-Res Instrument Visual with Interactive Hotspot Pins */}
-              <div className="lg:col-span-7 bg-slate-100/70 p-6 sm:p-10 flex flex-col items-center justify-center relative border-b lg:border-b-0 lg:border-r border-slate-200 min-h-[380px] sm:min-h-[460px]">
-                
-                {/* Visual Backdrop Details */}
-                <div className="absolute top-4 left-4 z-10">
-                  <span className="inline-block text-[11px] font-mono text-slate-500 bg-white/80 px-2.5 py-1 rounded-md border border-slate-200 shadow-xs">
-                    CLICK HOTSPOTS TO INSPECT
-                  </span>
-                </div>
-
-                {/* Instrument Display Frame */}
-                <div className="relative w-full max-w-md aspect-4/3 rounded-2xl overflow-hidden shadow-md bg-white border border-slate-200/80 flex items-center justify-center group">
-                  <img loading="lazy" decoding="async"
-                    src={currentInstrument.image}
-                    alt={currentInstrument.name}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-
-                  {/* Hotspot Pins Overlay */}
-                  {currentInstrument.hotspots.map((spot) => {
-                    const isSelected = selectedHotspotId === spot.id;
-                    return (
-                      <button
-                        key={spot.id}
-                        onClick={() => setSelectedHotspotId(spot.id)}
-                        style={{ top: `${spot.y}%`, left: `${spot.x}%` }}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 z-20 group/pin focus:outline-none"
-                        title={spot.title}
-                      >
-                        <span className="relative flex h-7 w-7 items-center justify-center">
-                          <span
-                            className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                              isSelected ? 'bg-cyan-500' : 'bg-slate-900'
-                            }`}
-                          />
-                          <span
-                            className={`relative inline-flex rounded-full h-5 w-5 items-center justify-center text-[10px] font-bold text-white shadow-lg transition-transform ${
-                              isSelected
-                                ? 'bg-cyan-600 scale-125 ring-4 ring-cyan-200'
-                                : 'bg-slate-900 hover:scale-110'
-                            }`}
-                          >
-                            +
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Bottom Interactive Prompt */}
-                <div className="mt-4 flex items-center gap-2 text-xs font-mono text-slate-500">
-                  <span className="w-2 h-2 rounded-full bg-cyan-600 animate-pulse" />
-                  <span>Showing: {currentInstrument.name}</span>
-                </div>
-              </div>
-
-              {/* Right Stage: Detailed Hotspot Telemetry & Metallurgy Specs */}
-              <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-white">
-                
-                {/* Active Hotspot Deep Dive */}
-                <div>
-                  <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded-md border border-cyan-100 font-semibold mb-3">
-                    <Microscope className="w-3.5 h-3.5" />
-                    <span>Inspection Focus · {activeHotspot.spec}</span>
-                  </div>
-
-                  <h4 className="text-xl sm:text-2xl font-bold text-slate-900 font-display">
-                    {activeHotspot.title}
-                  </h4>
-
-                  <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
-                    {activeHotspot.desc}
-                  </p>
-
-                  <div className="mt-4 inline-block bg-slate-900 text-cyan-300 font-mono text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs">
-                    {activeHotspot.metric}
-                  </div>
-
-                  {/* Metallurgical Specs Table */}
-                  <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5">
-                    <div className="flex justify-between items-center text-xs py-1 border-b border-slate-50">
-                      <span className="text-slate-500 font-mono">Alloy Matrix:</span>
-                      <span className="font-semibold text-slate-800">{currentInstrument.alloy}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-1 border-b border-slate-50">
-                      <span className="text-slate-500 font-mono">Hardness Index:</span>
-                      <span className="font-semibold text-slate-800">{currentInstrument.hardness}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-1 border-b border-slate-50">
-                      <span className="text-slate-500 font-mono">Surface Passivation:</span>
-                      <span className="font-semibold text-slate-800">{currentInstrument.surfaceFinish}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs py-1">
-                      <span className="text-slate-500 font-mono">Autoclave Cycle:</span>
-                      <span className="font-semibold text-emerald-700">{currentInstrument.autoclaveRating}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Action Button */}
-                <div className="mt-8 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <span className="text-xs font-mono text-slate-500">
-                    Surgical Grade Guarantee
-                  </span>
-                  <button
-                    onClick={() => onOpenEnquiry?.(currentInstrument.name)}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-semibold shadow-md transition-all active:scale-95"
-                  >
-                    <span>Enquire This Instrument</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
-        </div>
-
-
-        {/* ── 3. SIX-STAGE SURGICAL QUALITY ASSURANCE MANUFACTURING PIPELINE (LUXURY SURGICAL CONSOLE) ── */}
-        <div className="relative rounded-3xl bg-gradient-to-br from-slate-950 via-[#071326] to-[#0a1a33] text-white p-8 sm:p-12 shadow-2xl border border-cyan-500/20 overflow-hidden">
-          
-          {/* Subtle Ambient Laser & Radial Lighting */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute inset-0 bg-[radial-gradient(#0284c7_1px,transparent_1px)] [background-size:20px_20px] opacity-10 pointer-events-none" />
-
-          {/* Header Bar */}
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between pb-8 border-b border-slate-800/80 gap-5">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-mono uppercase tracking-widest mb-3">
-                <Microscope className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Foundry Traceability & Sterilization Protocols</span>
-              </div>
-              <h3 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white font-display tracking-tight">
-                6-Stage Surgical Quality Verification Protocol
-              </h3>
-              <p className="mt-2 text-sm text-slate-400 max-w-2xl font-light">
-                Every single instrument travels through our calibrated 6-phase metallurgy & optical verification pipeline before hospital deployment.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 px-4 py-2 rounded-full text-xs font-mono shadow-lg shadow-emerald-950/50">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>Zero-Defect Standard</span>
-              </div>
-              <button
-                onClick={() => onOpenEnquiry?.('Complete QC Protocol Inquiry')}
-                className="inline-flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2 rounded-full text-xs font-semibold shadow-lg shadow-cyan-950/50 transition-all hover:scale-105 active:scale-95"
-              >
-                <span>Request QC Documentation</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Connected 6-Stage Stepper Grid */}
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-10">
-            {qcSteps.map((step) => {
-              const StepIcon = step.icon;
+        {/* ── 3. INTERACTIVE CAPABILITY MATRIX: CLEAN MOTION TABS (NO BOX CONTAINERS) ── */}
+        <div className="mb-24">
+          {/* Motion Tab Switcher */}
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-12">
+            {CAPABILITIES.map((cap) => {
+              const TabIcon = cap.icon;
+              const isActive = activeTabId === cap.id;
               return (
-                <div
-                  key={step.step}
-                  className="group relative p-6 rounded-2xl bg-slate-900/80 backdrop-blur-md border border-slate-800 hover:border-cyan-500/50 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between shadow-lg"
+                <button
+                  key={cap.id}
+                  type="button"
+                  onClick={() => setActiveTabId(cap.id)}
+                  className={`relative px-4 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-colors duration-200 flex items-center gap-2 cursor-pointer outline-none ${
+                    isActive ? 'text-slate-950' : 'text-slate-500 hover:text-slate-800'
+                  }`}
                 >
-                  {/* Step Top Bar */}
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-cyan-300 bg-cyan-950/90 border border-cyan-500/40 px-3 py-1 rounded-md shadow-xs">
-                        <span>STAGE</span>
-                        <span className="text-white">{step.step}</span>
-                      </div>
-
-                      <span className="text-[11px] font-mono text-slate-400 bg-slate-950 px-2.5 py-1 rounded-md border border-slate-800">
-                        {step.spec}
-                      </span>
-                    </div>
-
-                    <div className="flex items-start gap-4">
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-cyan-400 shrink-0 group-hover:scale-110 group-hover:text-cyan-300 group-hover:border-cyan-500/50 transition-all shadow-md">
-                        <StepIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-base font-bold text-white group-hover:text-cyan-200 transition-colors">
-                          {step.title}
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-2 leading-relaxed font-light">
-                          {step.desc}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Stage Verification Badge */}
-                  <div className="mt-5 pt-3.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-cyan-400/80">
-                    <span>QC Calibrated</span>
-                    <span className="text-slate-500">· Stage {step.step} / 06</span>
-                  </div>
-
-                </div>
+                  {isActive && (
+                    <motion.div
+                      layoutId="activePillUnderline"
+                      className="absolute inset-0 rounded-full bg-slate-100 -z-10"
+                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    />
+                  )}
+                  <TabIcon className={`w-4 h-4 ${isActive ? 'text-cyan-700' : 'text-slate-400'}`} />
+                  <span>{cap.label}</span>
+                </button>
               );
             })}
           </div>
 
-          {/* Mobile Fast CTA */}
-          <div className="relative z-10 mt-8 pt-6 border-t border-slate-800 text-center lg:hidden">
-            <button
-              onClick={() => onOpenEnquiry?.('Complete QC Protocol Inquiry')}
-              className="w-full inline-flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-3 rounded-xl text-xs font-semibold shadow-lg transition-all"
+          {/* Animated Tab Content Panel (Floats cleanly directly on white canvas) */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeCapability.id}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start"
             >
-              <span>Download Complete Hospital QC Specifications</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
+              {/* Left Column: Editorial Description & Key Metric */}
+              <div className="lg:col-span-5 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-mono tracking-widest uppercase text-cyan-700 font-bold">
+                    {activeCapability.tagline}
+                  </span>
+                  <h3 className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 font-display leading-tight">
+                    {activeCapability.label}
+                  </h3>
+                  <p className="mt-4 text-sm sm:text-base text-slate-600 leading-relaxed">
+                    {activeCapability.description}
+                  </p>
+                </div>
 
+                <div className="mt-8 pt-6 border-t border-slate-100">
+                  <div className="text-2xl sm:text-3xl font-black text-cyan-800 font-display">
+                    {activeCapability.highlightMetric.value}
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 mt-1">
+                    {activeCapability.highlightMetric.label}
+                  </div>
+                </div>
+
+                {onOpenEnquiry && (
+                  <div className="mt-6">
+                    <button
+                      type="button"
+                      onClick={() => onOpenEnquiry(activeCapability.label)}
+                      className="inline-flex items-center gap-2 text-xs font-bold text-slate-900 hover:text-cyan-700 transition-colors group cursor-pointer"
+                    >
+                      <span>Inquire About {activeCapability.label}</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Key Capabilities & Technology Pills */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="space-y-4">
+                  {activeCapability.bulletPoints.map((point, pIdx) => (
+                    <motion.div
+                      key={pIdx}
+                      initial={{ opacity: 0, x: 12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: pIdx * 0.08, duration: 0.3 }}
+                      className="flex items-start gap-3.5"
+                    >
+                      <div className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-cyan-700">
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </div>
+                      <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                        {point}
+                      </p>
+                    </motion.div>
+                  ))}
+                </div>
+
+                <div className="pt-6 border-t border-slate-100">
+                  <span className="text-xs font-mono uppercase text-slate-400 font-semibold block mb-3">
+                    Certified Medical Technologies Included:
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {activeCapability.keyTechnologies.map((tech, tIdx) => (
+                      <span
+                        key={tIdx}
+                        className="px-3 py-1.5 rounded-lg bg-slate-50 text-slate-700 text-xs font-medium border border-slate-200/60"
+                      >
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
+
+        {/* ── 5. CLEAN MINIMAL CTA: DIRECT CONTACT BANNER (NO BULKY BOX) ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5 }}
+          className="mt-24 pt-12 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-6"
+        >
+          <div>
+            <h4 className="text-xl sm:text-2xl font-bold text-slate-900 font-display">
+              Equip Your Hospital with Criti Care
+            </h4>
+            <p className="text-sm text-slate-600 mt-1">
+              Connect directly with our senior biomedical engineers for equipment planning and hospital quotations.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            {onOpenEnquiry && (
+              <button
+                type="button"
+                onClick={() => onOpenEnquiry('Why Criti Care Consultation')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer"
+              >
+                <span>Request Equipment Consultation</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </motion.div>
       </div>
     </section>
   );

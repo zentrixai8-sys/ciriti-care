@@ -3,8 +3,8 @@ import { Phone, Menu, X, ArrowRight, ShoppingBag, UserRound } from 'lucide-react
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 interface NavbarProps {
-  currentPage?: 'home' | 'products' | 'privacy' | 'login';
-  onNavigate?: (page: 'home' | 'products' | 'login', section?: string) => void;
+  currentPage?: 'home' | 'products' | 'privacy' | 'login' | 'media-blog' | 'career';
+  onNavigate?: (page: 'home' | 'products' | 'login' | 'media-blog' | 'career', section?: string) => void;
   onOpenEnquiry: (productName?: string) => void;
   onOpenTrayDrawer?: () => void;
   trayItemsCount?: number;
@@ -33,8 +33,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     { label: 'Home', href: '#home', page: 'home' },
     { label: 'About', href: '#about', page: 'home' },
     { label: 'Products', href: '#products', page: 'products' },
-    { label: 'Our Clients & Reviews', href: '#clients-feedback', page: 'home' },
-    { label: 'Why Us', href: '#why-us', page: 'home' },
+    { label: 'Media & Blog', href: '/media-blog', page: 'media-blog' },
+    { label: 'Career', href: '/career', page: 'career' },
     { label: 'Contact', href: '#contact', page: 'home' },
   ];
 
@@ -42,7 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [activeSection, setActiveSection] = useState<string>('home');
   useEffect(() => {
     if (currentPage !== 'home') return;
-    const ids = ['home', 'about', 'clients-feedback', 'why-us', 'contact'];
+    const ids = ['home', 'about', 'contact'];
     const visible = new Set<string>();
     const update = () => {
       const hit = ids.find((id) => visible.has(id));
@@ -67,6 +67,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     e.preventDefault();
     if (!onNavigate) return;
     if (link.page === 'products') onNavigate('products');
+    else if (link.page === 'media-blog') onNavigate('media-blog');
+    else if (link.page === 'career') onNavigate('career');
     else onNavigate('home', link.label === 'Home' ? undefined : link.href.slice(1));
   };
 
@@ -141,6 +143,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 const isActive =
                   currentPage === 'products'
                     ? link.page === 'products'
+                    : currentPage === 'media-blog'
+                    ? link.page === 'media-blog'
+                    : currentPage === 'career'
+                    ? link.page === 'career'
                     : currentPage === 'home' && link.page === 'home' && link.href === `#${activeSection}`;
 
                 return (

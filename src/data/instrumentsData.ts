@@ -313,6 +313,7 @@ export const BUSINESS_INFO = {
   executive: "R.K. Murty",
   designation: "Chief Executive",
   phone: "9425504049",
+  whatsapp: "919425504049",
   displayPhone: "+91 94255 04049",
   email: "criticaremed@gmail.com",
   website: "criticaremedicals.com",
@@ -568,7 +569,7 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Fisher & Paykel F&P Airvo 3 High-Flow System on mobile pole stand",
-    imageUrl: "/products/airvo3_device_real.jpg"
+    imageUrl: "/products/airvo3_device_real.png"
   },
   {
     id: "fp-airvo2-system",

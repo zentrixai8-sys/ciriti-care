@@ -61,9 +61,9 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
       <div className="absolute top-1/2 left-0 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          
+
           {/* Left Column: Context & Direct Contact Details */}
           <div className="lg:col-span-5 space-y-6">
             <div className="text-xs font-mono tracking-wider uppercase text-cyan-400 font-semibold">
@@ -124,7 +124,7 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
           {/* Right Column: Premium Form or Success State */}
           <div className="lg:col-span-7">
             <div className="bg-white text-slate-900 rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200">
-              
+
               {submitted ? (
                 /* Success Screen */
                 <div className="text-center py-6 space-y-5 animate-in fade-in duration-300">
@@ -187,7 +187,7 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
               ) : (
                 /* Enquiry Form */
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  
+
                   <div className="border-b border-slate-100 pb-3">
                     <h3 className="text-lg font-bold text-slate-900">
                       Instrument Enquiry & Quote Request

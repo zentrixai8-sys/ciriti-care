@@ -28,6 +28,8 @@ import { Instrument } from './data/instrumentsData';
 const ProductsPage = lazy(() => import('./components/ProductsPage').then((m) => ({ default: m.ProductsPage })));
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const LoginPage = lazy(() => import('./components/LoginPage').then((m) => ({ default: m.LoginPage })));
+const MediaBlogPage = lazy(() => import('./components/MediaBlogPage').then((m) => ({ default: m.MediaBlogPage })));
+const CareerPage = lazy(() => import('./components/CareerPage').then((m) => ({ default: m.CareerPage })));
 
 type PendingScroll = { target: string | number | 'top'; immediate: boolean };
 
@@ -320,6 +322,16 @@ export default function App() {
             onBackToHome={() => navigate('home')}
             onRequestAccess={() => handleOpenEnquiry('Client Portal Access Request')}
           />
+        ) : currentPage === 'media-blog' ? (
+          <MediaBlogPage
+            onBackToHome={() => navigate('home')}
+            onOpenEnquiry={(subj) => handleOpenEnquiry(subj)}
+          />
+        ) : currentPage === 'career' ? (
+          <CareerPage
+            onBackToHome={() => navigate('home')}
+            onOpenEnquiry={(subj) => handleOpenEnquiry(subj)}
+          />
         ) : (
           /* ── HOME PAGE VIEW ── */
           <>
@@ -362,7 +374,7 @@ export default function App() {
             {/* About Criti Care */}
             <AboutSection />
 
-            {/* Why Criti Care & 6-Stage QC Timeline */}
+            {/* Why Criti Care */}
             <WhyCiritiCare onOpenEnquiry={() => handleOpenEnquiry()} />
 
             {/* How It Works */}

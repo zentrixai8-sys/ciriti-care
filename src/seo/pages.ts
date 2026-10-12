@@ -10,7 +10,7 @@ import { BUSINESS_INFO, CATEGORIES } from '../data/instrumentsData';
  */
 export const DEFAULT_SITE_URL = `https://${BUSINESS_INFO.website}`;
 
-export type SeoPage = 'home' | 'products' | 'privacy' | 'login';
+export type SeoPage = 'home' | 'products' | 'privacy' | 'login' | 'media-blog' | 'career';
 
 export interface PageSeo {
   path: string;
@@ -53,7 +53,7 @@ export const PAGE_SEO: Record<SeoPage, PageSeo> = {
     path: '/privacy-policy',
     title: 'Privacy Policy | Criti Care Medical Equipments',
     description:
-      'How Criti Care Medical Equipments collects, uses and protects your information, and your rights under India\u2019s Digital Personal Data Protection Act, 2023.',
+      'How Criti Care Medical Equipments collects, uses and protects your information, and your rights under India’s Digital Personal Data Protection Act, 2023.',
     crumb: 'Privacy Policy',
     robots: INDEX,
     inSitemap: true,
@@ -69,6 +69,28 @@ export const PAGE_SEO: Record<SeoPage, PageSeo> = {
     inSitemap: false,
     priority: '0.1',
     changefreq: 'yearly',
+  },
+  'media-blog': {
+    path: '/media-blog',
+    title: 'Medical Expos, Events & Clinical Blog | Criti Care Raipur',
+    description:
+      'Explore Criti Care event highlights, healthcare exhibitions, ICU technology workshops, and clinical articles from India’s leading healthcare conclaves.',
+    crumb: 'Media & Events',
+    robots: INDEX,
+    inSitemap: true,
+    priority: '0.8',
+    changefreq: 'weekly',
+  },
+  career: {
+    path: '/career',
+    title: 'Careers at Criti Care | Biomedical Engineering & Healthcare Jobs in Raipur',
+    description:
+      'Join Criti Care in Raipur, Chhattisgarh. Explore open positions in biomedical engineering, ICU sales, field clinical application, and healthcare operations.',
+    crumb: 'Career',
+    robots: INDEX,
+    inSitemap: true,
+    priority: '0.7',
+    changefreq: 'weekly',
   },
 };
 

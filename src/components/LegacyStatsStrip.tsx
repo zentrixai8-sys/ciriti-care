@@ -54,11 +54,10 @@ const ArrowButton: React.FC<{ bg: string; fg: string; label: string; onClick: ()
       <svg
         key={n}
         viewBox="0 0 24 24"
-        className={`absolute h-6 w-6 transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.25,1)] ${
-          n === 0
-            ? 'group-hover/arrow:translate-x-12 group-hover/arrow:-translate-y-12'
-            : '-translate-x-12 translate-y-12 group-hover/arrow:translate-x-0 group-hover/arrow:translate-y-0'
-        }`}
+        className={`absolute h-6 w-6 transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.25,1)] ${n === 0
+          ? 'group-hover/arrow:translate-x-12 group-hover/arrow:-translate-y-12'
+          : '-translate-x-12 translate-y-12 group-hover/arrow:translate-x-0 group-hover/arrow:translate-y-0'
+          }`}
         fill="none"
         stroke="currentColor"
         strokeWidth="2.2"
@@ -178,7 +177,7 @@ export const LegacyStatsStrip: React.FC<LegacyStatsStripProps> = ({ onPartner, o
       <ArrowButton bg={ORANGE} fg="#FFFFFF" label="Partner with Criti Care" onClick={onPartner} />
     </motion.div>
 
-    <StatCard index={1} value={12} label="Years of legacy" bg={YELLOW} />
+    <StatCard index={1} value={20} label="Years of legacy" bg={YELLOW} />
     <StatCard index={2} value={150} label="Hospitals in Central India" bg={GREY} />
 
     {/* Join the network */}

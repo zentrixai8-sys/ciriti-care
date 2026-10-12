@@ -6,7 +6,7 @@ interface FooterProps {
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
   onSelectCategory: (catId: string) => void;
-  onNavigate: (page: 'home' | 'products', section?: string) => void;
+  onNavigate: (page: 'home' | 'products' | 'media-blog' | 'career', section?: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -34,6 +34,14 @@ export const Footer: React.FC<FooterProps> = ({
     {
       title: 'Our Clients & Reviews',
       action: () => onNavigate('home', 'clients-feedback'),
+    },
+    {
+      title: 'Media, Expos & Clinical Blog',
+      action: () => onNavigate('media-blog'),
+    },
+    {
+      title: 'Careers & Life at Criti Care',
+      action: () => onNavigate('career'),
     },
     {
       title: 'Institutional Quotation',
@@ -69,25 +77,54 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* ── COL 1: Company Profile & Credentials (Cols 4) ── */}
           <div className="lg:col-span-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="relative w-10 h-10 shrink-0 rounded-full bg-red-600 flex items-center justify-center text-white font-black text-base shadow-md font-['Outfit'] border-2 border-white/20">
-                <span>Cc</span>
+            {/* Brand Logo & Official Emblem with ECG Pulse */}
+            <a
+              href="#home"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onNavigate) onNavigate('home');
+              }}
+              className="flex items-center gap-3 group cursor-pointer inline-flex"
+            >
+              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
+              <div className="relative flex items-center shrink-0">
+                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white shadow-[0_0_20px_rgba(239,68,68,0.65)] ring-2 ring-red-500/50 group-hover:scale-105 group-hover:shadow-[0_0_30px_rgba(239,68,68,0.85)] transition-all bg-white flex items-center justify-center p-0.5">
+                  <img
+                    src="/images/criti_care_emblem.jpg"
+                    alt="Criti Care Medical Equipments Official Logo"
+                    className="w-full h-full object-cover scale-105"
+                  />
+                </div>
+                {/* Connected ECG pulse line (exact match to official logo) */}
+                <svg
+                  className="w-9 h-7 text-red-500 -ml-1 stroke-current fill-none stroke-[2.6] drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse"
+                  viewBox="0 0 32 16"
+                >
+                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
+                </svg>
               </div>
-              <div className="flex flex-col">
+
+              <div className="flex flex-col justify-center">
                 <div className="flex items-baseline gap-1.5 leading-none">
-                  <span className="font-['Outfit'] font-black text-xl tracking-wide text-white">
+                  <span className="font-['Outfit'] font-black text-2xl tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                     CRITI
                   </span>
-                  <span className="font-['Outfit'] font-extrabold text-xl tracking-wider text-red-500 flex items-center">
+                  <span className="font-['Outfit'] font-black text-2xl tracking-wider text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)] flex items-center">
                     CARE
-                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 ml-1 shadow-[0_0_8px_#ef4444]" />
+                    <span className="inline-block w-2 h-2 rounded-full bg-red-500 ml-1.5 shadow-[0_0_10px_#ef4444] animate-pulse" />
                   </span>
                 </div>
-                <span className="font-mono text-[8px] tracking-[0.16em] text-slate-300 uppercase font-semibold mt-0.5">
-                  MEDICAL EQUIPMENTS · HEALTHCARE SOLUTIONS
-                </span>
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
+                  <span className="font-mono text-[9px] tracking-[0.2em] text-red-400 uppercase font-black drop-shadow-xs">
+                    MEDICAL EQUIPMENTS
+                  </span>
+                  <span className="text-slate-500">·</span>
+                  <span className="text-[10px] text-sky-400 font-semibold italic tracking-wide drop-shadow-xs">
+                    A Complete Healthcare Solutions
+                  </span>
+                </div>
               </div>
-            </div>
+            </a>
 
             <p className="text-xs text-slate-300 leading-relaxed">
               Leading healthcare technology partner and authorized distributor for advanced medical imaging, intensive care mechanical ventilators, neonatal life support, and surgical equipment across Central India.

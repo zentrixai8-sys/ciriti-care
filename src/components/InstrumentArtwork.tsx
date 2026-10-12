@@ -11,7 +11,7 @@ import cArmImg from '../assets/products/mobile_c_arm_surgical_suite.jpg';
 import biomedicalImg from '../assets/products/biomedical_calibration_workstation.jpg';
 import cvent1200tImg from '../assets/products/cardiolabs_cvent1200t_ventilator_real.png';
 import cms8000Img from '../assets/products/contec_cms8000_patient_monitor.jpg';
-import airvo3Img from '../assets/products/airvo3_device_real.jpg';
+import airvo3Img from '../assets/products/airvo3_device_real.png';
 import bt350Img from '../assets/products/bistos_bt350_fetal_monitor.jpg';
 import ecg300gImg from '../assets/products/contec_ecg300g_machine.jpg';
 import cms5100Img from '../assets/products/contec_cms5100_patient_monitor.jpg';

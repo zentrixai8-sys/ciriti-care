@@ -22,9 +22,14 @@ import { Instrument, PRODUCTS, CATEGORIES } from '../data/instrumentsData';
 import { InstrumentArtwork } from './InstrumentArtwork';
 import { playSurgicalRatchetClick, playDoctorMonitorBeep } from '../utils/surgicalAudio';
 import { BrochureDownloadModal } from './BrochureDownloadModal';
-import { ProductServiceCarousel3D } from './ProductServiceCarousel3D';
+import { ProductSlideshow, SlideshowItem } from './ProductSlideshow';
 
-// ── Authentic Medical Equipment Images ──
+// ── Authentic Medical & Surgical Images ──
+import cvent3dImg from '../assets/products/cardiolabs_cvent1200t_3d_render.jpg';
+import cventScreenImg from '../assets/products/cardiolabs_cvent1200t_screen_closeup.jpg';
+import zealP2Img from '../assets/products/zeal_p2.jpg';
+import zealP3Img from '../assets/products/zeal_p3.jpg';
+
 import otSuiteImg from '../assets/products/robotic_integrated_ot_suite.jpg';
 import endoscopyImg from '../assets/products/video_endoscopy_ultrasound_tower.jpg';
 import ultrasoundImg from '../assets/products/acuson_automated_breast_ultrasound.jpg';
@@ -32,10 +37,11 @@ import cathLabImg from '../assets/products/hybrid_cath_lab_c_arm_suite.jpg';
 import cArmImg from '../assets/products/mobile_c_arm_surgical_suite.jpg';
 import biomedicalImg from '../assets/products/biomedical_calibration_workstation.jpg';
 import cventImg from '../assets/products/cardiolabs_cvent1200t_ventilator_real.png';
-import airvo3Img from '../assets/products/airvo3_device_real.jpg';
+import airvo3Img from '../assets/products/airvo3_device_real.png';
 import cpapImg from '../assets/products/fp_950_bubble_cpap_system.jpg';
 import cms8000Img from '../assets/products/contec_cms8000_patient_monitor.jpg';
 import otLightImg from '../assets/products/medinain_flare_double_dome_light.jpg';
+import surgicalPetalOtLightImg from '../assets/products/surgical_led_ot_light_petal.png';
 import pumpImg from '../assets/products/pt_volux_infusion_pump.jpg';
 import brioventImg from '../assets/products/briovent_r2_icu_ventilator_real.webp';
 import l108Img from '../assets/products/l108_turbine_icu_ventilator_real.jpg';
@@ -354,6 +360,80 @@ const DISCOVER_ITEMS: DiscoverItem[] = [
   },
 ];
 
+// ── CERTIFIED SURGICAL ARSENAL & SYSTEMS FOR FRAMER SLIDESHOW (EXACTLY 5 FLAGSHIP PRODUCTS) ──
+const SURGICAL_SLIDESHOW_ITEMS: SlideshowItem[] = [
+  {
+    id: 'slide-cvent',
+    name: 'Cardiolabs Cvent-1200T ICU Ventilator',
+    category: 'Critical Care ICU',
+    tag: 'Flagship Critical Care',
+    description: 'Adult-Paediatric-Neonatal ICU mechanical ventilator with Swiss CMOSens flow sensors, heated exhalation valve, and silent AF-12 compressor.',
+    price: 'Tidal Delivery 2 - 2000 ml',
+    primaryMetric: { label: 'Sensors', value: 'Swiss CMOSens Micro-Flow' },
+    image: cventImg,
+    subImages: [cvent3dImg, cventScreenImg],
+    variants1: ['Adult / Paediatric', 'Neonatal Micro-Flow', 'SmartVent Auto'],
+    variants2: ['134°C Autoclavable Valve', 'AF-12 Air Compressor', 'LiFePO4 180min'],
+    rawProduct: PRODUCTS.find((p) => p.id === 'cardiolabs-cvent-1200t-ventilator') || PRODUCTS[0],
+  },
+  {
+    id: 'slide-briovent',
+    name: 'Briovent R2 Turbine ICU Ventilator',
+    category: 'Turbine ICU Ventilation',
+    tag: 'Turbine Blower ICU',
+    description: 'High-acuity 15.6" capacitive touchscreen mechanical ventilator driven by high-speed micro-turbine blower, operating completely without central hospital air line.',
+    price: 'Peak Flow 210 L/min',
+    primaryMetric: { label: 'Air Source', value: 'Internal Turbine (Zero Air Line)' },
+    image: brioventImg,
+    subImages: [],
+    variants1: ['15.6" Capacitive Touch', 'Leak Comp 60 L/min', 'Integrated HFNC'],
+    variants2: ['Invasive & NIV Loops', 'Dual Battery 6-Hour', 'Zero Compressor'],
+    rawProduct: PRODUCTS.find((p) => p.id === 'briovent-r2-icu-ventilator') || PRODUCTS[0],
+  },
+  {
+    id: 'slide-ot-light',
+    name: 'Petal-Cluster LED Surgical Operating Light',
+    category: 'OT Surgical Lighting',
+    tag: '5-Petal Shadowless',
+    description: 'Ceiling mounted 5-petal multi-lens LED surgical operating light with balanced articulated suspension arm, shadowless deep-cavity optics, and digital touch controls.',
+    price: '160,000 Lux Shadowless Depth',
+    primaryMetric: { label: 'Optics', value: '5-Petal Multi-Lens LED Cluster' },
+    image: surgicalPetalOtLightImg,
+    subImages: [],
+    variants1: ['5-Petal Ceiling Arm', 'Endo Ambient Mode', 'Balanced 4-Axis Arm'],
+    variants2: ['3800K - 5000K Color Temp', 'CRI Ra ≥ 96', '50,000h German LEDs'],
+    rawProduct: PRODUCTS.find((p) => p.id === 'medinain-flare-double-dome-light') || PRODUCTS[0],
+  },
+  {
+    id: 'slide-airvo3',
+    name: 'F&P Airvo 3 High-Flow Nasal System',
+    category: 'Respiratory High-Flow',
+    tag: 'Optiflow+ Technology',
+    description: 'Hospital Optiflow nasal high-flow therapy workstation with integrated lithium battery, automatic flow range from 2 to 70 L/min, and heated tube.',
+    price: 'Flow 2 - 70 L/min Delivery',
+    primaryMetric: { label: 'Mobility', value: 'Internal Battery Backup' },
+    image: airvo3Img,
+    subImages: [],
+    variants1: ['Optiflow+ Cannula', 'Real-Time FiO2 & SpO2', 'Integrated Battery'],
+    variants2: ['Heated Spiral Tube', 'Full Color Touchscreen'],
+    rawProduct: PRODUCTS.find((p) => p.id === 'fp-airvo3-highflow-system') || PRODUCTS[0],
+  },
+  {
+    id: 'slide-crest',
+    name: 'Crest Electronic Syringe Infusion Pump',
+    category: 'Infusion Technology',
+    tag: 'Syringe Driver',
+    description: 'High-precision micro-flow syringe driver with universal syringe auto-detection, dual microprocessor control, and multi-level occlusion pressure alarm.',
+    price: 'Flow Rate 0.1 - 1500 ml/h',
+    primaryMetric: { label: 'Accuracy', value: '±2% Volumetric Micro-Delivery' },
+    image: crestPumpImg,
+    subImages: [],
+    variants1: ['Universal Auto-Detect', 'Bolus Fast Infusion', 'KVO Keep-Vein-Open'],
+    variants2: ['Dual Microprocessor', 'Dynamic Pressure Sensor', '10-Hour Battery'],
+    rawProduct: PRODUCTS.find((p) => p.id === 'crest-syringe-infusion-pump') || PRODUCTS[0],
+  },
+];
+
 export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
   selectedCategoryId,
   onSelectCategory,
@@ -411,24 +491,21 @@ export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
       {/* ══════════════════════════════════════════════════════════════════
           SECTION 1: "DISCOVER PRODUCTS" 3D PERSPECTIVE CAROUSEL
           ══════════════════════════════════════════════════════════════════ */}
-      <section className="py-20 sm:py-24 bg-[#071326] text-white relative overflow-hidden">
-        {/* Spatial 3D Ambient Lighting */}
-        <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-[140px] pointer-events-none" />
+      <section className="pt-20 sm:pt-24 pb-12 bg-white text-slate-900 relative overflow-hidden">
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-mono tracking-widest text-amber-400 font-bold uppercase mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <div className="inline-flex items-center gap-2 text-xs font-mono tracking-widest text-amber-600 font-bold uppercase mb-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
                 <span>CORE SURGICAL ARSENAL &amp; 3D SYSTEMS ({DISCOVER_ITEMS.length} CERTIFIED SYSTEMS)</span>
               </div>
-              <h2 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight text-white font-display">
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight text-slate-900 font-display">
                 DISCOVER OUR SURGICAL INSTRUMENTS<span className="text-amber-400">.</span>
               </h2>
-              <p className="mt-3 text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+              <p className="mt-3 text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
                 From micro-vascular scissors to robotic OT suites, 4K endoscopy towers, and DIN sterilization containers — click any product below to inspect full clinical details or download official PDF brochures.
               </p>
             </div>
@@ -437,7 +514,7 @@ export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToProducts}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer shadow-md hover:scale-105 shrink-0"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold transition-all cursor-pointer shadow-md hover:scale-105 shrink-0"
               >
                 <span>View Full Catalog</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -445,95 +522,33 @@ export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
             )}
           </div>
 
-          {/* 3D Octagonal Rotating Cylinder (Framer Service_section Replica) */}
-          <div className="relative rounded-3xl bg-[#06060f]/90 border border-slate-800 shadow-2xl p-4 sm:p-8 overflow-hidden">
-            <ProductServiceCarousel3D
-              products={PRODUCTS.slice(0, 8)}
-              onViewDetails={onViewDetails}
-              onEnquireNow={onEnquireNow}
-              onAddToTray={onAddToTray}
-              onOpenBrochure={handleOpenBrochure}
-              trayProductIds={trayProductIds}
-              cardDepth={410}
-              autoPlaySpeed={4000}
-            />
-          </div>
-
-          {/* Quick Counter */}
-          <div className="mt-8 text-center text-xs font-mono text-slate-400">
-            3D Rotating Equipment Cylinder · Auto-rotates every 4s · Hover to inspect or click cards for full specs
-          </div>
-
         </div>
-      </section>
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 2: 3D SURGICAL EXPERIENCE & DIRECT CATALOG PORTAL
-          ══════════════════════════════════════════════════════════════════ */}
-      <section className="py-20 sm:py-28 bg-gradient-to-b from-[#071326] via-[#0b1b36] to-[#061021] text-white border-t border-slate-800 relative overflow-hidden">
-        {/* Spatial 3D Ambient Tech Grid */}
-        <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{
-            backgroundImage: 'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0)',
-            backgroundSize: '36px 36px',
-          }}
+        {/* Product slideshow (Framer ProductSlideshow): exact Framer design and motion */}
+        <ProductSlideshow
+          items={SURGICAL_SLIDESHOW_ITEMS}
+          products={PRODUCTS}
+          onViewDetails={onViewDetails}
+          onEnquireNow={onEnquireNow}
+          onAddToTray={onAddToTray}
+          onOpenBrochure={handleOpenBrochure}
+          trayProductIds={trayProductIds}
+          backgroundText="PRODUCTS"
+          topHint="CLICK ON THE IMAGES"
         />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-cyan-500/10 rounded-full blur-[160px] pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-          
-          <div className="max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold tracking-widest uppercase text-amber-400 bg-amber-500/15 border border-amber-400/40 px-4 py-1.5 rounded-full mb-6 shadow-[0_0_24px_rgba(245,158,11,0.25)]">
-              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              <span>EXPLORE ALL 25 CERTIFIED SURGICAL SYSTEMS</span>
-            </div>
-
-            <h3 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase text-white font-display tracking-tight leading-tight">
-              INTERACTIVE SURGICAL CATALOGUE<span className="text-amber-400">.</span>
-            </h3>
-
-            <p className="mt-5 text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Explore our comprehensive range of ICU ventilators, high-flow nasal cannula systems, patient monitors, neonatal warmers, LED surgical lights, and volumetric infusion pumps.
-            </p>
-
-            {/* Direct Big 3D CTA Button */}
-            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  if (onNavigateToProducts) onNavigateToProducts();
-                }}
-                className="group relative inline-flex items-center gap-3.5 px-10 py-5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm sm:text-base tracking-wider uppercase shadow-[0_20px_45px_-10px_rgba(245,158,11,0.45)] hover:shadow-[0_25px_55px_-10px_rgba(245,158,11,0.65)] hover:-translate-y-1 active:translate-y-0 transition-all duration-300 cursor-pointer"
-              >
-                <span>Open Full 3D Products Catalog</span>
-                <ArrowRight className="w-5 h-5 stroke-[2.5] group-hover:translate-x-1.5 transition-transform" />
-              </button>
-            </div>
-
-            {/* Quick Category Direct Portals */}
-            <div className="mt-12 pt-10 border-t border-slate-800/80">
-              <div className="text-xs font-mono uppercase tracking-widest text-slate-400 mb-4">
-                Or jump directly to a category in 3D view:
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleDiscoverClick(cat.id)}
-                    className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-400 text-xs font-bold text-slate-200 hover:text-white transition-all hover:scale-105 flex items-center gap-2 cursor-pointer shadow-sm"
-                  >
-                    <span>{cat.name}</span>
-                    <span className="text-[10px] font-mono text-amber-400 bg-amber-400/10 px-1.5 py-0.2 rounded border border-amber-400/20">
-                      {cat.instrumentCount}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
+        {/* Explore All Products CTA Button */}
+        <div className="mt-12 sm:mt-14 pb-8 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (onNavigateToProducts) onNavigateToProducts();
+            }}
+            className="group inline-flex items-center justify-center gap-3 px-9 py-4 rounded-full bg-slate-900 hover:bg-cyan-700 text-white font-bold text-sm sm:text-base tracking-wide shadow-xl shadow-slate-900/10 hover:shadow-cyan-500/25 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 cursor-pointer"
+          >
+            <span>Explore All Products</span>
+            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1.5" />
+          </button>
         </div>
       </section>
 
