@@ -355,7 +355,7 @@ export default function App() {
             <ClientsPartnersCarousel />
 
             {/* Popular Paints Sticky Card Deck */}
-            <CategoriesSection onSelectCategory={handleSelectCategory} />
+            <CategoriesSection onSelectCategory={handleSelectCategory} onViewDetails={handleViewProductDetails} onEnquire={handleProductEnquiry} />
 
             {/* Discover All Products Section with Transition Trigger */}
             <ProductShowcase

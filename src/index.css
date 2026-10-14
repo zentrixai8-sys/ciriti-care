@@ -361,6 +361,122 @@
   transform: translateX(3px);
 }
 
+/* Featured product stage: cutout product on a light, accent-tinted studio backdrop */
+.popular-card-img-wrap--product {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, #ffffff 0%, rgba(255, 255, 255, 0.6) 45%, transparent 75%),
+    linear-gradient(160deg, color-mix(in srgb, var(--deck-accent, #f59e0b) 14%, #f8fafc) 0%, #eef2f7 55%, color-mix(in srgb, var(--deck-accent, #f59e0b) 22%, #e2e8f0) 100%);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.popular-card-img--product {
+  position: relative;
+  z-index: 1;
+  object-fit: contain;
+  padding: 28px 28px 30px;
+  filter: drop-shadow(0 22px 22px rgba(15, 23, 42, 0.28));
+}
+
+.popular-card:hover .popular-card-img--product {
+  transform: translateY(-6px) scale(1.04);
+}
+
+.deck-stage-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  pointer-events: none;
+}
+
+.deck-stage-floor {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 62%;
+  height: 34px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--deck-accent, #f59e0b) 45%, rgba(15, 23, 42, 0.35)) 0%, transparent 70%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.deck-stage-brand {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(6px);
+}
+
+.deck-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.deck-kicker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--deck-accent, #f59e0b);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--deck-accent, #f59e0b) 18%, transparent);
+}
+
+.deck-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.deck-highlight {
+  padding: 12px 12px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 3px solid var(--deck-accent, #f59e0b);
+}
+
+.deck-highlight-value {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.deck-highlight-label {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    CIRITI CARE FULL-VIEWPORT HERO MOTION STAGE (DESIGN-UNIT SYSTEM)
    ══════════════════════════════════════════════════════════════════════ */
@@ -2803,5 +2919,475 @@ html.pre .hero-dot {
 @media (max-width: 1024px), (hover: none) and (pointer: coarse) {
   .doctor-cardiac-pulse {
     animation-name: doctorCardiacBeatLite;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   BRIOVENT R2 3D PRODUCT SPOTLIGHT
+   ══════════════════════════════════════════════════════════════════════ */
+.spot3d-card-wrap {
+  position: relative;
+  padding-bottom: 24px;
+}
+
+.spot3d-sheet {
+  position: absolute;
+  border-radius: 28px;
+  pointer-events: none;
+}
+
+.spot3d-sheet--1 {
+  left: 2.5%;
+  right: 2.5%;
+  top: 14px;
+  bottom: 11px;
+  background: linear-gradient(180deg, #dbe4f0, #c7d3e3);
+  box-shadow: 0 18px 30px -18px rgba(15, 23, 42, 0.35);
+}
+
+.spot3d-sheet--2 {
+  left: 5%;
+  right: 5%;
+  top: 28px;
+  bottom: 0;
+  background: linear-gradient(180deg, #c7d3e3, #b4c3d8);
+  opacity: 0.8;
+}
+
+.spot3d-panel {
+  position: relative;
+  background: radial-gradient(120% 80% at 50% 0%, #143461 0%, #0a1a35 48%, #050d1f 100%);
+}
+
+.spot3d-stage {
+  --rx: 4deg;
+  --ry: -10deg;
+  --gx: 30%;
+  --gy: 20%;
+  --ped: 62cqw;
+  container-type: inline-size;
+  position: relative;
+  min-height: 420px;
+  border-radius: 20px;
+  overflow: hidden;
+  perspective: 1100px;
+  perspective-origin: 50% 40%;
+  background:
+    radial-gradient(70% 55% at 50% 40%, rgba(56, 189, 248, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -40px 80px rgba(0, 0, 0, 0.35);
+}
+
+@media (min-width: 640px) {
+  .spot3d-stage {
+    min-height: 520px;
+  }
+}
+
+.spot3d-scene {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.spot3d-stage:not(.is-tracking) .spot3d-scene {
+  animation: spot3d-sway 10s ease-in-out infinite;
+}
+
+@keyframes spot3d-sway {
+  0%, 100% { transform: rotateX(4deg) rotateY(-12deg); }
+  50% { transform: rotateX(2deg) rotateY(10deg); }
+}
+
+.spot3d-watermark {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%) translateZ(-180px);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 70cqw;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(125, 211, 252, 0.16);
+  user-select: none;
+  pointer-events: none;
+}
+
+.spot3d-halo {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 72%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) translateZ(-100px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.32) 0%, rgba(37, 99, 235, 0.14) 42%, transparent 70%);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
+.spot3d-floor {
+  position: absolute;
+  left: -40%;
+  right: -40%;
+  bottom: 0;
+  height: 130%;
+  transform: rotateX(82deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.5) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center bottom;
+  mask-image: radial-gradient(ellipse 45% 70% at 50% 100%, #000 15%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 45% 70% at 50% 100%, #000 15%, transparent 75%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Zero-size anchor at the turntable centre; children are centred on it */
+.spot3d-pedestal {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.spot3d-disc,
+.spot3d-ring,
+.spot3d-contact {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.spot3d-disc {
+  width: var(--ped);
+  height: var(--ped);
+  left: calc(var(--ped) / -2);
+  top: calc(var(--ped) / -2);
+  transform: rotateX(82deg);
+  transform-style: preserve-3d;
+  background: radial-gradient(circle at 50% 42%, #2c5288 0%, #16325c 45%, #0b1a33 72%);
+  box-shadow:
+    0 0 0 2px rgba(125, 211, 252, 0.45),
+    0 0 50px rgba(56, 189, 248, 0.4),
+    inset 0 0 50px rgba(0, 0, 0, 0.55);
+}
+
+/* Disc thickness: darker copies pushed below along the disc normal */
+.spot3d-disc::before,
+.spot3d-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.spot3d-disc::before {
+  transform: translateZ(-14px);
+  background: #050b18;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25), 0 0 40px rgba(56, 189, 248, 0.3);
+}
+
+.spot3d-disc::after {
+  transform: translateZ(-7px);
+  background: #0a1528;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+
+.spot3d-ring {
+  width: calc(var(--ped) * 1.14);
+  height: calc(var(--ped) * 1.14);
+  left: calc(var(--ped) * -0.57);
+  top: calc(var(--ped) * -0.57);
+  border: 1.5px dashed rgba(125, 211, 252, 0.6);
+  transform: rotateX(82deg) rotateZ(0deg);
+  animation: spot3d-spin 18s linear infinite;
+}
+
+.spot3d-ring--outer {
+  width: calc(var(--ped) * 1.36);
+  height: calc(var(--ped) * 1.36);
+  left: calc(var(--ped) * -0.68);
+  top: calc(var(--ped) * -0.68);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  animation-duration: 32s;
+  animation-direction: reverse;
+}
+
+@keyframes spot3d-spin {
+  to { transform: rotateX(82deg) rotateZ(360deg); }
+}
+
+.spot3d-contact {
+  width: calc(var(--ped) * 0.6);
+  height: calc(var(--ped) * 0.6);
+  left: calc(var(--ped) * -0.3);
+  top: calc(var(--ped) * -0.3);
+  transform: rotateX(82deg) translateZ(2px);
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.65) 0%, transparent 65%);
+}
+
+.spot3d-product {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 80%;
+  height: 76%;
+  transform: translateX(-50%) translateZ(40px);
+  animation: spot3d-flip 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+
+@keyframes spot3d-flip {
+  from { opacity: 0; transform: translateX(-50%) translateZ(40px) rotateY(-75deg) scale(0.9); }
+  to { opacity: 1; transform: translateX(-50%) translateZ(40px) rotateY(0deg) scale(1); }
+}
+
+.spot3d-float {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: spot3d-float 6s ease-in-out infinite;
+}
+
+@keyframes spot3d-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.spot3d-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 30px 24px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 28px rgba(56, 189, 248, 0.18));
+}
+
+.spot3d-img--page {
+  max-height: 94%;
+  border-radius: 10px;
+  filter: none;
+  box-shadow: 0 40px 60px -20px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.spot3d-chip {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  background: rgba(12, 28, 58, 0.72);
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translateZ(var(--z, 100px));
+  animation: spot3d-chip-in 0.7s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+
+.spot3d-chip--left { left: 8%; }
+.spot3d-chip--right { right: 8%; }
+
+@keyframes spot3d-chip-in {
+  from { opacity: 0; transform: translateZ(var(--z, 100px)) translateY(10px) scale(0.9); }
+  to { opacity: 1; transform: translateZ(var(--z, 100px)) translateY(0) scale(1); }
+}
+
+.spot3d-chip-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+.spot3d-chip-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 189, 248, 0.7);
+  animation: spot3d-ping 2s ease-out infinite;
+}
+
+@keyframes spot3d-ping {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+
+@media (max-width: 639px) {
+  .spot3d-chip { display: none; }
+}
+
+.spot3d-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.1), transparent 45%);
+  mix-blend-mode: screen;
+}
+
+.spot3d-thumb {
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, background 0.3s, box-shadow 0.3s;
+}
+
+.spot3d-thumb:hover {
+  transform: perspective(500px) rotateX(10deg) translateY(-3px);
+  border-color: rgba(125, 211, 252, 0.4);
+}
+
+.spot3d-thumb.is-active {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: #38bdf8;
+  color: #bae6fd;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 14px 24px -10px rgba(56, 189, 248, 0.5);
+}
+
+.spot3d-stat {
+  position: relative;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff, #f1f5f9);
+  border: 1px solid #e2e8f0;
+  box-shadow: inset 0 1px 0 #fff, 0 5px 0 -1px #d5deea, 0 14px 22px -12px rgba(15, 23, 42, 0.35);
+  transform: perspective(700px) rotateX(0deg);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s;
+}
+
+.spot3d-stat:hover {
+  transform: perspective(700px) rotateX(10deg) translateY(-5px);
+  box-shadow: inset 0 1px 0 #fff, 0 9px 0 -1px #c9d5e4, 0 26px 30px -14px rgba(37, 99, 235, 0.45);
+}
+
+.spot3d-stat-icon {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #1e3a8a, 0 8px 14px -4px rgba(29, 78, 216, 0.6);
+}
+
+.spot3d-key {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e40af;
+  background: linear-gradient(180deg, #eff6ff, #dbeafe);
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 3px 0 #93c5fd, 0 6px 10px -4px rgba(30, 64, 175, 0.35);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.spot3d-key:hover {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #93c5fd, 0 3px 6px -3px rgba(30, 64, 175, 0.35);
+}
+
+.spot3d-key--dark {
+  color: #ffffff;
+  background: linear-gradient(180deg, #334155, #0f172a);
+  border-color: #0f172a;
+  box-shadow: 0 3px 0 #020617, 0 6px 10px -4px rgba(2, 6, 23, 0.5);
+}
+
+.spot3d-key--dark:hover {
+  box-shadow: 0 1px 0 #020617, 0 3px 6px -3px rgba(2, 6, 23, 0.5);
+}
+
+.spot3d-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  background: linear-gradient(180deg, #ffffff, #f1f5f9);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 0 #cbd5e1, 0 10px 18px -8px rgba(15, 23, 42, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.spot3d-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #cbd5e1, 0 16px 24px -10px rgba(15, 23, 42, 0.35);
+}
+
+.spot3d-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #cbd5e1, 0 4px 8px -4px rgba(15, 23, 42, 0.3);
+}
+
+.spot3d-btn--primary {
+  color: #0f172a;
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  border-color: #d97706;
+  box-shadow: 0 4px 0 #b45309, 0 12px 22px -8px rgba(245, 158, 11, 0.6);
+}
+
+.spot3d-btn--primary:hover {
+  box-shadow: 0 6px 0 #b45309, 0 18px 26px -10px rgba(245, 158, 11, 0.7);
+}
+
+.spot3d-btn--primary:active {
+  box-shadow: 0 1px 0 #b45309, 0 4px 8px -4px rgba(245, 158, 11, 0.5);
+}
+
+.spot3d-tab-panel {
+  transform-origin: top center;
+  animation: spot3d-panel-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes spot3d-panel-in {
+  from { opacity: 0; transform: perspective(900px) rotateX(-12deg) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spot3d-scene,
+  .spot3d-float,
+  .spot3d-ring,
+  .spot3d-product,
+  .spot3d-chip,
+  .spot3d-tab-panel,
+  .spot3d-chip-dot::after {
+    animation: none !important;
   }
 }

@@ -177,7 +177,7 @@ export const LegacyStatsStrip: React.FC<LegacyStatsStripProps> = ({ onPartner, o
       <ArrowButton bg={ORANGE} fg="#FFFFFF" label="Partner with Criti Care" onClick={onPartner} />
     </motion.div>
 
-    <StatCard index={1} value={20} label="Years of legacy" bg={YELLOW} />
+    <StatCard index={1} value={25} label="Years of legacy" bg={YELLOW} />
     <StatCard index={2} value={150} label="Hospitals in Central India" bg={GREY} />
 
     {/* Join the network */}

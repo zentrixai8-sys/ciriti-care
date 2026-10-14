@@ -29,7 +29,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Authorised Service Partner',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/fujifilm.png" alt="FUJIFILM" className="h-7 sm:h-8 max-w-[130px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/fujifilm.webp" alt="FUJIFILM" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-widest mt-1 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
           Authorised Service Partner
         </span>
@@ -43,7 +43,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Respiratory & ICU Leader',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <img loading="lazy" decoding="async" src="/logos/fisher_paykel.webp" alt="Fisher & Paykel" className="h-7 sm:h-8 max-w-[140px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/fisher_paykel.webp" alt="Fisher & Paykel" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[8px] font-mono font-bold text-[#0090D0] uppercase mt-0.5">
           Care by Design
         </span>
@@ -57,7 +57,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'technology matters...',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/cardiolabs.png" alt="Cardiolabs" className="h-7 sm:h-8 max-w-[130px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/cardiolabs.webp" alt="Cardiolabs" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[8px] font-serif italic text-slate-500 mt-0.5">
           technology matters...
         </span>
@@ -71,7 +71,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Care Health Care Life',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/contec.webp" alt="CONTEC Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/contec.webp" alt="CONTEC Medical" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-red-600 uppercase tracking-wider mt-0.5">
           Medical Systems
         </span>
@@ -85,7 +85,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Intelligent ICU Ventilation',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/lifeline.jpg" alt="Life Line Biz" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/lifeline.webp" alt="Life Line Biz" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-blue-700 uppercase tracking-wider mt-0.5">
           Turbine Ventilators
         </span>
@@ -99,7 +99,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Cradling Life, Enabling Growth',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center text-center">
-        <img loading="lazy" decoding="async" src="/logos/zeal.jpg" alt="Zeal Medical" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/zeal.webp" alt="Zeal Medical" className="h-12 sm:h-14 max-w-[140px] sm:max-w-[160px] object-contain rounded" />
         <span className="text-[7.5px] font-mono text-slate-500 mt-0.5">
           Cradling Life, Enabling Growth
         </span>
@@ -113,7 +113,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Precision Healthcare',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/plenumtek.webp" alt="Plenumtek" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/plenumtek.webp" alt="Plenumtek" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono text-emerald-700 uppercase tracking-widest mt-0.5">
           Biomedical Systems
         </span>
@@ -127,7 +127,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Surgical Lighting Systems',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/medinain.jpg" alt="MEDINAIN" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/medinain.webp" alt="MEDINAIN" className="h-12 sm:h-14 max-w-[140px] sm:max-w-[160px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-teal-700 uppercase tracking-wider mt-0.5">
           OT Surgical Lights
         </span>
@@ -141,7 +141,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Precision Patient Telemetry',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/yonker.webp" alt="Yonker Medical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/yonker.webp" alt="Yonker Medical" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-purple-700 uppercase tracking-wider mt-0.5">
           Patient Monitors
         </span>
@@ -155,7 +155,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Innovation in Surgery',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/shalya.png" alt="Shalya" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/shalya.webp" alt="Shalya" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-orange-600 uppercase tracking-wider mt-0.5">
           Electrosurgical
         </span>
@@ -169,7 +169,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'Advancing Surgical Care',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/nebula.webp" alt="Nebula Surgical" className="h-7 sm:h-8 max-w-[120px] object-contain" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/nebula.webp" alt="Nebula Surgical" className="h-12 sm:h-14 max-w-[140px] sm:max-w-[160px] object-contain" />
         <span className="text-[7.5px] font-mono font-bold text-sky-700 uppercase tracking-wider mt-0.5">
           Surgical Equipment
         </span>
@@ -183,7 +183,7 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
     tagline: 'We Care Every Family',
     renderLogo: () => (
       <div className="flex flex-col items-center justify-center">
-        <img loading="lazy" decoding="async" src="/logos/youwell.jpg" alt="Youwell" className="h-7 sm:h-8 max-w-[120px] object-contain rounded" />
+        <img loading="lazy" decoding="async" src="/logos/trimmed/youwell.webp" alt="Youwell" className="h-10 sm:h-12 max-w-[140px] sm:max-w-[160px] object-contain rounded" />
         <span className="text-[7.5px] font-mono font-bold text-green-700 uppercase tracking-wider mt-0.5">
           Respiratory &amp; ICU
         </span>
@@ -918,7 +918,10 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
 
                     {/* Dynamic Logo with Spring Motion on Hover */}
                     <div className="logo-motion-inner relative z-[1] w-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-translate-y-1">
-                      {item.renderLogo()}
+                      {/* Client badges are drawn small, so scale them up to match partner logos */}
+                      <div className={item.category === 'partner' ? '' : 'sm:scale-[1.2]'}>
+                        {item.renderLogo()}
+                      </div>
                     </div>
 
                     {/* Micro Animated Status Badge on Hover */}
