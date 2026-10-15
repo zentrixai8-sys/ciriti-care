@@ -3,6 +3,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { GlobeTestimonials, GlobeTestimonial } from './GlobeTestimonials';
+import { ClientLogoWall } from './ClientLogoWall';
 
 // Pin spots spread around the whole globe (~60° of longitude apart, alternating north/south),
 // so each face sits in its own region and every switch flies a long arc. First spot is Raipur.
@@ -181,6 +182,9 @@ export const ClientsAndFeedbackSection: React.FC = () => {
             Over <strong className="text-white">150+ hospital networks</strong>, government medical colleges, super-speciality institutes, and intensive care units rely on Criti Care for life-support mechanical ventilators, neonatal ICU suites, and certified biomedical engineering support.
           </p>
         </div>
+
+        {/* ── PART 1: CLIENT LOGO WALL ── */}
+        <ClientLogoWall />
 
       </div>
 

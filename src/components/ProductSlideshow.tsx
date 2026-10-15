@@ -113,7 +113,10 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
   const isTablet = containerSize.width >= 768 && containerSize.width < 1024;
   const currentCardW = isMobile ? 120 : isTablet ? 150 : BASE.width;
   const currentCardH = isMobile ? 180 : isTablet ? 230 : BASE.height;
-  const currentMaxScale = isMobile ? 1.6 : 1.85;
+  const currentMaxScale = isMobile ? 1.25 : 1.85;
+  // Phones: zoomed product sits in the upper part, details panel below it (no overlap)
+  const mobileZoom = isMobile && isZoomedIn;
+  const mobileHasThumbs = mobileZoom && !!(selectedIndex !== null && displayItems[selectedIndex]?.subImages?.length);
 
   // Navigation handlers
   const closeSlideshow = useCallback(() => {
@@ -222,7 +225,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
       tabIndex={0}
       role="region"
       aria-label="Product Slideshow"
-      className="relative w-full h-[580px] sm:h-[620px] md:h-[660px] select-none overflow-hidden outline-none bg-white"
+      className={`relative w-full ${mobileZoom ? (mobileHasThumbs ? 'h-[790px]' : 'h-[720px]') : 'h-[580px]'} sm:h-[620px] md:h-[660px] select-none overflow-hidden outline-none bg-white transition-[height] duration-300`}
       style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
     >
       {/* ── 1. TOP HINT: 'CLICK ON THE IMAGES' (Framer Reference) ── */}
@@ -324,7 +327,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
                 cursor: 'pointer',
                 zIndex: isSelected ? 25 : isHovered ? 30 : 5,
                 background: 'transparent',
-                ...(isZoomedIn && { left: '50%', top: '50%' }),
+                ...(isZoomedIn && { left: '50%', top: mobileZoom ? '190px' : '50%' }),
               }}
               animate={{
                 scale: computedScale,
@@ -432,7 +435,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
             onClick={(e) => e.stopPropagation()}
             className={`absolute z-30 flex flex-col gap-3.5 bg-transparent p-0 ${
               isMobile
-                ? 'inset-x-6 bottom-4 max-h-[44%] overflow-y-auto'
+                ? `inset-x-5 ${mobileHasThumbs ? 'top-[385px]' : 'top-[325px]'} border-t border-slate-100 pt-4 pb-2 bg-white`
                 : 'top-1/2 -translate-y-1/2 left-8 md:left-14 lg:left-20 w-[280px] sm:w-[320px]'
             }`}
           >
@@ -444,7 +447,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 4 }}
                 transition={{ duration: 0.25 }}
-                className="m-0 text-xl sm:text-2xl md:text-3xl font-black text-slate-950 tracking-tight leading-tight"
+                className="m-0 text-lg sm:text-2xl md:text-3xl font-black text-slate-950 tracking-tight leading-tight"
               >
                 {activeItem.name}
               </motion.h3>
@@ -579,7 +582,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
       {isZoomedIn && activeItem && activeItem.subImages && activeItem.subImages.length > 0 && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-8 right-8 sm:right-12 z-30 flex items-end gap-3"
+          className={`absolute z-30 flex items-end gap-3 ${isMobile ? 'top-[312px] left-1/2 -translate-x-1/2' : 'bottom-8 right-8 sm:right-12'}`}
         >
           {/* Main image thumbnail */}
           <button

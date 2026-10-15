@@ -3625,3 +3625,29 @@ html.pre .hero-dot {
     animation: none !important;
   }
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   CLIENT LOGO WALL (two opposite-direction marquee rows)
+   ══════════════════════════════════════════════════════════════════════ */
+.client-track {
+  animation: client-marquee 46s linear infinite;
+}
+
+.client-track--reverse {
+  animation-direction: reverse;
+  animation-duration: 52s;
+}
+
+.client-wall:hover .client-track {
+  animation-play-state: paused;
+}
+
+@keyframes client-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-track { animation: none; }
+}

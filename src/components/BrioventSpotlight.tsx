@@ -190,7 +190,7 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   Authorised Dealer
                 </div>
-                <div className="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-cyan-200 text-[10.5px] font-mono font-bold uppercase tracking-wider">
+                <div className="absolute top-3 right-3 z-20 hidden sm:block px-2.5 py-1 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-cyan-200 text-[10.5px] font-mono font-bold uppercase tracking-wider">
                   {String(activeImage + 1).padStart(2, '0')} / {String(GALLERY.length).padStart(2, '0')} · {image.label}
                 </div>
                 <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 hidden lg:inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-slate-400 pointer-events-none">

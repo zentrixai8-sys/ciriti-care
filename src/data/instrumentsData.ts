@@ -317,6 +317,8 @@ export const BUSINESS_INFO = {
   phone: "9425504049",
   whatsapp: "919425504049",
   displayPhone: "+91 94255 04049",
+  officialPhone: "9303455393",
+  officialDisplayPhone: "+91 93034 55393",
   email: "criticaremed@gmail.com",
   website: "criticaremedicals.com",
   headOffice: "104, Salasar Commercial Complex, Salasar Greens, Sarona, Raipur (C.G.)",

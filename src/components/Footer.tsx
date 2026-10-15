@@ -289,6 +289,17 @@ export const Footer: React.FC<FooterProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="text-slate-400">Official Communication:</span>
+                  <a
+                    href={`tel:+91${BUSINESS_INFO.officialPhone}`}
+                    className="font-mono text-amber-300 hover:text-white font-medium"
+                  >
+                    {BUSINESS_INFO.officialDisplayPhone}
+                  </a>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <Mail className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <a
                     href={`mailto:${BUSINESS_INFO.email}`}

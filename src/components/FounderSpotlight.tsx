@@ -55,8 +55,8 @@ export const FounderSpotlight: React.FC = () => {
         <div className="relative w-full max-w-[420px] [perspective:1400px]" onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
           {/* Decorative offset frames + glow */}
           <div aria-hidden="true" className="absolute -inset-6 rounded-[36px] bg-amber-500/20 blur-3xl" />
-          <div aria-hidden="true" className="absolute inset-0 translate-x-5 translate-y-5 rounded-[30px] border border-amber-400/30" />
-          <div aria-hidden="true" className="absolute inset-0 -translate-x-4 -translate-y-4 rounded-[30px] border border-sky-400/20" />
+          <div aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 sm:translate-x-5 sm:translate-y-5 rounded-[30px] border border-amber-400/30" />
+          <div aria-hidden="true" className="absolute inset-0 -translate-x-2 -translate-y-2 sm:-translate-x-4 sm:-translate-y-4 rounded-[30px] border border-sky-400/20" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-10 -top-16 text-[140px] font-black font-serif leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(251,191,36,0.18)] select-none">
             RK
           </div>
@@ -98,7 +98,7 @@ export const FounderSpotlight: React.FC = () => {
             </div>
 
             {/* Floating badges at different depths */}
-            <div className="founder-float founder-float--a absolute -right-4 sm:-right-8 top-[18%] inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white text-slate-900 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.6)]">
+            <div className="founder-float founder-float--a absolute right-2 sm:-right-8 top-[14%] sm:top-[18%] scale-90 sm:scale-100 origin-right inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white text-slate-900 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.6)]">
               <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center">
                 <CalendarDays className="w-4 h-4 text-slate-950" />
               </span>
@@ -107,7 +107,7 @@ export const FounderSpotlight: React.FC = () => {
                 <span className="block text-[10px] font-mono text-slate-500 uppercase tracking-wider">25+ Years</span>
               </span>
             </div>
-            <div className="founder-float founder-float--b absolute -left-4 sm:-left-10 bottom-[26%] inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#0b1f3f]/90 border border-white/10 backdrop-blur-md text-white shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]">
+            <div className="founder-float founder-float--b absolute left-2 sm:-left-10 bottom-[30%] sm:bottom-[26%] scale-90 sm:scale-100 origin-left inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#0b1f3f]/90 border border-white/10 backdrop-blur-md text-white shadow-[0_20px_40px_-12px_rgba(0,0,0,0.7)]">
               <span className="w-8 h-8 rounded-xl bg-white flex items-center justify-center p-1">
                 <img src="/logos/trimmed/fujifilm.webp" alt="" className="max-w-full max-h-full object-contain" />
               </span>
