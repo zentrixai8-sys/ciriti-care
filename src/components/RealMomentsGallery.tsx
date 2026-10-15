@@ -104,14 +104,14 @@ export const RealMomentsGallery: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-[11px] font-mono font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-700 text-[11px] font-mono font-bold uppercase tracking-wider">
             <Camera className="w-3.5 h-3.5" />
             From the Field
           </div>
-          <h2 className="mt-3 text-3xl sm:text-4xl font-black text-white font-display leading-tight">
-            Real Moments, Real Partnerships<span className="text-amber-400">.</span>
+          <h2 className="mt-3 text-3xl sm:text-4xl font-black text-slate-900 font-display leading-tight">
+            Real Moments, Real Partnerships<span className="text-amber-500">.</span>
           </h2>
-          <p className="mt-2 text-sm sm:text-base text-slate-400 max-w-2xl">
+          <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
             Glimpses from medical expos, partner stalls and on-site hospital demos.
           </p>
         </div>
@@ -131,7 +131,7 @@ export const RealMomentsGallery: React.FC = () => {
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={{ once: true, margin: '-60px' }}
             transition={{ duration: 0.6, delay: i * 0.08, ease: EASE }}
-            className={`group relative overflow-hidden rounded-[22px] bg-slate-900 text-left cursor-pointer ring-1 ring-white/10 hover:ring-amber-300/60 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.8)] transition-[box-shadow,ring-color] duration-500 ${
+            className={`group relative overflow-hidden rounded-[22px] bg-slate-900 text-left cursor-pointer ring-1 ring-slate-200 hover:ring-amber-400 shadow-[0_20px_45px_-22px_rgba(15,23,42,0.45)] transition-[box-shadow,ring-color] duration-500 ${
               p.id === 'hospital-demo' ? 'aspect-[3/4] sm:row-span-2 sm:aspect-auto' : 'aspect-[16/9] lg:aspect-auto'
             } ${p.layout}`}
             aria-label={`Open photo: ${p.title}`}

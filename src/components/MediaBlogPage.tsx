@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -19,7 +19,7 @@ import {
   PhoneCall,
   SlidersHorizontal,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, animate, useInView, useReducedMotion } from 'framer-motion';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 // Authentic Product Images for Blog Articles
@@ -176,6 +176,37 @@ interface MediaBlogPageProps {
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
+/** Number that counts up from 0 (with a small pop) when it scrolls into view */
+const CountUp: React.FC<{ to: number; suffix?: string; className?: string }> = ({ to, suffix = '', className }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-40px' });
+  const still = useReducedMotion();
+  const [value, setValue] = useState(still ? to : 0);
+
+  useEffect(() => {
+    if (!inView || still) return;
+    const controls = animate(0, to, {
+      duration: to > 1000 ? 2.2 : 1.6,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => setValue(Math.round(v)),
+    });
+    return () => controls.stop();
+  }, [inView, still, to]);
+
+  return (
+    <motion.div
+      ref={ref}
+      className={`${className ?? ''} tabular-nums`}
+      initial={still ? false : { opacity: 0, y: 12, scale: 0.9 }}
+      animate={inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {value.toLocaleString('en-IN')}
+      {suffix}
+    </motion.div>
+  );
+};
+
 export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOpenEnquiry }) => {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -194,28 +225,28 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
   });
 
   return (
-    <div className="min-h-screen bg-[#050b18] text-white selection:bg-cyan-500 selection:text-white">
+    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-cyan-500 selection:text-white">
       {/* ── TOP HERO HEADER ── */}
-      <section className="relative pt-28 pb-20 sm:pt-36 sm:pb-24 border-b border-white/10 overflow-hidden">
+      <section className="relative pt-28 pb-20 sm:pt-36 sm:pb-24 border-b border-slate-200 overflow-hidden">
         {/* Ambient atmospheric glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] bg-gradient-to-b from-cyan-500/15 via-teal-500/10 to-transparent blur-[140px] -z-0"
+          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] bg-gradient-to-b from-cyan-200/50 via-teal-100/40 to-transparent blur-[140px] -z-0"
         />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* Breadcrumb & Navigation */}
-          <div className="flex items-center gap-3 text-xs font-mono text-cyan-400 mb-6">
+          <div className="flex items-center gap-3 text-xs font-mono text-cyan-700 mb-6">
             <button
               type="button"
               onClick={onBackToHome}
-              className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Home</span>
             </button>
             <span className="text-slate-600">/</span>
-            <span className="text-cyan-400 font-semibold tracking-wider uppercase">Media &amp; Events Gallery</span>
+            <span className="text-cyan-700 font-semibold tracking-wider uppercase">Media &amp; Events Gallery</span>
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
@@ -225,19 +256,19 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
               transition={{ duration: 0.65, ease: EASE }}
               className="max-w-3xl"
             >
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-xs font-mono font-bold tracking-widest uppercase text-cyan-300 mb-4 shadow-sm">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-50 border border-cyan-300 text-xs font-mono font-bold tracking-widest uppercase text-cyan-700 mb-4 shadow-sm">
+                <Sparkles className="w-3.5 h-3.5 text-cyan-700 animate-pulse" />
                 <span>HEALTHCARE EXPOS, CLINICAL DEMOS &amp; MEDIA ARCHIVE</span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white font-display leading-[1.08]">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 font-display leading-[1.08]">
                 Expos, Live Demos &amp; <br className="hidden sm:inline" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-sky-400">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 via-teal-500 to-sky-600">
                   Clinical Innovations
                 </span>
               </h1>
 
-              <p className="mt-5 text-base sm:text-lg text-slate-300 leading-relaxed font-normal max-w-2xl">
+              <p className="mt-5 text-base sm:text-lg text-slate-600 leading-relaxed font-normal max-w-2xl">
                 Explore Criti Care across premier medical trade shows, hospital ICU hands-on workshops, state surgical conclaves, and peer-reviewed biomedical engineering insights.
               </p>
             </motion.div>
@@ -247,23 +278,23 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.15, ease: EASE }}
-              className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/[0.03] p-4 rounded-2xl border border-white/10 backdrop-blur-md"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm"
             >
-              <div className="px-3 py-2 border-r border-white/10">
-                <div className="text-xl sm:text-2xl font-black text-cyan-400 font-mono">14+</div>
-                <div className="text-[11px] text-slate-400 font-mono tracking-wider uppercase mt-0.5">Medical Expos</div>
+              <div className="px-3 py-2 border-r border-slate-200">
+                <CountUp to={14} suffix="+" className="text-xl sm:text-2xl font-black text-cyan-700 font-mono" />
+                <div className="text-[11px] text-slate-500 font-mono tracking-wider uppercase mt-0.5">Medical Expos</div>
               </div>
-              <div className="px-3 py-2 border-r border-white/10">
-                <div className="text-xl sm:text-2xl font-black text-white font-mono">3,500+</div>
-                <div className="text-[11px] text-slate-400 font-mono tracking-wider uppercase mt-0.5">Delegates Engaged</div>
+              <div className="px-3 py-2 border-r border-slate-200">
+                <CountUp to={3500} suffix="+" className="text-xl sm:text-2xl font-black text-slate-900 font-mono" />
+                <div className="text-[11px] text-slate-500 font-mono tracking-wider uppercase mt-0.5">Delegates Engaged</div>
               </div>
-              <div className="px-3 py-2 border-r border-white/10">
-                <div className="text-xl sm:text-2xl font-black text-teal-300 font-mono">45+</div>
-                <div className="text-[11px] text-slate-400 font-mono tracking-wider uppercase mt-0.5">Live ICU Demos</div>
+              <div className="px-3 py-2 border-r border-slate-200">
+                <CountUp to={45} suffix="+" className="text-xl sm:text-2xl font-black text-teal-600 font-mono" />
+                <div className="text-[11px] text-slate-500 font-mono tracking-wider uppercase mt-0.5">Live ICU Demos</div>
               </div>
               <div className="px-3 py-2">
-                <div className="text-xl sm:text-2xl font-black text-white font-mono">100%</div>
-                <div className="text-[11px] text-slate-400 font-mono tracking-wider uppercase mt-0.5">NABH &amp; OEM Ready</div>
+                <CountUp to={100} suffix="%" className="text-xl sm:text-2xl font-black text-slate-900 font-mono" />
+                <div className="text-[11px] text-slate-500 font-mono tracking-wider uppercase mt-0.5">NABH &amp; OEM Ready</div>
               </div>
             </motion.div>
           </div>
@@ -271,7 +302,7 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
       </section>
 
       {/* ── FILTER & SEARCH CONTROLS ── */}
-      <div className="sticky top-0 z-40 bg-[#050b18]/90 backdrop-blur-md border-b border-white/10">
+      <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           {/* Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
@@ -289,7 +320,7 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
                   className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20 font-bold'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
                   {tab.label}
@@ -300,19 +331,19 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
 
           {/* Search Box */}
           <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search articles..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-colors"
+              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -332,38 +363,50 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
           <div>
             <div className="flex items-center justify-between mb-8">
               <div>
-                <div className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400">
+                <div className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-700">
                   EVIDENCE-BASED PROTOCOLS &amp; ENGINEERING PAPERS
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-white font-display mt-1">
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 font-display mt-1">
                   Clinical Knowledge &amp; Medical Articles ({filteredArticles.length})
                 </h2>
               </div>
             </div>
 
             {filteredArticles.length === 0 ? (
-              <div className="text-center py-16 bg-white/[0.02] border border-white/5 rounded-3xl">
-                <p className="text-slate-400 text-sm">No articles found matching your query.</p>
+              <div className="text-center py-16 bg-white border border-slate-200 rounded-3xl">
+                <p className="text-slate-500 text-sm">No articles found matching your query.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-5xl">
                 {filteredArticles.map((post, idx) => (
                   <motion.div
                     key={post.id}
                     initial={{ opacity: 0, y: 24 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, delay: idx * 0.08, ease: EASE }}
-                    whileHover={{ y: -4 }}
-                    className="group bg-white/[0.03] hover:bg-white/[0.06] rounded-3xl p-6 sm:p-7 border border-white/10 hover:border-cyan-400/50 transition-all duration-300 flex flex-col justify-between"
+                    whileHover={{ y: -6 }}
+                    onClick={() => setSelectedArticle(post)}
+                    className="group relative overflow-hidden bg-white shadow-sm hover:shadow-[0_24px_50px_-20px_rgba(8,47,73,0.55)] rounded-2xl p-5 border border-slate-200 hover:border-transparent transition-[box-shadow,border-color] duration-500 flex flex-col justify-between cursor-pointer"
                   >
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-400/20">
+                    {/* Hover fill: deep navy-to-cyan wash rising from the bottom */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 origin-bottom scale-y-0 group-hover:scale-y-100 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] bg-gradient-to-br from-[#06213d] via-[#0b3a5c] to-[#0e7490]"
+                    />
+                    {/* Soft glow + light sweep */}
+                    <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-cyan-400/0 group-hover:bg-cyan-400/25 blur-3xl transition-colors duration-700" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-[1100ms] ease-out bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-12" />
+                    {/* Top accent line */}
+                    <div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 h-[3px] w-0 group-hover:w-full transition-all duration-500 delay-100 bg-gradient-to-r from-cyan-300 via-teal-300 to-amber-300" />
+
+                    <div className="relative">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200 group-hover:bg-white/10 group-hover:text-cyan-200 group-hover:border-cyan-300/40 transition-colors duration-500">
                           {post.category}
                         </span>
-                        <div className="flex items-center gap-3 text-[11px] font-mono text-slate-400">
+                        <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500 group-hover:text-slate-300 transition-colors duration-500">
                           <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-cyan-400" />
+                            <Clock className="w-3 h-3 text-cyan-700 group-hover:text-cyan-300 transition-colors duration-500" />
                             <span>{post.readTime}</span>
                           </span>
                           <span>•</span>
@@ -371,20 +414,20 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
                         </div>
                       </div>
 
-                      <h3 className="text-lg sm:text-xl font-bold text-white group-hover:text-cyan-300 transition-colors leading-snug">
+                      <h3 className="text-base sm:text-[17px] font-bold text-slate-900 group-hover:text-white transition-colors duration-500 leading-snug">
                         {post.title}
                       </h3>
 
-                      <p className="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
+                      <p className="mt-2 text-xs sm:text-[13px] text-slate-600 group-hover:text-slate-200 transition-colors duration-500 leading-relaxed line-clamp-2">
                         {post.excerpt}
                       </p>
 
                       {/* Tags */}
-                      <div className="flex flex-wrap gap-1.5 mt-4">
+                      <div className="flex flex-wrap gap-1.5 mt-3">
                         {post.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/5"
+                            className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 group-hover:bg-white/10 group-hover:text-cyan-100 group-hover:border-white/15 transition-colors duration-500"
                           >
                             #{tag}
                           </span>
@@ -392,19 +435,23 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
+                    <div className="relative mt-4 pt-3 border-t border-slate-200 group-hover:border-white/15 transition-colors duration-500 flex items-center justify-between">
                       <div className="text-xs">
-                        <div className="font-semibold text-white">{post.author}</div>
-                        <div className="text-[11px] text-slate-400">{post.authorRole}</div>
+                        <div className="font-semibold text-slate-900 group-hover:text-white transition-colors duration-500">{post.author}</div>
+                        <div className="text-[10.5px] text-slate-500 group-hover:text-slate-300 transition-colors duration-500">{post.authorRole}</div>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => setSelectedArticle(post)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/30 transition-all cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedArticle(post);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-cyan-700 bg-cyan-50 border border-cyan-300 group-hover:bg-white group-hover:text-[#0b3a5c] group-hover:border-white group-hover:shadow-[0_6px_18px_-6px_rgba(255,255,255,0.6)] transition-all duration-500 cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                         <span>Read Paper</span>
+                        <ArrowRight className="w-3 h-0 group-hover:h-3 -ml-1 group-hover:ml-0 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-500" />
                       </button>
                     </div>
                   </motion.div>
@@ -420,24 +467,24 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.6, ease: EASE }}
-          className="mt-20 p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-cyan-950/40 via-slate-900 to-slate-950 border border-cyan-400/30 text-center relative overflow-hidden shadow-2xl"
+          className="mt-20 p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-cyan-50 via-white to-sky-50 border border-cyan-300 text-center relative overflow-hidden shadow-2xl"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-radial from-cyan-500/10 to-transparent blur-2xl"
+            className="pointer-events-none absolute inset-0 bg-radial from-cyan-200/40 to-transparent blur-2xl"
           />
 
           <div className="relative z-10 max-w-2xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-xs font-mono font-bold text-cyan-300 uppercase tracking-widest mb-3">
-              <Award className="w-3.5 h-3.5 text-cyan-400" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 border border-cyan-300 text-xs font-mono font-bold text-cyan-700 uppercase tracking-widest mb-3">
+              <Award className="w-3.5 h-3.5 text-cyan-700" />
               <span>INVITE CRITI CARE TO YOUR CONCLAVE OR HOSPITAL</span>
             </div>
 
-            <h3 className="text-2xl sm:text-3xl font-black text-white font-display">
+            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 font-display">
               Request a Live On-Site Equipment Demonstration
             </h3>
 
-            <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+            <p className="mt-3 text-sm text-slate-600 leading-relaxed">
               Planning an ICU expansion, OT upgrade, or medical conference? Our certified clinical engineering team conducts on-site clinical demonstrations and institutional presentations across Chhattisgarh and Central India.
             </p>
 
@@ -453,9 +500,9 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
 
               <a
                 href={`tel:${BUSINESS_INFO.phone}`}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-all"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 transition-all"
               >
-                <PhoneCall className="w-4 h-4 text-cyan-400" />
+                <PhoneCall className="w-4 h-4 text-cyan-700" />
                 <span>Call Hotline: {BUSINESS_INFO.phone}</span>
               </a>
             </div>
@@ -481,47 +528,47 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.3, ease: EASE }}
-              className="relative w-full max-w-3xl bg-slate-900 border border-white/20 rounded-3xl overflow-hidden shadow-2xl z-10 my-auto text-left"
+              className="relative w-full max-w-3xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl z-10 my-auto text-left"
             >
               <button
                 type="button"
                 onClick={() => setSelectedArticle(null)}
-                className="absolute top-4 right-4 z-20 h-10 w-10 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center hover:bg-black/90 transition-colors cursor-pointer"
+                className="absolute top-4 right-4 z-20 h-10 w-10 rounded-full bg-white border border-slate-200 text-slate-700 shadow-sm flex items-center justify-center hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
 
               <div className="p-6 sm:p-10 max-h-[85vh] overflow-y-auto">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-400/20 text-xs font-mono font-bold mb-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200 text-xs font-mono font-bold mb-4">
                   <span>{selectedArticle.category}</span>
                   <span>•</span>
                   <span>{selectedArticle.readTime}</span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-black text-white font-display leading-tight mb-4">
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 font-display leading-tight mb-4">
                   {selectedArticle.title}
                 </h2>
 
-                <div className="flex items-center gap-3 text-xs text-slate-400 font-mono mb-8 pb-6 border-b border-white/10">
-                  <span>By <strong className="text-white">{selectedArticle.author}</strong> ({selectedArticle.authorRole})</span>
+                <div className="flex items-center gap-3 text-xs text-slate-500 font-mono mb-8 pb-6 border-b border-slate-200">
+                  <span>By <strong className="text-slate-900">{selectedArticle.author}</strong> ({selectedArticle.authorRole})</span>
                   <span>•</span>
                   <span>{selectedArticle.date}</span>
                 </div>
 
                 {/* Article Content */}
-                <div className="space-y-6 text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-                  <p className="text-base text-slate-200 font-medium leading-relaxed">
+                <div className="space-y-6 text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
+                  <p className="text-base text-slate-700 font-medium leading-relaxed">
                     {selectedArticle.fullContent.introduction}
                   </p>
 
-                  <div className="p-5 rounded-2xl bg-cyan-950/20 border border-cyan-400/20">
-                    <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400 mb-3">
+                  <div className="p-5 rounded-2xl bg-cyan-50 border border-cyan-200">
+                    <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-700 mb-3">
                       Key Clinical &amp; Engineering Takeaways:
                     </h4>
                     <ul className="space-y-2">
                       {selectedArticle.fullContent.clinicalTakeaways.map((point, i) => (
-                        <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm text-cyan-100 font-mono">
-                          <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                        <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-mono">
+                          <CheckCircle2 className="w-4 h-4 text-cyan-700 shrink-0 mt-0.5" />
                           <span>{point}</span>
                         </li>
                       ))}
@@ -532,16 +579,16 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
                     <p key={i}>{para}</p>
                   ))}
 
-                  <div className="p-4 rounded-xl bg-white/[0.02] border-l-2 border-cyan-400 text-xs sm:text-sm text-slate-300 italic">
+                  <div className="p-4 rounded-xl bg-white border-l-2 border-cyan-400 text-xs sm:text-sm text-slate-600 italic">
                     {selectedArticle.fullContent.conclusion}
                   </div>
                 </div>
 
                 {/* Bottom Modal CTA */}
-                <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex flex-wrap gap-1.5">
                     {selectedArticle.tags.map((tag) => (
-                      <span key={tag} className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400">
+                      <span key={tag} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-500">
                         #{tag}
                       </span>
                     ))}
