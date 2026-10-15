@@ -67,12 +67,6 @@ export const ClientLogoWall: React.FC = () => (
           Hospitals that trust Criti Care<span className="text-cyan-400">.</span>
         </h3>
       </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-4xl font-black font-display text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-sky-400">
-          {CLIENTS.length}+
-        </span>
-        <span className="text-xs font-mono uppercase tracking-wider text-slate-400">Hospitals &amp; Institutions</span>
-      </div>
     </div>
 
     {/* Two marquee rows moving in opposite directions; hover pauses */}
