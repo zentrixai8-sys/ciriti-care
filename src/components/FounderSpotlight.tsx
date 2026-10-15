@@ -1,17 +1,9 @@
 import React, { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Award, BadgeCheck, CalendarDays, Handshake, MapPin, MessageSquare, Phone, Quote, Sparkles } from 'lucide-react';
+import { Award, BadgeCheck, CalendarDays, Eye, MessageSquare, Phone, Quote, Sparkles } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 const FOUNDER_PHOTO = '/founder_stylish.jpg';
-
-// Facts from the official company profile
-const FACTS = [
-  { icon: CalendarDays, value: '2000', label: 'Founded' },
-  { icon: Award, value: '25+', label: 'Years of Service' },
-  { icon: Handshake, value: '8', label: 'Brand Dealerships' },
-  { icon: MapPin, value: 'All CG', label: 'Service Reach' },
-];
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -154,16 +146,19 @@ export const FounderSpotlight: React.FC = () => {
           </div>
         </motion.figure>
 
-        {/* Facts */}
-        <motion.div {...reveal(0.3)} className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl">
-          {FACTS.map(({ icon: Icon, value, label }) => (
-            <div key={label} className="group rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3.5 hover:border-amber-300/50 hover:bg-white/[0.07] hover:-translate-y-1 transition-all duration-300">
-              <Icon className="w-4 h-4 text-amber-300 group-hover:scale-110 transition-transform" />
-              <div className="mt-2 text-2xl font-black font-display text-white leading-none">{value}</div>
-              <div className="mt-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">{label}</div>
-            </div>
-          ))}
-        </motion.div>
+        {/* Our Vision */}
+        <motion.figure {...reveal(0.3)} className="relative mt-5 rounded-3xl p-[1px] bg-gradient-to-r from-sky-400/50 via-sky-400/10 to-amber-400/50 max-w-2xl">
+          <div className="relative rounded-[23px] bg-[#071631]/90 px-6 py-5 sm:px-8 sm:py-6 overflow-hidden">
+            <Eye aria-hidden="true" className="absolute -top-2 -right-2 w-20 h-20 text-sky-400/10" />
+            <figcaption className="relative flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-sky-300">
+              <Eye className="w-3.5 h-3.5" /> Our Vision
+            </figcaption>
+            <blockquote className="relative mt-2.5 text-base sm:text-lg text-slate-100 leading-relaxed font-medium">
+              To be Chhattisgarh&rsquo;s most trusted partner in critical care technology, making advanced ICU, NICU and OT
+              equipment, backed by expert service, dependable and within reach of every hospital we serve.
+            </blockquote>
+          </div>
+        </motion.figure>
 
         {/* Actions */}
         <motion.div {...reveal(0.35)} className="mt-8 flex flex-wrap items-center gap-3">

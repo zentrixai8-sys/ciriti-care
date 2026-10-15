@@ -16,7 +16,6 @@ import { WhyCiritiCare } from './components/WhyCiritiCare';
 import { HowItWorks } from './components/HowItWorks';
 import { FAQSection } from './components/FAQSection';
 import { CustomerEnquirySection } from './components/CustomerEnquirySection';
-import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { LegalModal } from './components/LegalModals';
@@ -383,8 +382,6 @@ export default function App() {
             {/* Customer Enquiry Section */}
             <CustomerEnquirySection initialProductName={enquiryProductName} />
 
-            {/* Contact Section & Google Maps */}
-            <ContactSection />
           </>
         )}
         </Suspense>

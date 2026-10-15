@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Phone, Menu, X, ArrowRight, ShoppingBag, UserRound } from 'lucide-react';
+import { Phone, Menu, X, ArrowRight, UserRound } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 import { BrandLogo } from './BrandLogo';
 
@@ -157,23 +157,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <UserRound className="h-3.5 w-3.5 text-cyan-400" />
                 <span>Login</span>
               </a>
-
-              {/* Quote Tray Drawer Trigger */}
-              {onOpenTrayDrawer && (
-                <button
-                  onClick={onOpenTrayDrawer}
-                  className="relative p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 transition-all cursor-pointer shadow-xs group"
-                  title="View OT Quote Tray"
-                  aria-label="View OT Quote Tray"
-                >
-                  <ShoppingBag className="w-4 h-4 text-cyan-400 group-hover:scale-105 transition-transform" />
-                  {trayItemsCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-r from-cyan-500 to-amber-400 text-[9px] font-black text-slate-950 shadow-sm animate-bounce">
-                      {trayItemsCount}
-                    </span>
-                  )}
-                </button>
-              )}
 
               {/* Direct Enquiry Button (Popular Paints Amber Accent) */}
               <button

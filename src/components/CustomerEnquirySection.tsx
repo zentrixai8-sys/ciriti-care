@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, CheckCircle2, Phone, MessageSquare, Building2, User, Mail, Hash, FileQuestion } from 'lucide-react';
+import { Send, CheckCircle2, Phone, MessageSquare, Building2, User, Mail, Hash, FileQuestion, MapPin, Navigation } from 'lucide-react';
 import { BUSINESS_INFO, PRODUCTS } from '../data/instrumentsData';
 
 interface CustomerEnquirySectionProps {
@@ -56,74 +56,80 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
   };
 
   return (
-    <section id="enquiry" className="py-20 bg-slate-900 text-white relative overflow-hidden">
-      {/* Subtle Glows */}
-      <div className="absolute top-1/2 left-0 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
+    <section id="contact" className="py-14 sm:py-16 bg-gradient-to-br from-[#06142b] via-[#081a36] to-[#050d1f] text-white relative overflow-hidden scroll-mt-16">
+      <div aria-hidden="true" className="absolute -top-24 left-0 w-[460px] h-[460px] bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none" />
+      <div aria-hidden="true" className="absolute -bottom-24 right-0 w-[420px] h-[420px] bg-amber-500/10 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-
-          {/* Left Column: Context & Direct Contact Details */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="text-xs font-mono tracking-wider uppercase text-cyan-400 font-semibold">
-              INSTITUTIONAL & CLINICAL ENQUIRIES
-            </div>
-
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
-              Request a Formal Quotation
+          {/* ── Left: heading + compact contact details ── */}
+          <div className="lg:col-span-5">
+            <div className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-cyan-300">Contact &amp; Quotation</div>
+            <h2 className="mt-2 text-2xl sm:text-[34px] font-black tracking-tight leading-[1.12] font-display">
+              Let&rsquo;s talk about your requirements<span className="text-amber-400">.</span>
             </h2>
-
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Whether you require individual replacement instruments, complete surgeon kits, or bulk operating theater sets for a hospital department, our team provides fast, itemized pricing.
+            <p className="mt-3 text-sm text-slate-400 leading-relaxed max-w-md">
+              Request a formal quotation or reach our team directly for demonstrations, catalogues and institutional supply.
             </p>
 
-            {/* Quick Contact Box */}
-            <div className="p-5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-4">
-              <div className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-                Immediate Quotation Assistance
-              </div>
-
-              <div className="space-y-3">
-                <a
-                  href={`tel:${BUSINESS_INFO.phone}`}
-                  className="flex items-center gap-3 text-sm text-slate-200 hover:text-white group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-cyan-400 border border-slate-800 group-hover:border-cyan-500/50">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="block text-[11px] text-slate-400">Direct Sales & Support</span>
-                    <strong className="font-mono text-cyan-400">{BUSINESS_INFO.displayPhone}</strong>
-                  </div>
+            {/* Contact list */}
+            <ul className="mt-6 divide-y divide-white/10 border-y border-white/10">
+              <li className="flex items-start gap-3 py-3">
+                <MapPin className="w-4 h-4 text-cyan-300 mt-0.5 shrink-0" />
+                <span className="text-[13px] leading-snug">
+                  <span className="text-slate-300 font-semibold">Raipur HQ</span>
+                  <span className="block text-slate-400 text-xs mt-0.5">{BUSINESS_INFO.headOffice}</span>
+                </span>
+              </li>
+              <li className="flex items-start gap-3 py-3">
+                <Building2 className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
+                <span className="text-[13px] leading-snug">
+                  <span className="text-slate-300 font-semibold">Bilaspur Branch</span>
+                  <span className="block text-slate-400 text-xs mt-0.5">{BUSINESS_INFO.branchOffice}</span>
+                </span>
+              </li>
+              <li className="grid grid-cols-2 gap-3 py-3">
+                <a href={`tel:${BUSINESS_INFO.phone}`} className="group flex items-start gap-3">
+                  <Phone className="w-4 h-4 text-cyan-300 mt-0.5 shrink-0" />
+                  <span className="leading-snug">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-slate-500">Sales &amp; Support</span>
+                    <span className="block font-mono text-[13px] font-bold text-white group-hover:text-cyan-300 transition-colors">{BUSINESS_INFO.displayPhone}</span>
+                  </span>
                 </a>
-
-                <a
-                  href={BUSINESS_INFO.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 text-sm text-slate-200 hover:text-white group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-950/60 flex items-center justify-center text-emerald-400 border border-emerald-900 group-hover:border-emerald-500/50">
-                    <MessageSquare className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="block text-[11px] text-slate-400">WhatsApp Enquiries</span>
-                    <span className="text-emerald-400 font-medium">Quick Chat & PDF Catalogs</span>
-                  </div>
+                <a href={`tel:+91${BUSINESS_INFO.officialPhone}`} className="group flex items-start gap-3">
+                  <Phone className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
+                  <span className="leading-snug">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-slate-500">Official Communication</span>
+                    <span className="block font-mono text-[13px] font-bold text-white group-hover:text-amber-300 transition-colors">{BUSINESS_INFO.officialDisplayPhone}</span>
+                  </span>
                 </a>
-              </div>
-            </div>
+              </li>
+              <li className="py-3">
+                <a href={`mailto:${BUSINESS_INFO.email}`} className="group flex items-center gap-3">
+                  <Mail className="w-4 h-4 text-cyan-300 shrink-0" />
+                  <span className="font-mono text-[13px] text-slate-200 group-hover:text-white transition-colors">{BUSINESS_INFO.email}</span>
+                </a>
+              </li>
+            </ul>
 
-            <div className="text-xs text-slate-400 space-y-1">
-              <p>✔ Tax invoices and formal institutional quotes provided.</p>
-              <p>✔ Pan-Chhattisgarh and national delivery fulfillment.</p>
+            {/* Actions */}
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <a href={BUSINESS_INFO.whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold transition-colors">
+                <MessageSquare className="w-4 h-4" /> WhatsApp
+              </a>
+              <a href={`tel:${BUSINESS_INFO.phone}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white hover:bg-cyan-50 text-slate-900 text-xs font-bold transition-colors">
+                <Phone className="w-4 h-4 text-cyan-700" /> Call Now
+              </a>
+              <a href={BUSINESS_INFO.mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-white text-xs font-bold transition-colors">
+                <Navigation className="w-4 h-4 text-amber-300" /> Get Directions
+              </a>
             </div>
           </div>
 
           {/* Right Column: Premium Form or Success State */}
-          <div className="lg:col-span-7">
-            <div className="bg-white text-slate-900 rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200">
+          <div id="enquiry" className="lg:col-span-7 scroll-mt-24">
+            <div className="relative bg-white text-slate-900 rounded-2xl p-5 sm:p-6 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.85)] ring-1 ring-white/20 overflow-hidden"><div aria-hidden="true" className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-400" />
 
               {submitted ? (
                 /* Success Screen */
@@ -186,7 +192,7 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
                 </div>
               ) : (
                 /* Enquiry Form */
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-3">
 
                   <div className="border-b border-slate-100 pb-3">
                     <h3 className="text-lg font-bold text-slate-900">
@@ -316,7 +322,7 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
                       Specific Requirements / Delivery Schedule
                     </label>
                     <textarea
-                      rows={3}
+                      rows={2}
                       name="message"
                       value={formData.message}
                       onChange={handleChange}
