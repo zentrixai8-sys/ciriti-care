@@ -104,18 +104,18 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
   const openEnquiry = () => (onEnquire ? onEnquire(product) : openSpecs());
 
   return (
-    <div className="mt-24 pt-14 border-t border-slate-200">
+    <div className="mt-16 pt-10 border-t border-slate-200">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-3">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-mono uppercase tracking-wider mb-3">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" />
             <span>Product Spotlight · Life Line Biz</span>
           </div>
-          <h3 className="text-2xl sm:text-4xl font-extrabold text-slate-900 font-display leading-tight">
+          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display leading-tight">
             Briovent R2 Turbine-Driven ICU Ventilator<span className="text-amber-500">.</span>
           </h3>
-          <p className="text-sm sm:text-base text-slate-600 mt-2">
+          <p className="text-sm text-slate-600 mt-1.5">
             Made in India &nbsp;·&nbsp; Adult | Pediatric | Neonatal &nbsp;·&nbsp; {product.specifications.grade}
           </p>
         </div>
@@ -138,7 +138,7 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
         <div className="relative bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* ── Left: 3D Product Stage ── */}
-            <div className="lg:col-span-5 spot3d-panel p-4 sm:p-6 flex flex-col">
+            <div className="lg:col-span-5 spot3d-panel p-4 sm:p-5 flex flex-col">
               <div
                 ref={stageRef}
                 className="spot3d-stage flex-1"
@@ -200,7 +200,7 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
               </div>
 
               {/* Thumbnails */}
-              <div className="mt-4 grid grid-cols-3 gap-3">
+              <div className="mt-3 grid grid-cols-3 gap-2.5">
                 {GALLERY.map((g, i) => (
                   <button
                     key={g.id}
@@ -210,7 +210,7 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
                     aria-label={`Show ${g.label}`}
                     aria-pressed={i === activeImage}
                   >
-                    <div className="h-16 sm:h-20 flex items-center justify-center overflow-hidden rounded-lg">
+                    <div className="h-11 sm:h-12 flex items-center justify-center overflow-hidden rounded-lg">
                       <img src={g.src} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                     </div>
                     <div className="mt-1.5 text-[10px] font-mono font-bold uppercase tracking-wider">{g.label}</div>
@@ -220,29 +220,31 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
             </div>
 
             {/* ── Right: Full Details ── */}
-            <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col">
+            <div className="lg:col-span-7 p-5 sm:p-6 lg:p-7 flex flex-col">
               <div className="inline-flex self-start items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 mb-4">
                 <Stethoscope className="w-3.5 h-3.5" />
                 <span>{product.category}</span>
               </div>
 
-              <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">{product.fullDescription}</p>
+              <p className="text-sm text-slate-600 leading-relaxed">{product.shortDescription}</p>
 
               {/* Key Stats as 3D tiles */}
-              <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {KEY_STATS.map(({ icon: Icon, value, label }) => (
-                  <div key={label} className="spot3d-stat">
-                    <div className="spot3d-stat-icon">
+                  <div key={label} className="spot3d-stat flex items-center gap-2.5 !px-3 !py-2.5">
+                    <div className="spot3d-stat-icon !mb-0 !w-8 !h-8 shrink-0">
                       <Icon className="w-4 h-4 text-white" />
                     </div>
-                    <div className="text-lg font-black text-slate-900 font-display leading-tight">{value}</div>
-                    <div className="text-[10px] font-mono uppercase tracking-wide text-slate-500 mt-0.5 leading-tight">{label}</div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-black text-slate-900 font-display leading-tight">{value}</div>
+                      <div className="text-[9.5px] font-mono uppercase tracking-wide text-slate-500 mt-0.5 leading-tight">{label}</div>
+                    </div>
                   </div>
                 ))}
               </div>
 
               {/* Tabs */}
-              <div className="mt-7">
+              <div className="mt-5">
                 <div className="flex gap-1 p-1 rounded-xl bg-slate-100 overflow-x-auto shadow-[inset_0_2px_4px_rgba(15,23,42,0.06)]" role="tablist">
                   {TABS.map((t) => (
                     <button
@@ -262,11 +264,11 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
                   ))}
                 </div>
 
-                <div key={activeTab} className="mt-4 min-h-[230px] spot3d-tab-panel">
+                <div key={activeTab} className="mt-3 min-h-[196px] spot3d-tab-panel">
                   {activeTab === 'features' && (
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
                       {product.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-[13px] text-slate-700 leading-snug">
+                        <li key={f} className="flex items-start gap-2 text-[12px] text-slate-700 leading-snug">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
                           <span>{f}</span>
                         </li>
@@ -304,11 +306,11 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
                   )}
 
                   {activeTab === 'specs' && (
-                    <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden shadow-[0_10px_24px_-14px_rgba(15,23,42,0.25)]">
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 rounded-xl border border-slate-200 overflow-hidden shadow-[0_10px_24px_-14px_rgba(15,23,42,0.25)] px-3 py-1">
                       {specRows.map((r) => (
-                        <div key={r.label} className="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-1 sm:gap-4 px-4 py-2.5 odd:bg-slate-50/70">
-                          <dt className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500 sm:pt-0.5">{r.label}</dt>
-                          <dd className="text-[13px] font-semibold text-slate-800">{r.value}</dd>
+                        <div key={r.label} className="py-1.5 border-b border-slate-100 last:border-b-0">
+                          <dt className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">{r.label}</dt>
+                          <dd className="text-[12px] font-semibold text-slate-800 leading-snug">{r.value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -330,7 +332,7 @@ export const BrioventSpotlight: React.FC<BrioventSpotlightProps> = ({ onViewDeta
               </div>
 
               {/* Actions */}
-              <div className="mt-6 pt-6 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+              <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
                 <button type="button" onClick={openEnquiry} className="spot3d-btn spot3d-btn--primary">
                   Get Quotation
                   <ArrowRight className="w-4 h-4" />

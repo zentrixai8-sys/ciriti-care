@@ -17,6 +17,7 @@ import {
 import { Instrument, BUSINESS_INFO } from '../data/instrumentsData';
 import { generateProductBrochurePDF, LeadCustomerInfo } from '../utils/brochurePdfGenerator';
 import { playDoctorMonitorBeep } from '../utils/surgicalAudio';
+import { lockScroll } from '../utils/smoothScroll';
 
 interface BrochureDownloadModalProps {
   product: Instrument | null;
@@ -62,16 +63,10 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
 
   // Reset state when opened with a new product
   useEffect(() => {
-    if (isOpen) {
-      setIsSuccess(false);
-      setFormErrors({});
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
+    if (!isOpen) return;
+    setIsSuccess(false);
+    setFormErrors({});
+    return lockScroll();
   }, [isOpen, product]);
 
   if (!isOpen || !product) return null;

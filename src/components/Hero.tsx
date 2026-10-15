@@ -9,6 +9,7 @@ import {
 import scissorsImg from '../assets/images/surgical_scissors_tc_1790249619939.jpg';
 import needleHolderImg from '../assets/images/needle_holder_tc_1790249639288.jpg';
 import forcepsImg from '../assets/images/tissue_forceps_adson_1790249663906.jpg';
+import { BrandLogo } from './BrandLogo';
 
 interface HeroProps {
   onOpenEnquiry: () => void;
@@ -351,70 +352,19 @@ export const Hero: React.FC<HeroProps> = ({
               className="hero-grand-brand l c flex flex-col items-start gap-4 sm:gap-5 select-none"
               style={{ ['--x' as any]: 62.6, ['--y' as any]: -170 }}
             >
-              {/* Emblem & ECG Wave Row */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.8, x: -25, filter: 'blur(10px)' }}
-                animate={{ opacity: 1, scale: 1, x: 0, filter: 'blur(0px)' }}
-                transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                className="flex items-center gap-3.5 sm:gap-5"
-              >
-                <div className="relative w-18 h-18 sm:w-22 sm:h-22 md:w-28 md:h-28 rounded-full overflow-hidden border-2 sm:border-3 border-white shadow-[0_0_35px_rgba(239,68,68,0.7)] ring-2 sm:ring-4 ring-red-500/40 p-0.5 sm:p-1 bg-white shrink-0 group hover:scale-105 transition-transform">
-                  <img
-                    src="/images/criti_care_emblem.jpg"
-                    alt="Criti Care Medical Equipments Official Logo"
-                    className="w-full h-full object-cover rounded-full"
-                  />
-                </div>
-                {/* Connected Glowing Red ECG Wave */}
-                <svg
-                  className="w-16 sm:w-24 md:w-32 h-10 sm:h-12 text-red-500 stroke-current fill-none stroke-[2.8] drop-shadow-[0_0_14px_rgba(239,68,68,0.85)] animate-pulse hidden sm:block -ml-2"
-                  viewBox="0 0 32 16"
-                >
-                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
-                </svg>
-              </motion.div>
-
-              {/* Big Prominent Name */}
+              {/* Official logo lockup (emblem, ECG line, name and tagline) */}
               <div className="flex flex-col">
-                <motion.h1
-                  initial={{ opacity: 0, y: 35, filter: 'blur(12px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.95, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-['Outfit'] font-black text-4xl sm:text-6xl md:text-7xl lg:text-[82px] tracking-tight leading-none text-white drop-shadow-[0_4px_30px_rgba(0,0,0,0.95)] flex items-baseline gap-3 sm:gap-4 flex-wrap"
-                >
-                  <motion.span
-                    initial={{ opacity: 0, x: -18 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.8, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]"
-                  >
-                    CRITI
-                  </motion.span>
-                  <motion.span
-                    initial={{ opacity: 0, x: 18 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.8, delay: 0.58, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-red-500 drop-shadow-[0_0_35px_rgba(239,68,68,0.85)] flex items-center"
-                  >
-                    CARE
-                    <span className="inline-block w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full bg-red-500 ml-2.5 sm:ml-3.5 shadow-[0_0_18px_#ef4444] animate-pulse" />
-                  </motion.span>
-                </motion.h1>
-
-                {/* Taglines (Exact visiting card match) */}
+                <h1 className="sr-only">Criti Care Medical Equipments - A Complete Healthcare Solutions</h1>
                 <motion.div
-                  initial={{ opacity: 0, y: 22, filter: 'blur(8px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.85, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-2 sm:mt-3"
+                  initial={{ opacity: 0, y: 30, scale: 0.96, filter: 'blur(12px)' }}
+                  animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+                  transition={{ duration: 1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <span className="font-mono text-xs sm:text-base md:text-xl tracking-[0.26em] text-red-400 uppercase font-black drop-shadow-md">
-                    MEDICAL EQUIPMENTS
-                  </span>
-                  <span className="text-slate-500 hidden sm:inline text-lg">·</span>
-                  <span className="text-xs sm:text-sm md:text-lg text-sky-400 font-semibold italic tracking-wide drop-shadow-sm">
-                    A Complete Healthcare Solutions
-                  </span>
+                  <BrandLogo
+                    variant="dark"
+                    eager
+                    className="w-[min(88vw,640px)] h-auto drop-shadow-[0_6px_30px_rgba(0,0,0,0.85)]"
+                  />
                 </motion.div>
 
                 <motion.div

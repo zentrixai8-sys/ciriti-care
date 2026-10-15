@@ -241,6 +241,8 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
             color: BG_TEXT_COLOR,
             fontSize: 'clamp(50px, 12vw, 190px)',
             userSelect: 'none',
+            // Recede the watermark while a product is in hover focus
+            opacity: hoveredIndex !== null && !isTouchDevice ? 0.35 : 1,
           }}
         >
           {backgroundText}
@@ -271,27 +273,43 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
           const shrinkFactor = dist === 1
             ? (SCALE_UP.sizeDecrement / 100) * 1.5
             : dist * (SCALE_UP.sizeDecrement / 100);
+          // Hover focus (desktop, gallery view): hovered product grows large, the rest recede
+          const canHoverFocus = !isZoomedIn && !still && !isTouchDevice;
+          const isHovered = canHoverFocus && hoveredIndex === index;
+          const hasHoverFocus = canHoverFocus && hoveredIndex !== null;
+          const hoverDist = hasHoverFocus ? index - (hoveredIndex as number) : 0;
+          const isReceding = hasHoverFocus && !isHovered;
+          const hoverScale = isMobile ? 1.35 : isTablet ? 1.45 : 1.62;
+
           const computedScale = isZoomedIn
             ? isSelected
               ? currentMaxScale
               : Math.max(0.14, currentMaxScale * (1 - shrinkFactor))
-            : 1;
+            : isHovered
+              ? hoverScale
+              : isReceding
+                ? 0.8
+                : 1;
 
           const computedX = isZoomedIn
             ? isSelected
               ? -currentCardW / 2
               : -currentCardW / 2 + (index - selectedIndex!) * (scaledWidth + zoomedGap)
-            : 0;
+            : isReceding
+              ? Math.sign(hoverDist) * (Math.abs(hoverDist) === 1 ? 52 : 34)
+              : 0;
 
-          const computedY = isZoomedIn ? -currentCardH / 2 : 0;
+          const computedY = isZoomedIn ? -currentCardH / 2 : isHovered ? -16 : 0;
 
           const computedOpacity = isZoomedIn
             ? isSelected
               ? 1
               : 0.18
-            : hoveredIndex !== null && hoveredIndex !== index
-              ? 0.4
+            : isReceding
+              ? 0.32
               : 1;
+
+          const computedFilter = isReceding ? 'blur(2.5px) grayscale(0.7)' : 'blur(0px) grayscale(0)';
 
           return (
             <motion.div
@@ -304,7 +322,7 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
                 transformOrigin: 'center center',
                 flexShrink: 0,
                 cursor: 'pointer',
-                zIndex: isSelected ? 25 : 5,
+                zIndex: isSelected ? 25 : isHovered ? 30 : 5,
                 background: 'transparent',
                 ...(isZoomedIn && { left: '50%', top: '50%' }),
               }}
@@ -313,13 +331,16 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
                 opacity: computedOpacity,
                 x: computedX,
                 y: computedY,
+                filter: computedFilter,
               }}
-              transition={{
-                duration: still ? 0 : SCALE_UP.time,
-                ease: SCALE_UP.easing,
-                opacity: isZoomedIn ? { duration: SCALE_UP.time } : { duration: 0 },
-              }}
-              whileHover={!isZoomedIn && !still ? { scale: 1.06 } : undefined}
+              transition={
+                still
+                  ? { duration: 0 }
+                  : isZoomedIn
+                    ? { duration: SCALE_UP.time, ease: SCALE_UP.easing }
+                    : { type: 'spring', stiffness: 220, damping: 24, mass: 0.9, opacity: { duration: 0.35 }, filter: { duration: 0.35 } }
+              }
+              whileHover={!isZoomedIn && !still && isTouchDevice ? { scale: 1.06 } : undefined}
               whileTap={!isZoomedIn && !still ? { scale: 0.95 } : undefined}
               drag={isZoomedIn && isSelected ? 'x' : false}
               dragConstraints={{ left: -120, right: 120 }}
@@ -342,6 +363,18 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
               onMouseLeave={() => setHoveredIndex(null)}
               className="relative flex items-center justify-center p-0 select-none"
             >
+              {/* Soft spotlight that fades in on hover */}
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[-18%] rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(closest-side, rgba(56,189,248,0.22), rgba(59,130,246,0.08) 55%, transparent 75%)',
+                }}
+                animate={{ opacity: isHovered ? 1 : 0, scale: isHovered ? 1 : 0.7 }}
+                transition={{ duration: still ? 0 : 0.4 }}
+              />
+
               {/* PURE CUTOUT IMAGE - 100% Transparent background, no card box, no border */}
               <img
                 src={activeCardImg}
@@ -349,13 +382,40 @@ export const ProductSlideshow: React.FC<ProductSlideshowProps> = ({
                 loading="lazy"
                 decoding="async"
                 draggable={false}
-                className="h-full w-full object-contain pointer-events-none transition-transform duration-300 drop-shadow-sm"
+                className="relative h-full w-full object-contain pointer-events-none transition-[filter] duration-300"
                 style={{
                   WebkitBackfaceVisibility: 'hidden',
                   backfaceVisibility: 'hidden',
                   transform: 'translateZ(0)',
+                  filter: isHovered
+                    ? 'drop-shadow(0 18px 18px rgba(15,23,42,0.28)) saturate(1.08) contrast(1.03)'
+                    : 'drop-shadow(0 1px 2px rgba(15,23,42,0.08))',
                 }}
               />
+
+              {/* Product name label under the focused product */}
+              <AnimatePresence>
+                {isHovered && (
+                  <motion.div
+                    key="hover-label"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.25, delay: 0.08 }}
+                    className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap text-center"
+                  >
+                    <div className="text-[6px] font-mono font-bold uppercase tracking-[0.2em] text-sky-600">
+                      {item.category}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] font-extrabold tracking-tight text-slate-900">
+                      {item.name}
+                    </div>
+                    <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-900 px-2 py-[3px] text-[6px] font-bold uppercase tracking-wider text-white">
+                      Click to explore <ArrowRight className="h-[7px] w-[7px]" />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           );
         })}

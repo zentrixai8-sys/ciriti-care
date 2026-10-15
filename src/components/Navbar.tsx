@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Phone, Menu, X, ArrowRight, ShoppingBag, UserRound } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   currentPage?: 'home' | 'products' | 'privacy' | 'login' | 'media-blog' | 'career';
@@ -97,44 +98,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="flex items-center gap-3 sm:gap-4 group cursor-pointer py-1"
             >
-              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
-              <div className="relative flex items-center shrink-0">
-                <div className="w-13 h-13 sm:w-16 sm:h-16 md:w-[68px] md:h-[68px] rounded-full overflow-hidden border-2 border-white shadow-[0_0_25px_rgba(239,68,68,0.65)] ring-2 ring-red-500/50 group-hover:scale-105 group-hover:shadow-[0_0_35px_rgba(239,68,68,0.85)] transition-all bg-white flex items-center justify-center p-0.5">
-                  <img
-                    src="/images/criti_care_emblem.jpg"
-                    alt="Criti Care Medical Equipments Official Logo"
-                    className="w-full h-full object-cover scale-105"
-                  />
-                </div>
-                {/* Connected ECG pulse line (exact match to official visiting card logo) */}
-                <svg
-                  className="w-8 sm:w-12 h-8 text-red-500 -ml-1.5 stroke-current fill-none stroke-[2.6] hidden sm:block drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse"
-                  viewBox="0 0 32 16"
-                >
-                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
-                </svg>
-              </div>
-
-              <div className="flex flex-col justify-center">
-                <div className="flex items-baseline gap-1.5 sm:gap-2 leading-none">
-                  <span className="font-['Outfit'] font-black text-2xl sm:text-3xl lg:text-[34px] tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                    CRITI
-                  </span>
-                  <span className="font-['Outfit'] font-black text-2xl sm:text-3xl lg:text-[34px] tracking-wider text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)] flex items-center">
-                    CARE
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 ml-1.5 shadow-[0_0_12px_#ef4444] animate-pulse" />
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 sm:mt-1.5">
-                  <span className="font-mono text-[9px] sm:text-[11px] lg:text-[12px] tracking-[0.24em] text-red-400 uppercase font-black drop-shadow-xs">
-                    MEDICAL EQUIPMENTS
-                  </span>
-                  <span className="text-slate-500 hidden md:inline xl:hidden 2xl:inline">·</span>
-                  <span className="text-[10px] sm:text-[12px] text-sky-400 font-semibold italic hidden sm:inline xl:hidden 2xl:inline tracking-wide drop-shadow-xs">
-                    A Complete Healthcare Solutions
-                  </span>
-                </div>
-              </div>
+              {/* Official logo lockup: emblem, ECG line, name and tagline */}
+              <BrandLogo
+                variant="dark"
+                eager
+                className="h-11 sm:h-14 lg:h-[60px] w-auto transition-transform duration-300 group-hover:scale-[1.03] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
+              />
             </a>
 
             {/* Desktop Navigation Links (Compact & Crisp) */}

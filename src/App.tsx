@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Lenis from 'lenis';
-import { setLenis, smoothScrollTo } from './utils/smoothScroll';
+import { setLenis, smoothScrollTo, lockScroll } from './utils/smoothScroll';
 import { Page, Route, currentUrl, readRoute, routeUrl } from './utils/router';
 import { applySeo } from './seo/applySeo';
 import { Navbar } from './components/Navbar';
@@ -211,16 +211,13 @@ export default function App() {
     };
   }, [currentPage]);
 
-  // Freeze the page behind any open modal or drawer (Lenis on desktop, overflow lock on touch devices)
+  // Freeze the page behind any open modal or drawer (Lenis on desktop, overflow lock on touch devices).
+  // Uses the shared lock counter, so it always releases when the overlay closes.
+  const isOverlayOpen = !!(selectedProduct || isTrayDrawerOpen || legalModalType);
   useEffect(() => {
-    const open = !!(selectedProduct || isTrayDrawerOpen || legalModalType);
-    if (lenisRef.current) {
-      if (open) lenisRef.current.stop();
-      else lenisRef.current.start();
-      return;
-    }
-    document.documentElement.style.overflow = open ? 'hidden' : '';
-  }, [selectedProduct, isTrayDrawerOpen, legalModalType]);
+    if (!isOverlayOpen) return;
+    return lockScroll();
+  }, [isOverlayOpen]);
 
   const handleOpenEnquiry = (productName?: string) => {
     if (productName) {
@@ -405,15 +402,13 @@ export default function App() {
       <FloatingWhatsApp />
 
 
-      {/* Product Detail Modal (for Homepage showcase) */}
-      {currentPage !== 'products' && (
-        <ProductDetailModal
-          product={selectedProduct}
-          initialTab={modalInitialTab}
-          onClose={() => setSelectedProduct(null)}
-          onEnquireNow={handleProductEnquiry}
-        />
-      )}
+      {/* Product Detail Modal: the single product modal for every page */}
+      <ProductDetailModal
+        product={selectedProduct}
+        initialTab={modalInitialTab}
+        onClose={() => setSelectedProduct(null)}
+        onEnquireNow={handleProductEnquiry}
+      />
 
       {/* Slide-Over Institutional Quote Tray Drawer */}
       <TrayDrawer

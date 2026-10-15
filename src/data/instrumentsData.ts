@@ -3,6 +3,8 @@ export interface Instrument {
   name: string;
   category: string;
   categoryId: string;
+  /** Extra category tabs this product should also appear under */
+  alsoInCategoryIds?: string[];
   shortDescription: string;
   fullDescription: string;
   features: string[];
@@ -353,16 +355,16 @@ export const CATEGORIES: Category[] = [
     id: "neonatal-nicu",
     name: "Neonatal & NICU Care",
     description: "Specialized infant life support, bubble CPAP workstations, microprocessor radiant warmers, and T-piece resuscitators.",
-    instrumentCount: 4,
-    featuredInstrument: "F&P 950 Bubble CPAP, Neopuff Resuscitator, Zeal Series 4000, BISTOS BT-350",
+    instrumentCount: 5,
+    featuredInstrument: "F&P 950 Bubble CPAP, F&P 850 Bubble CPAP, Neopuff Resuscitator, Zeal Series 4000, BISTOS BT-350",
     accent: "from-amber-600/20 to-rose-500/10"
   },
   {
     id: "patient-monitoring",
     name: "Patient Vital Signs & Telemetry",
     description: "Multi-parameter bedside vital signs monitors, arrhythmia telemetry, and compact triage monitoring stations.",
-    instrumentCount: 3,
-    featuredInstrument: "CONTEC CMS8000, Yonker YK-8000C, CONTEC CMS5100",
+    instrumentCount: 4,
+    featuredInstrument: "CONTEC CMS8000, Yonker YK-8000C, Yonker Modular Monitor, CONTEC CMS5100",
     accent: "from-emerald-600/20 to-blue-500/10"
   },
   {
@@ -542,6 +544,7 @@ export const PRODUCTS: Instrument[] = [
     name: "Fisher & Paykel F&P Airvo 3 High-Flow Nasal Therapy System",
     category: "High-Flow & Respiratory Care",
     categoryId: "respiratory-hfnc",
+    alsoInCategoryIds: ["neonatal-nicu"],
     shortDescription: "Next-generation high-flow nasal cannula (HFNC) system with integrated transport battery, interactive touchscreen, and continuous ROX index monitoring.",
     fullDescription: "The F&P Airvo 3 is Fisher & Paykel's latest flagship high-flow nasal therapy system engineered for adult and pediatric respiratory care across hospital emergency departments, ICUs, and post-operative wards. Equipped with an integrated lithium battery facilitating uninterrupted patient transport between clinical departments. Features an interactive touchscreen graphic interface with real-time ROX index calculation, integrated pulse oximetry (SpO2/PR), automated flow range delivery, and compatibility with Optiflow+ adult and Optiflow Junior 2 pediatric interfaces.",
     features: [
@@ -576,6 +579,7 @@ export const PRODUCTS: Instrument[] = [
     name: "Fisher & Paykel AIRVO 2 High-Flow Nasal Cannula System",
     category: "High-Flow & Respiratory Care",
     categoryId: "respiratory-hfnc",
+    alsoInCategoryIds: ["neonatal-nicu"],
     shortDescription: "World-renowned high-flow system with integrated flow generator delivering warmed, humidified respiratory gases up to 60 L/min.",
     fullDescription: "The Fisher & Paykel AIRVO 2 is the global benchmark for High-Flow Nasal Cannula (HFNC) therapy. Features an internal flow generator that delivers flows from 2 to 60 L/min without requiring high-pressure wall air supplies. Delivers respiratory gas warmed to 37°C, 34°C, or 31°C and saturated with water vapor (up to 44 mg/L) to match physiological airway conditions. Equipped with dual ultrasonic flow sensing, integrated oxygen percentage (FiO2) analyzer, and the patented AirSpiral heated breathing tube that virtually eliminates condensation rainout. Widely trusted for treating hypoxemic respiratory failure, post-extubation support, COPD, and pediatric respiratory distress.",
     features: [
@@ -677,6 +681,39 @@ export const PRODUCTS: Instrument[] = [
     featured: true,
     imageAlt: "Fisher & Paykel F&P 950 Bubble CPAP System in neonatal hospital setup",
     imageUrl: "/products/fp_950_bubble_cpap_system.jpg"
+  },
+  {
+    id: "fp-850-bubble-cpap-system",
+    name: "Fisher & Paykel F&P 850 System for Bubble CPAP Therapy",
+    category: "Neonatal & NICU Care",
+    categoryId: "neonatal-nicu",
+    shortDescription: "Complete neonatal bubble CPAP setup built around the F&P MR850 heated humidifier, with heated breathing circuit and water-column bubble pressure generator.",
+    fullDescription: "The Fisher & Paykel F&P 850 System for Bubble CPAP Therapy delivers continuous positive airway pressure to newborns using the proven MR850 heated respiratory humidifier. Gas from the flow source passes through the heated humidification chamber and the heated inspiratory circuit to the infant interface, while the expiratory limb ends in a graduated water-column bubble generator that sets the CPAP level. The bubbling column creates gentle pressure oscillations, and warm, humidified gas helps protect the delicate neonatal airway during non-invasive respiratory support.",
+    features: [
+      "Built on the F&P MR850 heated respiratory humidifier for warm, humidified gas delivery",
+      "Water-column bubble CPAP generator with graduated pressure-setting tube",
+      "Heated inspiratory breathing circuit to reduce condensation in the circuit",
+      "Humidification chamber with continuous water feed",
+      "Gentle bubbling pressure oscillations during non-invasive respiratory support",
+      "Infant patient interface for nasal CPAP delivery"
+    ],
+    specifications: {
+      material: "Medical-Grade Polymers & Heated Circuit Components",
+      finish: "Clinical White Humidifier with Blue Heated Circuit",
+      length: "Complete Bubble CPAP Set-Up: Humidifier, Circuit & Bubble Generator",
+      sterilization: "Single-Patient-Use Circuits & Interfaces",
+      grade: "Neonatal Non-Invasive Respiratory Support (NICU)",
+      jawType: "Infant Nasal CPAP Interface"
+    },
+    suitableFor: [
+      "Neonatal Intensive Care Units (NICU)",
+      "Premature & Newborn Infants Needing CPAP Support",
+      "Post-Extubation Respiratory Support",
+      "Special Care Newborn Units (SNCU)"
+    ],
+    featured: true,
+    imageAlt: "Fisher & Paykel F&P 850 bubble CPAP system with MR850 humidifier, heated circuit and bubble generator",
+    imageUrl: "/products/fp_850_bubble_cpap_system.jpg"
   },
   {
     id: "fp-neopuff-infant-resuscitator",
@@ -854,6 +891,40 @@ export const PRODUCTS: Instrument[] = [
     featured: true,
     imageAlt: "Yonker YK-8000C Multi-Parameter Patient Monitor display",
     imageUrl: "/products/yonker_yk8000c_monitor.jpg"
+  },
+  {
+    id: "yonker-modular-patient-monitor",
+    name: "Yonker Modular Multi-Parameter Patient Monitor",
+    category: "Patient Vital Signs & Telemetry",
+    categoryId: "patient-monitoring",
+    shortDescription: "Large-screen modular bedside monitor with ECG, SpO2, NIBP and dual temperature built in, plus a plug-in module bay for extra parameters.",
+    fullDescription: "The Yonker Modular Patient Monitor is a large-screen bedside monitor built for ICU, CCU and operating room use. ECG, SpO2, NIBP and dual-channel temperature connect directly on the front panel, while a plug-in module bay on the side lets hospitals add further parameters as clinical needs grow, without replacing the monitor. The wide display shows multiple live waveforms with large numeric values, and a rotary navigation knob with dedicated quick-keys keeps operation fast at the bedside. An integrated carry handle makes it easy to move between beds and trolleys.",
+    features: [
+      "Modular design: plug-in parameter module bay to expand monitoring as needs grow",
+      "Built-in ECG, SpO2, NIBP and dual-channel temperature (T1 / T2) inputs",
+      "Large high-contrast display with multiple simultaneous waveforms and large numerics",
+      "Rotary navigation knob with dedicated quick-keys for fast bedside operation",
+      "Colour-coded patient connectors for quick, error-free cable setup",
+      "Integrated carry handle for easy movement between beds and trolleys",
+      "Audio and visual alarm indication with adjustable parameter limits"
+    ],
+    specifications: {
+      material: "Medical-Grade ABS Housing with Integrated Carry Handle",
+      finish: "Clinical White & Grey Finish",
+      length: "Large Widescreen Display | Bedside, Trolley or Wall-Bracket Mounting",
+      sterilization: "Wipeable Surface Disinfection",
+      grade: "Modular Multi-Parameter Bedside Monitoring (ICU / CCU / OT)",
+      jawType: "ECG Cable, SpO2 Sensor, NIBP Cuff & Temperature Probes"
+    },
+    suitableFor: [
+      "Intensive Care Units (ICU / CCU)",
+      "Operating Rooms & Post-Anaesthesia Recovery",
+      "High Dependency Units (HDU)",
+      "Emergency & Critical Care Wards"
+    ],
+    featured: true,
+    imageAlt: "Yonker modular multi-parameter patient monitor with plug-in module",
+    imageUrl: "/products/yonker_modular_monitor.jpg"
   },
   {
     id: "contec-cms5100-patient-monitor",

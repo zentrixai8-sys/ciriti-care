@@ -25,22 +25,9 @@ import { BUSINESS_INFO } from '../data/instrumentsData';
 // Authentic Product Images for Blog Articles
 import brioventImg from '../assets/products/briovent_r2_icu_ventilator_real.webp';
 import petalLightImg from '../assets/products/surgical_led_ot_light_petal.png';
+import { RealMomentsGallery } from './RealMomentsGallery';
 import airvo3Img from '../assets/products/airvo3_device_real.png';
 import cventImg from '../assets/products/cardiolabs_cvent1200t_ventilator_real.png';
-
-export interface ExpoEvent {
-  id: string;
-  title: string;
-  category: 'Expos & Stalls' | 'Live Demos' | 'Conferences & Awards';
-  badge: string;
-  image: string;
-  location: string;
-  date: string;
-  attendees: string;
-  equipment: string;
-  highlights: string;
-  description: string;
-}
 
 export interface BlogPost {
   id: string;
@@ -60,93 +47,6 @@ export interface BlogPost {
     conclusion: string;
   };
 }
-
-const EXPO_EVENTS: ExpoEvent[] = [
-  {
-    id: 'medicall-pavilion',
-    title: 'Medicall Healthcare Expo — Criti Care Technology Pavilion',
-    category: 'Expos & Stalls',
-    badge: 'Flagship Expo Pavilion',
-    image: '/images/events/expo_pavilion_booth.jpg',
-    location: 'HITEX Exhibition Centre & Pragati Maidan',
-    date: 'August 2024',
-    attendees: '1,800+ Doctors & Hospital Directors',
-    equipment: 'Briovent R2 Turbine Ventilator, Contec M70, 5-Petal OT Light',
-    highlights: 'Official launch of next-generation critical care line with live interactive demonstration stalls.',
-    description:
-      'Criti Care presented its state-of-the-art exhibition pavilion at the premier national healthcare trade show. The stall featured live ICU workstations, touchscreen multi-parameter monitoring systems, and shadowless surgical lighting arrays. Hospital administrators, procurement directors, and chief intensivists experienced hands-on demonstrations of equipment responsiveness and OEM certifications.',
-  },
-  {
-    id: 'icu-ventilator-demo',
-    title: 'National Critical Care Summit — Live Ventilator Hands-on Workshop',
-    category: 'Live Demos',
-    badge: 'Intensive Care Workshop',
-    image: '/images/events/expo_ventilator_demo.jpg',
-    location: 'National Critical Care Conclave, New Delhi',
-    date: 'November 2024',
-    attendees: '350+ Intensivists & Anesthesiologists',
-    equipment: 'Briovent R2 & Cardiolabs C-Vent 1200T with Precision Test Lung',
-    highlights: 'Live waveform analysis, spontaneous breath triggers (<15ms), and leak compensation testing.',
-    description:
-      'A dedicated clinical engineering masterclass held alongside senior hospital intensivists. Criti Care technical specialists demonstrated real-time artificial lung simulation, showing how adaptive turbine blowers deliver up to 210 L/min instantaneous peak flow and maintain accurate tidal volumes during abrupt pulmonary compliance shifts.',
-  },
-  {
-    id: 'surgical-ot-showcase',
-    title: 'State Surgeons & Surgical Technology Conclave',
-    category: 'Expos & Stalls',
-    badge: 'Surgical Suite Live',
-    image: '/images/events/expo_ot_light_showcase.jpg',
-    location: 'Medical College Auditorium, Raipur & Central India',
-    date: 'January 2025',
-    attendees: '500+ General, Ortho & Neuro Surgeons',
-    equipment: '5-Petal Multi-Lens LED Surgical Light & Mindray Anesthesia Station',
-    highlights: '160,000 Lux deep-cavity illumination, cold optical matrix, and feather-touch arm balance.',
-    description:
-      'Attended by chief surgeons and operation theatre directors. Criti Care unveiled the 5-petal surgical LED light with adjustable color temperatures (3800K - 5000K) and integrated Endo luminescence mode. Surgeons personally tested the zero-drift counterbalanced suspension arms and optical shadow dilution across deep-cavity surgical models.',
-  },
-  {
-    id: 'medtech-summit-keynote',
-    title: 'MedTech Summit & Critical Care Conclave — Leadership Keynote',
-    category: 'Conferences & Awards',
-    badge: 'Keynote & Panel',
-    image: '/images/events/expo_medtech_summit_keynote.jpg',
-    location: 'National MedTech Expo Auditorium',
-    date: 'March 2025',
-    attendees: '1,200+ Healthcare Executives',
-    equipment: 'Central Monitoring Solutions, Smart ICU Workflows',
-    highlights: 'Panel discussion on "Zero-Downtime Biomedical Engineering in Tier-2 & Tier-3 Medical Institutions".',
-    description:
-      'Criti Care founders and technical leadership addressed medical delegates on the plenary stage. The session emphasized strategies for eliminating critical care equipment downtime through local calibration hubs, standby loaner machines, and rapid 24/7 engineer dispatch across Central India.',
-  },
-  {
-    id: 'nicu-pediatric-demo',
-    title: 'National Neonatal & Pediatric Care Expo',
-    category: 'Live Demos',
-    badge: 'Neonatology Showcase',
-    image: '/images/events/expo_nicu_pediatric.jpg',
-    location: 'Pediatric Critical Care Conclave',
-    date: 'May 2025',
-    attendees: '400+ Neonatologists & Pediatric Care Teams',
-    equipment: 'Infant Radiant Warmer, Neopuff Resuscitator, Bubble CPAP System',
-    highlights: 'Servo-controlled micro-temperature regulation and safe neonatal peak inspiratory pressures.',
-    description:
-      'Specialized hands-on workshop highlighting ultra-sensitive neonatal equipment. Specialists tested precision thermoregulation in infant warmers, heated bubble CPAP respiratory interfaces, and controlled resuscitation valves designed specifically for premature newborns and fragile pediatric cases.',
-  },
-  {
-    id: 'healthcare-expo-award',
-    title: 'Healthcare Expo Awards Gala 2024 — Distribution Excellence',
-    category: 'Conferences & Awards',
-    badge: 'Industry Recognition',
-    image: '/images/events/expo_award_ceremony.jpg',
-    location: 'Grand Convention Gala Pavilion',
-    date: 'December 2024',
-    attendees: '850+ Industry Dignitaries & Hospital Chains',
-    equipment: 'Biomedical Engineering & Institutional Supply Excellence',
-    highlights: 'Bestowed the "Excellence in Critical Care & Biomedical Distribution" trophy.',
-    description:
-      'At the annual Healthcare Expo Gala, Criti Care was honored with the prestigious crystal award for outstanding institutional supply integrity, prompt hospital calibration services, and unwavering commitment to patient safety across Chhattisgarh and adjacent states.',
-  },
-];
 
 const BLOG_POSTS: BlogPost[] = [
   {
@@ -267,7 +167,7 @@ const BLOG_POSTS: BlogPost[] = [
   },
 ];
 
-type FilterTab = 'all' | 'expos' | 'demos' | 'conferences' | 'articles';
+type FilterTab = 'all' | 'photos' | 'articles';
 
 interface MediaBlogPageProps {
   onBackToHome: () => void;
@@ -279,25 +179,7 @@ const EASE = [0.2, 0.8, 0.25, 1] as const;
 export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOpenEnquiry }) => {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedEvent, setSelectedEvent] = useState<ExpoEvent | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<BlogPost | null>(null);
-
-  // Filter events
-  const filteredEvents = EXPO_EVENTS.filter((ev) => {
-    const matchesTab =
-      activeTab === 'all' ||
-      (activeTab === 'expos' && ev.category === 'Expos & Stalls') ||
-      (activeTab === 'demos' && ev.category === 'Live Demos') ||
-      (activeTab === 'conferences' && ev.category === 'Conferences & Awards');
-
-    const matchesSearch =
-      !searchQuery ||
-      ev.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      ev.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      ev.equipment.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchesTab && matchesSearch;
-  });
 
   // Filter articles
   const filteredArticles = BLOG_POSTS.filter((post) => {
@@ -395,9 +277,7 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
             {[
               { id: 'all', label: 'All Highlights' },
-              { id: 'expos', label: 'Expos & Stalls' },
-              { id: 'demos', label: 'Live Clinical Demos' },
-              { id: 'conferences', label: 'Conferences & Awards' },
+              { id: 'photos', label: 'Event Photos' },
               { id: 'articles', label: 'Clinical Articles' },
             ].map((tab) => {
               const active = activeTab === tab.id;
@@ -423,7 +303,7 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search expo, city, equipment..."
+              placeholder="Search articles..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-colors"
@@ -444,101 +324,8 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
       {/* ── MAIN CONTENT ── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         
-        {/* 1. EXPO & EVENT PHOTO GALLERY SECTION */}
-        {(activeTab === 'all' || activeTab !== 'articles') && (
-          <div className="mb-20">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <div className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400">
-                  REAL-WORLD EVENTS &amp; HEALTHCARE EXHIBITIONS
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-white font-display mt-1">
-                  Healthcare Expo Photo Gallery ({filteredEvents.length})
-                </h2>
-              </div>
-              <span className="text-xs text-slate-400 font-mono hidden sm:inline">
-                Click any photo to inspect full details
-              </span>
-            </div>
-
-            {filteredEvents.length === 0 ? (
-              <div className="text-center py-16 bg-white/[0.02] border border-white/5 rounded-3xl">
-                <p className="text-slate-400 text-sm">No exhibition events found matching your search.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                {filteredEvents.map((ev, idx) => (
-                  <motion.div
-                    key={ev.id}
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: idx * 0.08, ease: EASE }}
-                    whileHover={{ y: -6 }}
-                    onClick={() => setSelectedEvent(ev)}
-                    className="group bg-white/[0.03] hover:bg-white/[0.06] rounded-3xl border border-white/10 hover:border-cyan-400/50 overflow-hidden transition-all duration-300 flex flex-col cursor-pointer shadow-lg hover:shadow-cyan-500/10"
-                  >
-                    {/* Event Photo with Hover Zoom */}
-                    <div className="relative aspect-[16/10] overflow-hidden bg-slate-900">
-                      <img
-                        src={ev.image}
-                        alt={ev.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        loading="lazy"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#050b18] via-transparent to-transparent opacity-80" />
-
-                      {/* Top Badges */}
-                      <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-950/80 border border-white/20 text-cyan-300 backdrop-blur-md">
-                          {ev.badge}
-                        </span>
-                        <div className="h-8 w-8 rounded-full bg-slate-950/70 border border-white/20 flex items-center justify-center text-white/80 group-hover:text-cyan-400 group-hover:bg-cyan-500/20 transition-colors backdrop-blur-md">
-                          <Maximize2 className="w-3.5 h-3.5" />
-                        </div>
-                      </div>
-
-                      {/* Date & Location Pill on Bottom of Image */}
-                      <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-[11px] font-mono text-slate-300">
-                        <span className="inline-flex items-center gap-1 bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-sm">
-                          <Calendar className="w-3 h-3 text-cyan-400" />
-                          <span>{ev.date}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-sm truncate max-w-[55%]">
-                          <MapPin className="w-3 h-3 text-teal-400 shrink-0" />
-                          <span className="truncate">{ev.location}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Card Content */}
-                    <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
-                      <div>
-                        <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-cyan-300 transition-colors leading-snug">
-                          {ev.title}
-                        </h3>
-
-                        <p className="mt-2.5 text-xs sm:text-sm text-slate-400 leading-relaxed line-clamp-2">
-                          {ev.highlights}
-                        </p>
-                      </div>
-
-                      <div className="mt-5 pt-3.5 border-t border-white/10 flex items-center justify-between text-xs font-mono text-slate-400 group-hover:text-cyan-400 transition-colors">
-                        <span className="flex items-center gap-1.5 truncate max-w-[70%]">
-                          <Users className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                          <span className="truncate">{ev.attendees}</span>
-                        </span>
-                        <span className="flex items-center gap-1 font-bold">
-                          <span>Details</span>
-                          <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {/* 0. REAL PHOTOS FROM EVENTS & HOSPITAL VISITS */}
+        {activeTab !== 'articles' && !searchQuery && <RealMomentsGallery />}
 
         {/* 2. CLINICAL ARTICLES & INSIGHTS SECTION */}
         {(activeTab === 'all' || activeTab === 'articles') && (
@@ -676,122 +463,6 @@ export const MediaBlogPage: React.FC<MediaBlogPageProps> = ({ onBackToHome, onOp
         </motion.div>
 
       </div>
-
-      {/* ── LIGHTBOX MODAL FOR EXPO EVENT PHOTO & DETAILS ── */}
-      <AnimatePresence>
-        {selectedEvent && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedEvent(null)}
-              className="fixed inset-0 bg-black/85 backdrop-blur-md"
-            />
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.3, ease: EASE }}
-              className="relative w-full max-w-4xl bg-slate-900 border border-white/20 rounded-3xl overflow-hidden shadow-2xl z-10 my-auto text-left"
-            >
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(null)}
-                className="absolute top-4 right-4 z-20 h-10 w-10 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center hover:bg-black/90 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              {/* High-Res Photo Banner */}
-              <div className="relative aspect-[16/9] max-h-[420px] w-full overflow-hidden bg-black">
-                <img
-                  src={selectedEvent.image}
-                  alt={selectedEvent.title}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-6 right-6">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-bold bg-cyan-500 text-slate-950 mb-2">
-                    {selectedEvent.badge}
-                  </span>
-                  <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-display leading-tight">
-                    {selectedEvent.title}
-                  </h3>
-                </div>
-              </div>
-
-              {/* Event Metadata & Details */}
-              <div className="p-6 sm:p-8">
-                {/* Info Pills */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/10 mb-6 font-mono text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase">Event Date</span>
-                    <span className="font-bold text-white flex items-center gap-1 mt-0.5">
-                      <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                      {selectedEvent.date}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase">Venue &amp; Location</span>
-                    <span className="font-bold text-white flex items-center gap-1 mt-0.5 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                      <span className="truncate">{selectedEvent.location}</span>
-                    </span>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <span className="text-slate-400 block text-[10px] uppercase">Delegates Present</span>
-                    <span className="font-bold text-cyan-300 flex items-center gap-1 mt-0.5">
-                      <Users className="w-3.5 h-3.5 text-cyan-400" />
-                      {selectedEvent.attendees}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400 mb-2">
-                    Equipment Showcased &amp; Live Demos
-                  </h4>
-                  <div className="p-3.5 rounded-xl bg-cyan-950/20 border border-cyan-400/20 text-xs sm:text-sm text-cyan-100 font-mono mb-6">
-                    {selectedEvent.equipment}
-                  </div>
-
-                  <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400 mb-2">
-                    Exhibition Summary &amp; Clinical Impact
-                  </h4>
-                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-                    {selectedEvent.description}
-                  </p>
-                </div>
-
-                {/* Bottom Modal Actions */}
-                <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div className="text-xs text-slate-400 font-mono">
-                    Official Criti Care Exhibition Archive
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const subj = `Inquiry regarding equipment from ${selectedEvent.title}`;
-                        setSelectedEvent(null);
-                        onOpenEnquiry(subj);
-                      }}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all cursor-pointer"
-                    >
-                      <span>Enquire About This Equipment</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       {/* ── MODAL FOR CLINICAL BLOG ARTICLE ── */}
       <AnimatePresence>

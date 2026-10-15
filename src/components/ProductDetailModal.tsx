@@ -17,6 +17,7 @@ import { InstrumentArtwork } from './InstrumentArtwork';
 import { playDoctorMonitorBeep, playSurgicalRatchetClick } from '../utils/surgicalAudio';
 import { BrochureDownloadModal } from './BrochureDownloadModal';
 import { downloadInstantBrochure } from '../utils/brochurePdfGenerator';
+import { lockScroll } from '../utils/smoothScroll';
 
 
 interface ProductDetailModalProps {
@@ -48,12 +49,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    if (product) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    if (!product) return;
+    const releaseScroll = lockScroll();
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      releaseScroll();
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [product, onClose]);

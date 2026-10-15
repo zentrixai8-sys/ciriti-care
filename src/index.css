@@ -2967,7 +2967,7 @@ html.pre .hero-dot {
   --ped: 62cqw;
   container-type: inline-size;
   position: relative;
-  min-height: 420px;
+  min-height: 360px;
   border-radius: 20px;
   overflow: hidden;
   perspective: 1100px;
@@ -2981,7 +2981,7 @@ html.pre .hero-dot {
 
 @media (min-width: 640px) {
   .spot3d-stage {
-    min-height: 520px;
+    min-height: 430px;
   }
 }
 
@@ -3388,6 +3388,240 @@ html.pre .hero-dot {
   .spot3d-chip,
   .spot3d-tab-panel,
   .spot3d-chip-dot::after {
+    animation: none !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   COMPANY PROFILE SECTION
+   ══════════════════════════════════════════════════════════════════════ */
+@property --cp-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes cp-rotate-angle {
+  to { --cp-angle: 360deg; }
+}
+
+/* Rotating gradient border around the hero card */
+.cp-spin-border {
+  background: conic-gradient(from var(--cp-angle), #fbbf24, #38bdf8 25%, #0f172a 40%, #0f172a 60%, #f59e0b 75%, #fbbf24);
+  animation: cp-rotate-angle 8s linear infinite;
+}
+
+/* Cursor spotlight inside the hero card */
+.cp-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(520px circle at var(--mx, 70%) var(--my, 20%), rgba(56, 189, 248, 0.14), transparent 60%);
+  transition: background 0.2s;
+}
+
+/* ECG trace drawing across the card */
+.cp-ecg {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: cp-ecg-draw 6s linear infinite;
+}
+
+@keyframes cp-ecg-draw {
+  to { stroke-dashoffset: -1400; }
+}
+
+.cp-pulse {
+  animation: cp-pulse 3s ease-in-out infinite;
+}
+
+@keyframes cp-pulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+/* Scrolling word band */
+.cp-marquee {
+  animation: cp-marquee 32s linear infinite;
+}
+
+@keyframes cp-marquee {
+  to { transform: translateX(calc(-50% - 1.25rem)); }
+}
+
+.cp-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(251, 191, 36, 0.9);
+}
+
+/* Partner orbit */
+.cp-orbit {
+  container-type: inline-size;
+}
+
+.cp-orbit-ring {
+  animation: cp-spin 48s linear infinite;
+}
+
+.cp-counter {
+  animation: cp-spin 48s linear infinite reverse;
+}
+
+.cp-orbit.is-paused .cp-orbit-ring,
+.cp-orbit.is-paused .cp-counter {
+  animation-play-state: paused;
+}
+
+@keyframes cp-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cp-orbit-glow {
+  background: conic-gradient(from var(--cp-angle), transparent 0deg, rgba(251, 191, 36, 0.35) 40deg, transparent 90deg);
+  animation: cp-rotate-angle 6s linear infinite;
+  mask-image: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);
+}
+
+/* Light sweep across the Fujifilm band */
+.cp-sheen {
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.22) 45%, transparent 60%);
+  background-size: 250% 100%;
+  animation: cp-sheen 5s ease-in-out infinite;
+}
+
+@keyframes cp-sheen {
+  0% { background-position: 150% 0; }
+  60%, 100% { background-position: -100% 0; }
+}
+
+/* Why-choose-us cards: border lights up with a rotating gradient on hover */
+.cp-glow-card {
+  background: #e2e8f0;
+  box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.35);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s;
+}
+
+.cp-glow-card:hover {
+  background: conic-gradient(from var(--cp-angle), #fbbf24, #f97316, #38bdf8, #fbbf24);
+  animation: cp-rotate-angle 3s linear infinite;
+  transform: translateY(-6px);
+  box-shadow: 0 26px 40px -20px rgba(245, 158, 11, 0.45);
+}
+
+/* Animated gradient text */
+.cp-gradient-text {
+  background: linear-gradient(90deg, #fbbf24, #fb923c, #38bdf8, #fbbf24);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cp-gradient-move 6s linear infinite;
+}
+
+@keyframes cp-gradient-move {
+  to { background-position: 300% 0; }
+}
+
+/* 3D visiting card */
+.cp-visiting-card {
+  transform: rotateX(var(--rx, 6deg)) rotateY(var(--ry, -12deg));
+  transform-style: preserve-3d;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s;
+  box-shadow:
+    0 50px 80px -40px rgba(6, 20, 43, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+
+.cp-visiting-card:hover {
+  box-shadow:
+    0 60px 90px -40px rgba(6, 20, 43, 0.95),
+    0 0 0 1px rgba(251, 191, 36, 0.35) inset;
+}
+
+.cp-holo {
+  pointer-events: none;
+  background:
+    radial-gradient(420px circle at var(--mx, 20%) var(--my, 10%), rgba(255, 255, 255, 0.14), transparent 55%),
+    linear-gradient(115deg, transparent 35%, rgba(251, 191, 36, 0.08) 45%, rgba(56, 189, 248, 0.08) 55%, transparent 65%);
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-spin-border,
+  .cp-ecg,
+  .cp-pulse,
+  .cp-marquee,
+  .cp-orbit-ring,
+  .cp-counter,
+  .cp-orbit-glow,
+  .cp-sheen,
+  .cp-glow-card:hover,
+  .cp-gradient-text {
+    animation: none !important;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   FOUNDER SPOTLIGHT
+   ══════════════════════════════════════════════════════════════════════ */
+.founder-card {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 3deg)) rotateY(var(--ry, -8deg));
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.founder-sheen {
+  background:
+    radial-gradient(380px circle at var(--mx, 30%) var(--my, 15%), rgba(255, 255, 255, 0.16), transparent 55%),
+    linear-gradient(115deg, transparent 40%, rgba(251, 191, 36, 0.08) 50%, transparent 60%);
+  mix-blend-mode: screen;
+}
+
+.founder-float {
+  will-change: transform;
+}
+
+.founder-float--a {
+  animation: founder-bob-a 6s ease-in-out infinite;
+}
+
+.founder-float--b {
+  animation: founder-bob-b 7s ease-in-out infinite;
+}
+
+@keyframes founder-bob-a {
+  0%, 100% { transform: translateZ(70px) translateY(0); }
+  50% { transform: translateZ(70px) translateY(-10px); }
+}
+
+@keyframes founder-bob-b {
+  0%, 100% { transform: translateZ(50px) translateY(0); }
+  50% { transform: translateZ(50px) translateY(8px); }
+}
+
+.founder-gold-text {
+  background: linear-gradient(100deg, #fde68a 0%, #f59e0b 30%, #fff7d6 50%, #f59e0b 70%, #fde68a 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: founder-gold 7s ease-in-out infinite;
+  filter: drop-shadow(0 6px 24px rgba(245, 158, 11, 0.25));
+}
+
+@keyframes founder-gold {
+  0%, 100% { background-position: 0% 0; }
+  50% { background-position: 100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .founder-float--a,
+  .founder-float--b,
+  .founder-gold-text {
     animation: none !important;
   }
 }

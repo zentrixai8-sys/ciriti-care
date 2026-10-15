@@ -16,12 +16,63 @@ export interface LeadCustomerInfo {
 }
 
 export function generateProductBrochurePDF(product: Instrument, customer: LeadCustomerInfo): void {
-  loadJsPDF()
-    .then((jsPDF) => buildBrochurePDF(jsPDF, product, customer))
+  Promise.all([loadJsPDF(), loadProductImage(product).catch(() => null)])
+    .then(([jsPDF, image]) => buildBrochurePDF(jsPDF, product, customer, image))
     .catch((err) => console.error('Brochure PDF could not be generated', err));
 }
 
-function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer: LeadCustomerInfo): void {
+interface BrochureImage {
+  data: string;
+  w: number;
+  h: number;
+}
+
+/**
+ * Loads the product photo for the brochure. Prefers the background-free cutout
+ * (/products/cutouts/<name>.webp) and falls back to the regular product photo.
+ * Drawn onto a white canvas and exported as JPEG, which jsPDF supports everywhere.
+ */
+function loadProductImage(product: Instrument): Promise<BrochureImage | null> {
+  if (typeof document === 'undefined' || !product.imageUrl) return Promise.resolve(null);
+  const base = (product.imageUrl.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
+  const candidates = [base ? `/products/cutouts/${base}.webp` : '', product.imageUrl].filter(Boolean);
+
+  const load = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+
+  return (async () => {
+    for (const src of candidates) {
+      try {
+        const img = await load(src);
+        const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return { data: canvas.toDataURL('image/jpeg', 0.9), w: canvas.width, h: canvas.height };
+      } catch {
+        // try the next candidate
+      }
+    }
+    return null;
+  })();
+}
+
+function buildBrochurePDF(
+  jsPDF: typeof jsPDFType,
+  product: Instrument,
+  customer: LeadCustomerInfo,
+  image: BrochureImage | null = null
+): void {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -117,8 +168,10 @@ function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer
   doc.setFontSize(8.5);
   doc.setTextColor(220, 38, 38);
   doc.text(`Category: ${product.category.toUpperCase()}`, 14, y);
+  // Plain ASCII only: the built-in PDF font has no star glyph (it garbled the spacing before)
+  y += 4.5;
   doc.setTextColor(16, 185, 129);
-  doc.text('★ ISO 13485 CERTIFIED | CE / AERB APPROVED | HOSPITAL PROVEN', 85, y);
+  doc.text('ISO 13485 CERTIFIED  |  CE / AERB APPROVED  |  HOSPITAL PROVEN', 14, y);
 
   // Clinical Overview
   y += 6;
@@ -131,13 +184,34 @@ function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer
   doc.setTextColor(7, 19, 38);
   doc.text('CLINICAL OVERVIEW & SYSTEM ARCHITECTURE', 14, y);
 
+  // Product photo panel on the right of the overview
+  const photoBox = { x: 140, y: y - 4, w: 56, h: 56 };
+  if (image) {
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(photoBox.x, photoBox.y, photoBox.w, photoBox.h, 2.5, 2.5, 'FD');
+    const pad = 3;
+    const fit = Math.min((photoBox.w - pad * 2) / image.w, (photoBox.h - pad * 2) / image.h);
+    const iw = image.w * fit;
+    const ih = image.h * fit;
+    doc.addImage(
+      image.data,
+      'JPEG',
+      photoBox.x + (photoBox.w - iw) / 2,
+      photoBox.y + (photoBox.h - ih) / 2,
+      iw,
+      ih
+    );
+  }
+
   y += 5;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
-  const splitDesc = doc.splitTextToSize(product.fullDescription || product.shortDescription, 182);
+  const splitDesc = doc.splitTextToSize(product.fullDescription || product.shortDescription, image ? 120 : 182);
   doc.text(splitDesc, 14, y);
   y += splitDesc.length * 4 + 3;
+  if (image) y = Math.max(y, photoBox.y + photoBox.h + 5);
 
   // Key Features
   doc.setFont('helvetica', 'bold');
@@ -151,6 +225,8 @@ function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer
   doc.setTextColor(51, 65, 85);
   (product.features || []).slice(0, 6).forEach((feat) => {
     const splitFeat = doc.splitTextToSize(`•  ${feat}`, 178);
+    // Leave room for the specification table and footer
+    if (y + splitFeat.length * 3.7 > 222) return;
     doc.text(splitFeat, 16, y);
     y += splitFeat.length * 3.7;
   });
@@ -193,7 +269,8 @@ function buildBrochurePDF(jsPDF: typeof jsPDFType, product: Instrument, customer
   doc.text('SUITABLE HOSPITAL DEPARTMENTS:', 14, y);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(2, 132, 199);
-  doc.text((product.suitableFor || []).join('  •  '), 68, y);
+  const splitSuitable = doc.splitTextToSize((product.suitableFor || []).join('  •  '), 128);
+  doc.text(splitSuitable, 68, y);
 
   // Footer Institutional Supply Bar
   doc.setFillColor(7, 19, 38);

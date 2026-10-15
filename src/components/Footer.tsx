@@ -1,6 +1,22 @@
 import React from 'react';
-import { Phone, MapPin, Mail, ArrowUpRight, ShieldCheck, Award, Building2, ChevronRight, Wrench, CheckCircle2 } from 'lucide-react';
+import {
+  Phone, MapPin, Mail, ArrowUpRight, ShieldCheck, Award, Building2, ChevronRight, Wrench, CheckCircle2,
+  Stethoscope, Activity, Wind, Waves, Baby, MonitorSmartphone, HeartPulse, Lightbulb,
+  Gauge, Users, Newspaper, Briefcase, FileText, Siren,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+// Icon for each equipment department shown in the footer
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  'icu-ventilators': Wind,
+  'respiratory-hfnc': Waves,
+  'neonatal-nicu': Baby,
+  'patient-monitoring': MonitorSmartphone,
+  'cardiac-ecg': HeartPulse,
+  'ot-surgical-systems': Lightbulb,
+};
 import { BUSINESS_INFO, CATEGORIES } from '../data/instrumentsData';
+import { BrandLogo } from './BrandLogo';
 
 interface FooterProps {
   onOpenPrivacy: () => void;
@@ -18,37 +34,46 @@ export const Footer: React.FC<FooterProps> = ({
   const currentYear = new Date().getFullYear();
 
 
-  const serviceOfferings = [
+  const serviceOfferings: { title: string; icon: LucideIcon; emergency?: boolean; action: () => void }[] = [
     {
       title: 'Biomedical Calibration & QA',
+      icon: Gauge,
       action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'Annual Maintenance (AMC / CMC)',
+      icon: Wrench,
       action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'OT & ICU Turnkey Setup',
+      icon: Building2,
       action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: 'Our Clients & Reviews',
+      icon: Users,
       action: () => onNavigate('home', 'clients-feedback'),
     },
     {
       title: 'Media, Expos & Clinical Blog',
+      icon: Newspaper,
       action: () => onNavigate('media-blog'),
     },
     {
       title: 'Careers & Life at Criti Care',
+      icon: Briefcase,
       action: () => onNavigate('career'),
     },
     {
       title: 'Institutional Quotation',
+      icon: FileText,
       action: () => onNavigate('home', 'enquiry'),
     },
     {
       title: '24/7 Clinical Emergency Support',
+      icon: Siren,
+      emergency: true,
       action: () => {
         window.open(`tel:${BUSINESS_INFO.phone}`, '_self');
       },
@@ -73,10 +98,10 @@ export const Footer: React.FC<FooterProps> = ({
 
       {/* Main Footer Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 sm:pb-20">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-6">
 
           {/* ── COL 1: Company Profile & Credentials (Cols 4) ── */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="lg:col-span-3 space-y-4">
             {/* Brand Logo & Official Emblem with ECG Pulse */}
             <a
               href="#home"
@@ -86,44 +111,11 @@ export const Footer: React.FC<FooterProps> = ({
               }}
               className="flex items-center gap-3 group cursor-pointer inline-flex"
             >
-              {/* Official Visiting Card "Cc" Red Emblem with ECG Pulse */}
-              <div className="relative flex items-center shrink-0">
-                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white shadow-[0_0_20px_rgba(239,68,68,0.65)] ring-2 ring-red-500/50 group-hover:scale-105 group-hover:shadow-[0_0_30px_rgba(239,68,68,0.85)] transition-all bg-white flex items-center justify-center p-0.5">
-                  <img
-                    src="/images/criti_care_emblem.jpg"
-                    alt="Criti Care Medical Equipments Official Logo"
-                    className="w-full h-full object-cover scale-105"
-                  />
-                </div>
-                {/* Connected ECG pulse line (exact match to official logo) */}
-                <svg
-                  className="w-9 h-7 text-red-500 -ml-1 stroke-current fill-none stroke-[2.6] drop-shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse"
-                  viewBox="0 0 32 16"
-                >
-                  <path d="M0 8h6l3-7 4 15 4-11 3 5 3-2h9" />
-                </svg>
-              </div>
-
-              <div className="flex flex-col justify-center">
-                <div className="flex items-baseline gap-1.5 leading-none">
-                  <span className="font-['Outfit'] font-black text-2xl tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                    CRITI
-                  </span>
-                  <span className="font-['Outfit'] font-black text-2xl tracking-wider text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)] flex items-center">
-                    CARE
-                    <span className="inline-block w-2 h-2 rounded-full bg-red-500 ml-1.5 shadow-[0_0_10px_#ef4444] animate-pulse" />
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
-                  <span className="font-mono text-[9px] tracking-[0.2em] text-red-400 uppercase font-black drop-shadow-xs">
-                    MEDICAL EQUIPMENTS
-                  </span>
-                  <span className="text-slate-500">·</span>
-                  <span className="text-[10px] text-sky-400 font-semibold italic tracking-wide drop-shadow-xs">
-                    A Complete Healthcare Solutions
-                  </span>
-                </div>
-              </div>
+              {/* Official logo lockup */}
+              <BrandLogo
+                variant="dark"
+                className="h-14 sm:h-16 w-auto transition-transform duration-300 group-hover:scale-[1.03]"
+              />
             </a>
 
             <p className="text-xs text-slate-300 leading-relaxed">
@@ -155,44 +147,107 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* ── COL 2: Clinical Solutions / Portfolios (Cols 3) ── */}
-          <div className="lg:col-span-3 space-y-3.5">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold flex items-center gap-1.5">
-              <span>Clinical Solutions</span>
-            </h4>
-            <div className="flex flex-col space-y-2 text-xs text-slate-300">
-              {CATEGORIES.slice(0, 6).map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => onSelectCategory(cat.id)}
-                  className="group flex items-center justify-between text-left text-slate-300 hover:text-cyan-400 transition-colors py-1 border-b border-slate-900/80 cursor-pointer"
-                >
-                  <span className="truncate group-hover:translate-x-1 transition-transform">
-                    {cat.name}
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-cyan-400 transition-colors shrink-0" />
-                </button>
-              ))}
+          <div className="lg:col-span-3">
+            <div className="footer-panel group/panel relative h-full rounded-2xl p-[1px] bg-gradient-to-b from-amber-400/50 via-slate-800/60 to-slate-900/30">
+              <div className="relative h-full rounded-[15px] bg-gradient-to-b from-[#0d1a33] to-[#070f20] p-4 sm:p-5 overflow-hidden">
+                <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 w-40 h-40 rounded-full bg-amber-400/10 blur-3xl" />
+                <div className="relative flex items-center gap-3 mb-4">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(245,158,11,0.6)]">
+                    <Stethoscope className="w-4.5 h-4.5 text-slate-950" />
+                  </div>
+                  <div>
+                    <h4 className="text-[13px] font-mono uppercase tracking-[0.16em] text-amber-300 font-bold leading-none">
+                      Clinical Solutions
+                    </h4>
+                    <p className="mt-1 text-[10.5px] text-slate-500">Browse equipment by department</p>
+                  </div>
+                </div>
+
+                <div className="relative flex flex-col gap-1">
+                  {CATEGORIES.slice(0, 6).map((cat, i) => {
+                    const Icon = CATEGORY_ICONS[cat.id] ?? Activity;
+                    return (
+                      <button
+                        key={cat.id}
+                        onClick={() => onSelectCategory(cat.id)}
+                        className="footer-link group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-left cursor-pointer overflow-hidden"
+                      >
+                        <span className="footer-link-bg absolute inset-0 rounded-xl bg-gradient-to-r from-amber-400/15 via-amber-400/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-0 w-[3px] rounded-full bg-amber-400 group-hover:h-6 transition-all duration-300" />
+                        <span className="relative w-7 h-7 rounded-lg bg-slate-800/80 border border-slate-700/70 flex items-center justify-center shrink-0 text-slate-400 group-hover:text-amber-300 group-hover:border-amber-400/50 group-hover:bg-amber-400/10 transition-colors">
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="relative flex-1 text-[13px] leading-snug text-slate-300 group-hover:text-white transition-colors">
+                          {cat.name}
+                        </span>
+                        <span className="relative text-[10px] font-mono text-slate-600 group-hover:hidden">
+                          {String(i + 1).padStart(2, '0')}
+                        </span>
+                        <ChevronRight className="relative w-4 h-4 text-amber-400 hidden group-hover:block shrink-0 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
           {/* ── COL 3: Hospital Services & Support (Cols 2) ── */}
-          <div className="lg:col-span-2 space-y-3.5">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-slate-200 font-bold flex items-center gap-1.5">
-              <span>Hospital Services</span>
-            </h4>
-            <div className="flex flex-col space-y-2 text-xs text-slate-300">
-              {serviceOfferings.map((service, index) => (
-                <button
-                  key={index}
-                  onClick={service.action}
-                  className="group flex items-center justify-between text-left text-slate-400 hover:text-white transition-colors py-1 border-b border-slate-900/80 cursor-pointer"
-                >
-                  <span className="truncate group-hover:translate-x-1 transition-transform">
-                    {service.title}
-                  </span>
-                  <ArrowUpRight className="w-3 h-3 text-slate-600 group-hover:text-amber-400 transition-colors shrink-0" />
-                </button>
-              ))}
+          <div className="lg:col-span-3">
+            <div className="relative h-full rounded-2xl p-[1px] bg-gradient-to-b from-cyan-400/50 via-slate-800/60 to-slate-900/30">
+              <div className="relative h-full rounded-[15px] bg-gradient-to-b from-[#0b1a30] to-[#070f20] p-4 overflow-hidden">
+                <div aria-hidden="true" className="pointer-events-none absolute -top-16 -left-16 w-40 h-40 rounded-full bg-cyan-400/10 blur-3xl" />
+                <div className="relative flex items-center gap-3 mb-4">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(34,211,238,0.55)]">
+                    <Wrench className="w-4.5 h-4.5 text-slate-950" />
+                  </div>
+                  <div>
+                    <h4 className="text-[13px] font-mono uppercase tracking-[0.16em] text-cyan-300 font-bold leading-none">
+                      Hospital Services
+                    </h4>
+                    <p className="mt-1 text-[10.5px] text-slate-500">Support, service &amp; more</p>
+                  </div>
+                </div>
+
+                <div className="relative flex flex-col gap-1">
+                  {serviceOfferings.map((service) => {
+                    const Icon = service.icon;
+                    if (service.emergency) {
+                      return (
+                        <button
+                          key={service.title}
+                          onClick={service.action}
+                          className="group relative mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 shadow-[0_10px_24px_-10px_rgba(225,29,72,0.8)] transition-all"
+                        >
+                          <span className="relative flex w-7 h-7 items-center justify-center rounded-lg bg-white/15 shrink-0">
+                            <span className="absolute inset-0 rounded-lg bg-white/30 animate-ping" />
+                            <Icon className="relative w-3.5 h-3.5 text-white" />
+                          </span>
+                          <span className="flex-1 text-[13px] font-bold leading-snug text-white">{service.title}</span>
+                          <Phone className="w-3.5 h-3.5 text-white/90 shrink-0" />
+                        </button>
+                      );
+                    }
+                    return (
+                      <button
+                        key={service.title}
+                        onClick={service.action}
+                        className="group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-left cursor-pointer overflow-hidden"
+                      >
+                        <span className="absolute inset-0 rounded-xl bg-gradient-to-r from-cyan-400/15 via-cyan-400/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-0 w-[3px] rounded-full bg-cyan-400 group-hover:h-6 transition-all duration-300" />
+                        <span className="relative w-7 h-7 rounded-lg bg-slate-800/80 border border-slate-700/70 flex items-center justify-center shrink-0 text-slate-400 group-hover:text-cyan-300 group-hover:border-cyan-400/50 group-hover:bg-cyan-400/10 transition-colors">
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="relative flex-1 text-[13px] leading-snug text-slate-300 group-hover:text-white transition-colors">
+                          {service.title}
+                        </span>
+                        <ArrowUpRight className="relative w-3.5 h-3.5 text-slate-600 group-hover:text-cyan-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
