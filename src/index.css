@@ -513,7 +513,7 @@
   object-fit: cover;
   object-position: 50% 50%;
   z-index: 0;
-  filter: brightness(1.006) saturate(0.965);
+  filter: brightness(1.24) saturate(1.02);
   transform: scale(1.002);
 }
 
@@ -526,7 +526,7 @@
 .hero-stage .hero-tint {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 35%, rgba(4, 12, 24, 0.45) 0%, rgba(2, 6, 18, 0.82) 65%, rgba(2, 6, 18, 0.96) 100%);
+  background: radial-gradient(ellipse at 50% 35%, rgba(4, 12, 24, 0.1) 0%, rgba(2, 6, 18, 0.32) 65%, rgba(2, 6, 18, 0.52) 100%);
   z-index: 1;
   pointer-events: none;
 }

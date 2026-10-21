@@ -363,7 +363,7 @@ export const Hero: React.FC<HeroProps> = ({
                   <BrandLogo
                     variant="dark"
                     eager
-                    className="w-[min(88vw,640px)] h-auto drop-shadow-[0_6px_30px_rgba(0,0,0,0.85)]"
+                    className="w-[min(88vw,640px)] h-auto [filter:drop-shadow(0_3px_14px_rgba(0,0,0,0.92))_drop-shadow(0_6px_44px_rgba(0,0,0,0.78))_drop-shadow(0_0_90px_rgba(2,8,20,0.6))]"
                   />
                 </motion.div>
 

@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Server env (contains secrets) — keep out of git
+.env
+.env.*
+!.env.example
+.vercel
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

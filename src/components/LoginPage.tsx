@@ -2,11 +2,30 @@ import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
+import { ErpApp } from './erp/ErpApp';
+import type { ErpUser } from './erp/erpApi';
 
-// Client login page — UI only for now. Accounts aren't connected to a backend yet, so the form
-// validates input and then explains that online login is coming soon (nothing is stored or sent).
+const SESSION_KEY = 'criticare.user';
+
+// Read any saved session so a page refresh keeps the user inside the ERP.
+function readSession(): ErpUser | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as ErpUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Client login page. The form validates input and authenticates against the separate backend
+// API (Express + MongoDB) at `${VITE_API_URL}/api/login`. On success the session is kept in
+// localStorage; the "Forgot password?" / "need help" notice points clients to our team for
+// anything the portal can't do yet.
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
+
+// Backend base URL — set VITE_API_URL in .env. Empty value falls back to same-origin "/api".
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 const PERKS = [
   { icon: ClipboardList, title: 'Track your quotations', text: 'See every RFQ and its status in one place.' },
@@ -26,6 +45,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [welcomeName, setWelcomeName] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState<ErpUser | null>(() => readSession());
+
+  const handleLogout = () => {
+    try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+    setAuthUser(null);
+    setWelcomeName(null);
+    setEmail('');
+    setPassword('');
+  };
 
   const fadeUp = (delay: number) => ({
     initial: still ? false : { opacity: 0, y: 24 },
@@ -33,20 +64,51 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
     transition: { duration: 0.8, ease: EASE, delay },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError('');
     const next: typeof errors = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = 'Please enter a valid email address';
     if (!password) next.password = 'Please enter your password';
     setErrors(next);
-    if (Object.keys(next).length === 0) {
-      setSubmitted(true);
-      setPassword(''); // never keep the password around
+    if (Object.keys(next).length > 0) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data?.ok) {
+        // Keep a lightweight session; never store the password.
+        try {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
+        } catch {
+          /* storage may be unavailable (private mode) — login still succeeds */
+        }
+        setWelcomeName(data.user?.name || data.user?.email || 'there');
+        setPassword('');
+        setAuthUser(data.user as ErpUser); // enter the ERP
+      } else {
+        setApiError(data?.error || 'Invalid email or password');
+      }
+    } catch {
+      setApiError('Could not reach the server. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
   const inputBase =
     'w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-4';
+
+  // Once logged in, replace the whole page with the ERP admin app.
+  if (authUser) {
+    return <ErpApp user={authUser} onLogout={handleLogout} />;
+  }
 
   return (
     <section className="relative isolate flex min-h-screen items-center overflow-hidden bg-[#050b18] pb-16 pt-32 sm:pt-36">
@@ -195,17 +257,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
               Keep me signed in
             </label>
 
+            {apiError && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600">
+                {apiError}
+              </p>
+            )}
+
             <motion.button
               type="submit"
-              whileTap={still ? undefined : { scale: 0.98 }}
-              className="w-full cursor-pointer rounded-xl bg-amber-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-colors hover:bg-amber-400"
+              disabled={loading}
+              whileTap={still || loading ? undefined : { scale: 0.98 }}
+              className="w-full cursor-pointer rounded-xl bg-amber-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Log in
+              {loading ? 'Logging in…' : 'Log in'}
             </motion.button>
           </form>
 
-          {/* Honest notice: accounts aren't live yet */}
-          {submitted && (
+          {/* Success: authenticated against MongoDB */}
+          {welcomeName && (
+            <motion.div
+              role="status"
+              initial={still ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE }}
+              className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-700"
+            >
+              <p className="font-semibold text-slate-900">Welcome back, {welcomeName}.</p>
+              <p className="mt-1">You&rsquo;re signed in. The client portal dashboard is being rolled out shortly.</p>
+            </motion.div>
+          )}
+
+          {/* Password help: self-service reset isn't live yet, so point clients to our team */}
+          {submitted && !welcomeName && (
             <motion.div
               role="status"
               initial={still ? false : { opacity: 0, y: 8 }}
@@ -213,9 +296,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
               transition={{ duration: 0.4, ease: EASE }}
               className="mt-5 rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm text-slate-700"
             >
-              <p className="font-semibold text-slate-900">Online login is coming soon.</p>
+              <p className="font-semibold text-slate-900">Need help signing in?</p>
               <p className="mt-1">
-                Client accounts aren&rsquo;t live yet. For quotations, order status or service requests, reach our team directly:
+                Self-service password reset isn&rsquo;t live yet. To reset your password or for quotations, order status or
+                service requests, reach our team directly:
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <a

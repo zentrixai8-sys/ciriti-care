@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Send, CheckCircle2, Phone, MessageSquare, Building2, User, Mail, Hash, FileQuestion, MapPin, Navigation } from 'lucide-react';
 import { BUSINESS_INFO, PRODUCTS } from '../data/instrumentsData';
 
+// Backend base URL — set VITE_API_URL in .env. Empty value falls back to same-origin "/api".
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
 interface CustomerEnquirySectionProps {
   initialProductName?: string;
 }
@@ -21,23 +24,46 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
 
   const [submitted, setSubmitted] = useState(false);
   const [quoteReference, setQuoteReference] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.phone) return;
 
+    setSubmitError('');
+    setSubmitting(true);
+
     // Generate B2B reference
     const ref = `CC-RFQ-${Math.floor(100000 + Math.random() * 900000)}`;
-    setQuoteReference(ref);
-    setSubmitted(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/enquiry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, reference: ref }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        setSubmitError(data?.error || 'Could not submit your enquiry. Please try again or reach us on WhatsApp.');
+        return;
+      }
+      setQuoteReference(ref);
+      setSubmitted(true);
+    } catch {
+      setSubmitError('Could not reach the server. Please try again or reach us on WhatsApp.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
     setSubmitted(false);
+    setSubmitError('');
     setFormData({
       name: '',
       organization: '',
@@ -333,12 +359,18 @@ export const CustomerEnquirySection: React.FC<CustomerEnquirySectionProps> = ({
 
                   {/* Submit Button */}
                   <div className="pt-2">
+                    {submitError && (
+                      <p role="alert" className="mb-2 text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                        {submitError}
+                      </p>
+                    )}
                     <button
                       type="submit"
-                      className="w-full flex items-center justify-center gap-2 py-3 px-6 text-sm font-semibold text-white bg-slate-900 hover:bg-cyan-700 rounded-lg shadow-sm transition-all hover:shadow-md cursor-pointer"
+                      disabled={submitting}
+                      className="w-full flex items-center justify-center gap-2 py-3 px-6 text-sm font-semibold text-white bg-slate-900 hover:bg-cyan-700 rounded-lg shadow-sm transition-all hover:shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <Send className="w-4 h-4" />
-                      <span>Send Enquiry</span>
+                      <span>{submitting ? 'Sending…' : 'Send Enquiry'}</span>
                     </button>
                   </div>
 
