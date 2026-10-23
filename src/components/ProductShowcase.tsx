@@ -260,72 +260,6 @@ const DISCOVER_ITEMS: DiscoverItem[] = [
     specsPreview: ['Double Dome LED Optics', 'Shadowless Deep Cavity', 'Endo Ambient Mode'],
   },
   {
-    id: 'disc-sumit-camera',
-    productId: 'sumit-full-hd-wireless-endoscopy-camera',
-    categoryId: 'ot-surgical-systems',
-    name: 'Sumit Wireless Endoscopy',
-    subtitle: 'Full HD Wireless Medical Endoscopy Camera System',
-    image: sumitCamImg,
-    tag: 'Endoscopy Optics',
-    primaryMetric: { label: 'Resolution', value: '1080p Full HD' },
-    specsPreview: ['High-Sensitivity CMOS Sensor', 'Wireless Video Transmitter', 'Universal C-Mount Coupler'],
-  },
-  {
-    id: 'disc-ot-suite',
-    productId: 'robotic-integrated-ot-suite',
-    categoryId: 'ot-surgical-systems',
-    name: 'Smart Robotic OT Suite',
-    subtitle: 'Integrated Modular Operating Room & Robotic Arms',
-    image: otSuiteImg,
-    tag: 'Robotic Surgery',
-    primaryMetric: { label: 'Cleanroom', value: 'ISO Class 5' },
-    specsPreview: ['Robotic Articulated Arms', 'Ceiling Laminar Airflow', 'Antimicrobial Glass Walls'],
-  },
-  {
-    id: 'disc-endoscopy',
-    productId: 'video-endoscopy-ultrasound-tower',
-    categoryId: 'ot-surgical-systems',
-    name: 'Video Endoscopy Tower',
-    subtitle: 'Complete Clinical GI & Endosonography Tower System',
-    image: endoscopyImg,
-    tag: 'Endoscopy & EUS',
-    primaryMetric: { label: 'Optics', value: 'Full HD & Xenon' },
-    specsPreview: ['EUS Ultrasound Processor', '300W Xenon Cold Light', '4-Tier Medical Trolley'],
-  },
-  {
-    id: 'disc-ultrasound',
-    productId: 'acuson-automated-breast-ultrasound',
-    categoryId: 'ot-surgical-systems',
-    name: 'Siemens ACUSON S2000',
-    subtitle: 'Automated 3D Volume Breast Ultrasound Workstation',
-    image: ultrasoundImg,
-    tag: 'Radiology 3D',
-    primaryMetric: { label: 'Acuity', value: '3D Volumetric' },
-    specsPreview: ['15.4 cm Widefield Transducer', 'Coronal Plane MPR', 'Articulated Balance Arm'],
-  },
-  {
-    id: 'disc-cath-lab',
-    productId: 'hybrid-cath-lab-carm-suite',
-    categoryId: 'ot-surgical-systems',
-    name: 'Hybrid Cath Lab Suite',
-    subtitle: 'Robotic C-Arm Interventional Fluoroscopy & Angiography',
-    image: cathLabImg,
-    tag: 'Cath Lab',
-    primaryMetric: { label: 'Imaging', value: 'High-Speed DSA' },
-    specsPreview: ['Ceiling Robotic C-Arm', 'Carbon Fiber Float Table', 'Integrated OR Pendants'],
-  },
-  {
-    id: 'disc-c-arm',
-    productId: 'mobile-carm-surgical-suite',
-    categoryId: 'ot-surgical-systems',
-    name: 'Mobile Surgical C-Arm',
-    subtitle: 'High-Frequency Fluoroscopy & Trauma OT Workstation',
-    image: cArmImg,
-    tag: 'Trauma & Ortho',
-    primaryMetric: { label: 'Generator', value: '40kHz Pulsed' },
-    specsPreview: ['130° Orbital Rotation', 'Dual Anti-Glare Medical LCDs', 'Laser Target Pointer'],
-  },
-  {
     id: 'disc-pump',
     productId: 'plenumtek-pt-volux-infusion-pump',
     categoryId: 'infusion-biomedical',
@@ -503,7 +437,7 @@ export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
                 <span>CORE SURGICAL ARSENAL &amp; 3D SYSTEMS ({DISCOVER_ITEMS.length} CERTIFIED SYSTEMS)</span>
               </div>
               <h2 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight text-slate-900 font-display">
-                DISCOVER OUR SURGICAL INSTRUMENTS<span className="text-amber-400">.</span>
+                OUR RANGE OF PRODUCTS<span className="text-amber-400">.</span>
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
                 From micro-vascular scissors to robotic OT suites, 4K endoscopy towers, and DIN sterilization containers — click any product below to inspect full clinical details or download official PDF brochures.

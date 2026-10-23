@@ -1,31 +1,45 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
-  LogOut, Menu, X, Users, ChevronRight, ArrowUpRight, Sparkles,
+  LogOut, Menu, X, Users, ChevronRight, ArrowUpRight, Sparkles, Camera, Loader2,
+  CalendarCheck, CalendarRange,
 } from 'lucide-react';
-import { erpApi, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse } from './erpApi';
+import { lockScroll } from '../../utils/smoothScroll';
+import { uploadToCloudinary } from '../../utils/cloudinary';
+import { erpApi, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
+import { QuotationPage } from './QuotationPage';
+import { HrPage } from './HrPage';
+import { AttendancePage } from './AttendancePage';
+import { LeavePage } from './LeavePage';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'po' | 'so' | 'product';
+type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
-const NAV: { key: PageKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+type NavItem = { key: PageKey; label: string; icon: React.ComponentType<{ className?: string }> };
+
+const ADMIN_NAV: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
-  // Hidden for now — re-enable when these modules go live:
-  // { key: 'quotation', label: 'Quotation', icon: FileText },
-  // { key: 'po', label: 'Purchase Order', icon: ShoppingCart },
-  // { key: 'so', label: 'Sales Order', icon: Truck },
-  // { key: 'product', label: 'Product', icon: Package },
+  { key: 'quotation', label: 'Quotation', icon: FileText },
+  { key: 'hr', label: 'HR', icon: Users },
+];
+
+const EMPLOYEE_NAV: NavItem[] = [
+  { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+  { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
 ];
 
 const PAGE_TITLE: Record<PageKey, string> = {
   dashboard: 'Dashboard',
   enquiry: 'Website Enquiries',
   quotation: 'Quotations',
+  hr: 'Human Resources',
+  attendance: 'My Attendance',
+  leaves: 'My Leaves',
   po: 'Purchase Orders',
   so: 'Sales Orders',
   product: 'Products',
@@ -34,6 +48,9 @@ const PAGE_TITLE: Record<PageKey, string> = {
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   dashboard: 'Overview of everything happening across Criti Care.',
   enquiry: 'Live enquiries submitted through the website.',
+  hr: 'Employees, attendance and leaves.',
+  attendance: 'Check in and check out, and see your history.',
+  leaves: 'Apply for leave and track your requests.',
 };
 
 // ── count-up animation for the stat numbers ──
@@ -283,14 +300,117 @@ interface ErpAppProps {
 
 export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
   const still = useReducedMotion();
-  const [page, setPage] = useState<PageKey>('dashboard');
+  const isEmployee = user.role === 'employee';
+  const nav = isEmployee ? EMPLOYEE_NAV : ADMIN_NAV;
+  const [page, setPage] = useState<PageKey>(isEmployee ? 'attendance' : 'dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const go = (p: PageKey) => { setPage(p); setMobileOpen(false); };
-  const initials = (user.name || user.email || '?').trim().slice(0, 1).toUpperCase();
+  // Live copy of the account so a new profile photo reflects immediately.
+  const [profile, setProfile] = useState<ErpUser>(user);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadErr, setUploadErr] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const renderSidebar = (mini: boolean) => (
+  const go = (p: PageKey) => { setPage(p); setMobileOpen(false); };
+  const initials = (profile.name || profile.email || '?').trim().slice(0, 1).toUpperCase();
+
+  // Avatar: uploaded photo if present, else gradient initials.
+  const Avatar = ({ sizes, text = 'text-sm', ring = '' }: { sizes: string; text?: string; ring?: string }) =>
+    profile.profilePicture ? (
+      <img src={profile.profilePicture} alt={profile.name || 'Profile'} className={`${sizes} rounded-full object-cover ${ring}`} />
+    ) : (
+      <span className={`${sizes} ${text} ${ring} flex items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 font-bold text-white`}>
+        {initials}
+      </span>
+    );
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadErr('');
+    setUploading(true);
+    try {
+      const { url } = await uploadToCloudinary(file, { folder: 'criticare/profiles' });
+      const res = await updateAccountPhoto(profile.email, url);
+      const updated = res.user ?? { ...profile, profilePicture: url };
+      setProfile(updated);
+      try { localStorage.setItem('criticare.user', JSON.stringify(updated)); } catch { /* ignore */ }
+    } catch (err) {
+      setUploadErr(err instanceof Error ? err.message : 'Upload failed. Try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // The ERP is a full-screen fixed overlay with its own scroll area. Freeze the page
+  // behind it using the app's shared scroll lock (Lenis/html — never body, which would
+  // strand the page). The ERP's own scroll containers opt out of Lenis via
+  // `data-lenis-prevent` so the mouse wheel scrolls them natively.
+  useEffect(() => lockScroll(), []);
+
+  const renderSidebar = (mini: boolean) =>
+    mini ? (
+      // Collapsed light rail
+      <div className="relative flex h-full w-full flex-col items-center border-r border-slate-200 bg-white">
+        {/* expand (hamburger) */}
+        <div className="flex h-16 w-full items-center justify-center">
+          <button
+            onClick={() => setCollapsed(false)}
+            aria-label="Expand sidebar"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* nav */}
+        <nav className="flex flex-1 flex-col items-center gap-2 overflow-visible py-2">
+          {nav.map(({ key, label, icon: Icon }) => {
+            const active = page === key;
+            return (
+              <button
+                key={key}
+                onClick={() => go(key)}
+                title={label}
+                className={`group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-colors ${active ? '' : 'hover:bg-slate-100'}`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={still ? undefined : 'erp-rail-active'}
+                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 shadow-lg shadow-cyan-500/30"
+                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                  />
+                )}
+                <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-white' : 'text-slate-400 group-hover:text-slate-700'}`} />
+                <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* footer: avatar + logout */}
+        <div className="flex flex-col items-center gap-2 border-t border-slate-100 py-3">
+          <button onClick={() => setProfileOpen(true)} title={profile.name || profile.email} className="rounded-full">
+            <Avatar sizes="h-10 w-10" ring="shadow ring-2 ring-white" />
+          </button>
+          <button
+            onClick={onLogout}
+            title="Log out"
+            className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+          >
+            <LogOut className="h-5 w-5" />
+            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
+              Log out
+            </span>
+          </button>
+        </div>
+      </div>
+    ) : (
     <div className="relative flex h-full w-full flex-col bg-gradient-to-b from-[#0c1736] via-[#0a1324] to-[#070e1f] text-slate-300">
       {/* ambient glows (contained so nav tooltips can still overflow) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -317,7 +437,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
       {/* nav */}
       <nav className={`relative flex-1 space-y-1 p-3 ${mini ? 'overflow-visible' : 'overflow-y-auto'}`}>
         {!mini && <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">Menu</p>}
-        {NAV.map(({ key, label, icon: Icon }) => {
+        {nav.map(({ key, label, icon: Icon }) => {
           const active = page === key;
           return (
             <button
@@ -356,15 +476,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
             {initials}
           </span>
         ) : (
-          <div className="mb-2 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 ring-1 ring-white/5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-xs font-bold text-white">
-              {initials}
-            </span>
+          <button onClick={() => setProfileOpen(true)} className="mb-2 flex w-full items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 text-left ring-1 ring-white/5 transition-colors hover:bg-white/10">
+            <span className="shrink-0"><Avatar sizes="h-8 w-8" text="text-xs" /></span>
             <div className="min-w-0 leading-tight">
-              <div className="truncate text-xs font-semibold text-white">{user.name || user.email}</div>
-              <div className="truncate text-[10px] capitalize text-slate-400">{user.role}</div>
+              <div className="truncate text-xs font-semibold text-white">{profile.name || profile.email}</div>
+              <div className="truncate text-[10px] capitalize text-slate-400">{profile.role}</div>
             </div>
-          </div>
+          </button>
         )}
         <button
           onClick={onLogout}
@@ -390,14 +508,16 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
         className="relative hidden shrink-0 lg:block"
       >
         {renderSidebar(collapsed)}
-        {/* collapse / expand toggle */}
-        <button
-          onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="absolute -right-3 top-[70px] z-40 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:text-cyan-700"
-        >
-          <ChevronRight className={`h-3.5 w-3.5 transition-transform ${collapsed ? '' : 'rotate-180'}`} />
-        </button>
+        {/* collapse toggle (expand is the hamburger inside the collapsed rail) */}
+        {!collapsed && (
+          <button
+            onClick={() => setCollapsed(true)}
+            aria-label="Collapse sidebar"
+            className="absolute -right-3 top-[70px] z-40 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:text-cyan-700"
+          >
+            <ChevronRight className="h-3.5 w-3.5 rotate-180" />
+          </button>
+        )}
       </motion.aside>
 
       {/* Mobile sidebar */}
@@ -421,7 +541,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
       </AnimatePresence>
 
       {/* Main */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Topbar */}
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-xl sm:px-6">
           <button onClick={() => setMobileOpen(true)} className="text-slate-600 lg:hidden">
@@ -433,17 +553,21 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
           </div>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
-              <div className="text-sm font-semibold leading-tight text-slate-800">{user.name || user.email}</div>
-              <div className="text-[11px] capitalize text-slate-500">{user.role}</div>
+              <div className="text-sm font-semibold leading-tight text-slate-800">{profile.name || profile.email}</div>
+              <div className="text-[11px] capitalize text-slate-500">{profile.role}</div>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white shadow-lg shadow-cyan-500/25">
-              {initials}
-            </span>
+            <button
+              onClick={() => setProfileOpen(true)}
+              title="Profile photo"
+              className="rounded-full ring-cyan-300 ring-offset-2 transition hover:ring-2"
+            >
+              <Avatar sizes="h-9 w-9" ring="shadow-lg shadow-cyan-500/25" />
+            </button>
           </div>
         </header>
 
         {/* Content */}
-        <main className="relative flex-1 overflow-y-auto bg-gradient-to-b from-slate-50 to-slate-100 p-4 sm:p-6">
+        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-gradient-to-b from-slate-50 to-slate-100 p-4 sm:p-6">
           {/* soft background accents */}
           <div aria-hidden className="pointer-events-none fixed right-0 top-16 -z-0 h-72 w-72 rounded-full bg-cyan-400/5 blur-3xl" />
           <div className="relative z-[1]">
@@ -457,7 +581,10 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
               >
                 {page === 'dashboard' && <DashboardPage user={user} onGo={go} />}
                 {page === 'enquiry' && <EnquiryPage />}
-                {page === 'quotation' && <ListPage fetcher={erpApi.quotations} columns={QUOTATION_COLUMNS} emptyText="No quotations found." />}
+                {page === 'quotation' && <QuotationPage user={profile} />}
+                {page === 'hr' && <HrPage user={profile} />}
+                {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
+                {page === 'leaves' && <LeavePage user={profile} admin={false} />}
                 {page === 'po' && (
                   <ListPage
                     fetcher={erpApi.purchaseOrders}
@@ -479,6 +606,62 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
           </div>
         </main>
       </div>
+
+      {/* hidden file input for profile photo */}
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+
+      {/* Profile photo modal */}
+      <AnimatePresence>
+        {profileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => !uploading && setProfileOpen(false)}
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.98 }}
+              transition={{ duration: 0.25, ease: EASE }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 p-5">
+                <h3 className="text-lg font-bold text-slate-900">Profile photo</h3>
+                <button onClick={() => !uploading && setProfileOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="flex flex-col items-center gap-4 p-6">
+                <div className="relative">
+                  {profile.profilePicture ? (
+                    <img src={profile.profilePicture} alt={profile.name} className="h-28 w-28 rounded-full object-cover ring-4 ring-slate-100" />
+                  ) : (
+                    <span className="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-4xl font-bold text-white ring-4 ring-slate-100">{initials}</span>
+                  )}
+                  {uploading && (
+                    <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white">
+                      <Loader2 className="h-7 w-7 animate-spin" />
+                    </span>
+                  )}
+                </div>
+                <div className="text-center">
+                  <div className="font-semibold text-slate-900">{profile.name || profile.email}</div>
+                  <div className="text-xs capitalize text-slate-500">{profile.role}</div>
+                </div>
+                {uploadErr && <p className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs text-red-600">{uploadErr}</p>}
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                  className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500 disabled:opacity-60"
+                >
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                  {uploading ? 'Uploading…' : profile.profilePicture ? 'Change photo' : 'Upload photo'}
+                </button>
+                <p className="text-center text-[11px] text-slate-400">JPG, PNG or GIF. Stored securely on Cloudinary.</p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -64,7 +64,7 @@ export const ClientLogoWall: React.FC = () => (
           Our Clients
         </div>
         <h3 className="mt-2 text-2xl sm:text-3xl font-black text-white font-display">
-          Hospitals that trust Criti Care<span className="text-cyan-400">.</span>
+          Our trusted clients<span className="text-cyan-400">.</span>
         </h3>
       </div>
     </div>

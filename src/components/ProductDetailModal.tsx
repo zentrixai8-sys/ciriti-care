@@ -34,6 +34,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [selectedFinish, setSelectedFinish] = useState<'satin' | 'mirror' | 'tc-gold' | 'ceramic'>('satin');
   const [isActuated, setIsActuated] = useState<boolean>(false);
   const [isBrochureModalOpen, setIsBrochureModalOpen] = useState<boolean>(false);
+  const [activeVariant, setActiveVariant] = useState<number>(0);
 
   useEffect(() => {
     if (product) {
@@ -41,6 +42,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         product.name.includes('(TC)') ||
         product.specifications.material.toLowerCase().includes('carbide');
       setSelectedFinish(isTC ? 'tc-gold' : 'satin');
+      setActiveVariant(0);
     }
   }, [product]);
 
@@ -60,7 +62,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   if (!product) return null;
 
-  const quickWhatsappText = `Hello Criti Care, I am inquiring about "${product.name}" (${product.category}). Please share institutional pricing, brochure, and delivery details for Raipur/Chhattisgarh.`;
+  // Model-variant aware view: a selected variant overrides the parent product's
+  // fields where present, otherwise the parent value is used.
+  const variants = product.variants;
+  const currentVariant = variants?.[activeVariant];
+  const view = {
+    name: currentVariant?.name ?? product.name,
+    fullDescription: currentVariant?.fullDescription ?? product.fullDescription,
+    features: currentVariant?.features ?? product.features,
+    specifications: { ...product.specifications, ...(currentVariant?.specifications ?? {}) },
+    imageUrl: currentVariant?.imageUrl ?? product.imageUrl,
+    imageAlt: currentVariant?.imageAlt ?? product.imageAlt,
+  };
+
+  const quickWhatsappText = `Hello Criti Care, I am inquiring about "${view.name}" (${product.category}). Please share institutional pricing, brochure, and delivery details for Raipur/Chhattisgarh.`;
   const quickWhatsappUrl = `https://wa.me/91${BUSINESS_INFO.phone}?text=${encodeURIComponent(quickWhatsappText)}`;
 
   const handleTestActuation = () => {
@@ -147,13 +162,71 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <InstrumentArtwork
                   id={product.id}
                   category={product.category}
-                  imageUrl={product.imageUrl}
+                  imageUrl={view.imageUrl}
                   finish={selectedFinish}
                   forceActuate={isActuated}
                   className="w-full h-56 sm:h-64 object-contain"
                   isDetailed={true}
                 />
               </div>
+
+              {/* Model Variant Gallery (e.g. Series 2100 / Series 4000) */}
+              {variants && variants.length > 1 && (
+                <div className="mt-3.5">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[10.5px] font-mono uppercase text-slate-500 tracking-wider font-semibold">
+                      Available Models
+                    </span>
+                    <span className="text-[10px] font-mono text-cyan-700 font-bold uppercase">
+                      {currentVariant?.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {variants.map((v, i) => (
+                      <button
+                        key={v.label}
+                        type="button"
+                        onClick={() => {
+                          playSurgicalRatchetClick();
+                          setActiveVariant(i);
+                        }}
+                        className={`group relative rounded-xl border p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all ${
+                          activeVariant === i
+                            ? 'border-cyan-500 ring-2 ring-cyan-500/30 bg-white shadow-sm'
+                            : 'border-slate-200 bg-white/70 hover:border-cyan-300 hover:bg-white'
+                        }`}
+                        title={v.name ?? v.label}
+                      >
+                        <span
+                          className={`absolute top-1.5 left-1.5 z-10 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                            activeVariant === i ? 'bg-cyan-600 text-white' : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                        <div className="w-full h-16 rounded-lg overflow-hidden bg-slate-50 flex items-center justify-center">
+                          <img
+                            src={v.imageUrl ?? product.imageUrl}
+                            alt={v.imageAlt ?? v.label}
+                            loading="lazy"
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </div>
+                        <span
+                          className={`text-[10.5px] font-bold text-center leading-tight ${
+                            activeVariant === i ? 'text-cyan-800' : 'text-slate-600'
+                          }`}
+                        >
+                          {v.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[10px] text-slate-400 leading-snug text-center">
+                    Tap a model to view its image & specifications
+                  </p>
+                </div>
+              )}
 
               {/* Surface Finish Selector */}
               <div className="mt-3.5">
@@ -282,7 +355,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
 
                 <h2 id="product-modal-title" className="text-xl sm:text-2xl font-black text-slate-900 mt-2 leading-snug font-display">
-                  {product.name}
+                  {view.name}
                 </h2>
               </div>
 
@@ -319,7 +392,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   Clinical Overview
                 </h4>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {product.fullDescription}
+                  {view.fullDescription}
                 </p>
               </div>
 
@@ -329,7 +402,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   Key Clinical & Engineering Features
                 </h4>
                 <ul className="space-y-1.5">
-                  {product.features.map((feature, i) => (
+                  {view.features.map((feature, i) => (
                     <li key={i} className="flex items-start gap-2 text-xs text-slate-700 leading-normal">
                       <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600 shrink-0 mt-0.5" />
                       <span>{feature}</span>

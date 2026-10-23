@@ -1,3 +1,17 @@
+/** A selectable model variant of a product (e.g. Series 2100 vs Series 4000).
+ *  Any field left out falls back to the parent instrument's value. */
+export interface InstrumentVariant {
+  /** Short tab label shown on the thumbnail, e.g. "Series 2100" */
+  label: string;
+  name?: string;
+  shortDescription?: string;
+  fullDescription?: string;
+  features?: string[];
+  specifications?: Partial<Instrument['specifications']>;
+  imageUrl?: string;
+  imageAlt?: string;
+}
+
 export interface Instrument {
   id: string;
   name: string;
@@ -20,6 +34,10 @@ export interface Instrument {
   featured?: boolean;
   imageAlt: string;
   imageUrl?: string;
+  /** Static brochure/datasheet PDF to download instead of the auto-generated one */
+  brochurePdf?: string;
+  /** Multiple selectable models shown as a gallery inside the detail modal */
+  variants?: InstrumentVariant[];
 }
 
 export interface Category {
@@ -356,8 +374,8 @@ export const CATEGORIES: Category[] = [
   {
     id: "neonatal-nicu",
     name: "Neonatal & NICU Care",
-    description: "Specialized infant life support, bubble CPAP workstations, microprocessor radiant warmers, and T-piece resuscitators.",
-    instrumentCount: 5,
+    description: "Specialized infant life support, bubble CPAP workstations, microprocessor radiant warmers, T-piece resuscitators, and LED phototherapy units.",
+    instrumentCount: 6,
     featuredInstrument: "F&P 950 Bubble CPAP, F&P 850 Bubble CPAP, Neopuff Resuscitator, Zeal Series 4000, BISTOS BT-350",
     accent: "from-amber-600/20 to-rose-500/10"
   },
@@ -373,7 +391,7 @@ export const CATEGORIES: Category[] = [
     id: "cardiac-ecg",
     name: "Cardiac Diagnostics & ECG",
     description: "Digital 12-lead electrocardiograph workstations, auto-interpretation algorithms, and high-speed thermal recorders.",
-    instrumentCount: 1,
+    instrumentCount: 2,
     featuredInstrument: "CONTEC ECG 300G Digital 3-Channel 12-Lead ECG",
     accent: "from-rose-600/20 to-amber-500/10"
   },
@@ -785,7 +803,51 @@ export const PRODUCTS: Instrument[] = [
     ],
     featured: true,
     imageAlt: "Zeal Medical Series 4000 Infant Radiant Warmer with baby bed and overhead heater",
-    imageUrl: "/products/zeal_radiant_warmer.jpg"
+    imageUrl: "/products/zeal_warmer_4000.jpg",
+    variants: [
+      {
+        label: "Series 2100",
+        name: "Zeal Medical Series 2100 Infant Radiant Warmer",
+        shortDescription: "Compact trolley-mounted basic infant radiant warmer with microcontroller servo skin-temperature control — economical, mobile, and ideal for labour rooms, nurseries and recovery wards.",
+        fullDescription: "The Zeal Medical Series 2100 Infant Radiant Warmer is a compact, economical open-care radiant warmer built for labour rooms, nurseries, recovery wards and transport within the hospital. A ceramic infrared heater mounted on a slim overhead arm delivers uniform radiant warmth over the baby bed, while a microcontroller-based control unit provides servo (skin) and manual heating modes with a clear digital display of set and actual temperature. The warmer sits on a sturdy mobile trolley stand with a lower equipment shelf and lockable castor wheels, making it easy to move between wards. It offers the core thermal-management performance of the Zeal range in a lighter, budget-friendly package without the integrated resuscitation and motorized-tilt features of the Series 4000.",
+        features: [
+          "Ceramic infrared radiant heater on a slim overhead arm providing uniform warmth over the mattress",
+          "Microcontroller control unit with Servo (Skin) Mode and Manual Mode with digital temperature display",
+          "Skin temperature monitoring with high-precision thermistor probe for safe servo control",
+          "Mobile trolley stand with lower equipment shelf and lockable castor wheels for easy ward-to-ward transport",
+          "Clear acrylic baby cradle with side access for examination and nursing care",
+          "Visual and audible safety alarms: probe failure, temperature deviation, and power failure",
+          "Economical, lightweight design — ideal as a basic warmer for nurseries, labour rooms and recovery wards"
+        ],
+        specifications: {
+          material: "Powder-Coated Steel Trolley Chassis with Acrylic Bed Walls",
+          finish: "Antimicrobial Clinical White",
+          length: "Trolley-mounted, height approx. 1650 mm | Mattress: 650 mm × 450 mm",
+          grade: "Basic / Economy Infant Radiant Warmer (Labour Room & Nursery)",
+          jawType: "Ceramic Heater · Servo + Manual Mode · Digital Display"
+        },
+        imageAlt: "Zeal Medical Series 2100 compact infant radiant warmer on mobile trolley stand",
+        imageUrl: "/products/zeal_warmer_2100.jpg"
+      },
+      {
+        label: "Series 4000",
+        name: "Zeal Medical Series 4000 Infant Radiant Warmer & Resuscitator",
+        shortDescription: "Advanced microprocessor-controlled neonatal workstation with dual servo skin control, motorized Trendelenburg tilt, APGAR timer, inbuilt T-piece resuscitator and optional LED phototherapy.",
+        fullDescription: "The Zeal Medical Series 4000 Infant Radiant Warmer is an advanced neonatal life-support workstation engineered for delivery rooms and NICUs. Equipped with an efficient ceramic infrared heating element and parabolic reflector that delivers uniform thermal distribution over the baby bed without blind spots. Features dual microcomputer servo control (Skin 1 and Skin 2 temperature sensors), manual mode, and pre-warm mode. Includes motorized Trendelenburg and anti-Trendelenburg bed tilting, foldable acrylic side panels, integrated APGAR score timer, high-intensity LED examination light, inbuilt T-piece resuscitator, height adjustment facility, and optional overhead LED phototherapy. Available models: RHW4001A/B (fixed cradle with drawer) and RHW4002A/B (fixed cradle).",
+        features: [
+          "Ceramic infrared radiant heater with parabolic reflector providing uniform warmth across the entire mattress",
+          "Dual skin temperature monitoring (Skin 1 & Skin 2) with high-precision thermistor probe (±0.1°C accuracy)",
+          "Three Operating Modes: Servo (Skin Mode), Manual Mode (0–100% heater output), and Pre-Warm Mode",
+          "Inbuilt T-Piece Resuscitator and height adjustment facility (optional configurations)",
+          "Motorized smooth bed tilting (Trendelenburg & Anti-Trendelenburg up to ±15°) with soft-touch foot pedals",
+          "Integrated APGAR Score timer providing audible tone alerts at 1, 5, and 10-minute intervals post-delivery",
+          "Available models RHW4001A/B (with drawer) and RHW4002A/B (fixed cradle)",
+          "Comprehensive visual and audio safety alarms: probe failure, temp deviation (±1°C), power failure, system check"
+        ],
+        imageAlt: "Zeal Medical Series 4000 Infant Radiant Warmer with baby bed and overhead heater",
+        imageUrl: "/products/zeal_warmer_4000.jpg"
+      }
+    ]
   },
   {
     id: "bistos-bt350-fetal-monitor",
@@ -820,6 +882,41 @@ export const PRODUCTS: Instrument[] = [
     featured: true,
     imageAlt: "BISTOS BT-350 Fetal Monitor with printed CTG chart paper and dual Doppler probes",
     imageUrl: "/products/bistos_bt350_fetal_monitor.jpg"
+  },
+  {
+    id: "led-phototherapy-unit",
+    name: "LED Phototherapy Unit (Single-Surface Neonatal)",
+    category: "Neonatal & NICU Care",
+    categoryId: "neonatal-nicu",
+    shortDescription: "Mobile, stand-mounted single-surface LED phototherapy unit for treating newborn jaundice (hyperbilirubinemia) with high-intensity 450–470 nm blue LEDs.",
+    fullDescription: "The LED Phototherapy Unit is a mobile, stand-mounted device used in hospitals, NICUs and maternity wards to treat neonatal jaundice. High-intensity blue LEDs emit light in the narrow 450–470 nm band — where bilirubin absorbs light most effectively — converting bilirubin in the baby's skin into water-soluble forms that the body passes out naturally, bringing bilirubin levels down safely without medicine. LEDs run much cooler than CFL/tube lights, reducing the risk of dehydration and overheating, and last 30,000–50,000 hours with no frequent tube replacement. A dual digital display shows the treatment timer and cumulative LED hour meter, while a flexible gooseneck arm and height-adjustable telescopic stand let staff position the light head at the correct angle and distance over the baby. The U-shaped mobile base with lockable castor wheels slides easily under radiant warmers and cots.",
+    features: [
+      "High-efficiency blue LEDs — narrow-band 450–470 nm output for effective bilirubin breakdown",
+      "Low heat emission — runs much cooler than CFL/tube lights, reducing dehydration and overheating risk",
+      "Long LED life of 30,000–50,000 hours — no frequent tube replacement",
+      "Dual digital display — treatment timer plus cumulative LED hour meter",
+      "Flexible gooseneck arm and height-adjustable telescopic stand for correct angle and irradiance",
+      "U-shaped mobile base with lockable castor wheels; slides under radiant warmers and cots",
+      "No UV / IR radiation — safe, focused therapeutic light with low power consumption and silent operation"
+    ],
+    specifications: {
+      material: "ABS Light Head; Powder-Coated MS / CRCA Stand (White)",
+      finish: "Hygienic Powder-Coated Finish, Easy to Clean",
+      length: "Telescopic Stand approx. 120–180 cm | Effective Treatment Area approx. 50 cm × 30 cm",
+      sterilization: "Wipeable Surface Disinfection Compatible; Protective Cover over LEDs",
+      grade: "Peak Wavelength 450–470 nm; Irradiance approx. 30–50 µW/cm²/nm at 30–45 cm",
+      jawType: "Dual Digital Display (Timer 0–99 h + LED Hour Meter); 230 V AC, 50 Hz, ~30–60 W"
+    },
+    suitableFor: [
+      "Hospitals & Neonatal Intensive Care Units (NICU)",
+      "Maternity Homes, Nursing Homes & Special Newborn Care Units (SNCU)",
+      "Paediatric Clinics",
+      "Use with Radiant Warmers, Infant Cots and Bassinets"
+    ],
+    featured: true,
+    imageAlt: "LED Phototherapy Unit — single-surface stand-mounted neonatal jaundice treatment light",
+    imageUrl: "/products/led_phototherapy_unit.png",
+    brochurePdf: "/brochures/led_phototherapy_unit_details.pdf"
   },
 
   // ── PATIENT MONITORING & VITAL SIGNS TELEMETRY ──
@@ -1000,6 +1097,41 @@ export const PRODUCTS: Instrument[] = [
     imageAlt: "CONTEC ECG 300G Three-Channel ECG Workstation with thermal print paper",
     imageUrl: "/products/contec_ecg300g_machine.jpg"
   },
+  {
+    id: "contec-ecg1200g-machine",
+    name: "CONTEC ECG 1200G Digital Three-Channel ECG Workstation",
+    category: "Cardiac Diagnostics & ECG",
+    categoryId: "cardiac-ecg",
+    shortDescription: "Advanced digital 3-channel electrocardiograph with large colour touchscreen, simultaneous 12-lead acquisition, auto-interpretation, and built-in high-speed thermal printer.",
+    fullDescription: "The CONTEC ECG 1200G is an advanced digital three-channel electrocardiograph built for cardiology departments, hospitals, and diagnostic centres that need fast, reliable 12-lead recordings. It captures all 12 leads simultaneously with multi-stage digital filtering (AC filter, baseline drift filter, and EMG artifact suppression) for clean, diagnostic-quality waveforms. A large high-resolution colour touchscreen displays 12-lead waveforms, lead contact status, and heart rate at a glance, while the built-in high-speed thermal recorder prints in multiple formats. Automatic measurement and interpretation (rhythm, PR interval, QRS duration, QT/QTc, and P/QRS/T axes) speed up reporting, and large non-volatile storage plus PC and USB connectivity make archiving, PDF export, and tele-cardiology sharing effortless.",
+    features: [
+      "Simultaneous 12-Lead ECG acquisition with high common-mode rejection (>100 dB)",
+      "Large high-contrast colour touchscreen showing live 12-lead waveforms, lead status, and heart rate",
+      "Built-in high-resolution thermal printer with multiple print modes (3CH, 3CH+rhythm, 1CH)",
+      "Automated measurement & auto-interpretation: heart rate, PR interval, QRS, QT/QTc, P/QRS/T axes",
+      "Advanced digital filtering: AC interference suppression, baseline wander filter, and EMG tremor filter",
+      "Large non-volatile storage for thousands of patient ECG cases with quick recall and re-print",
+      "Dual power: 100–240V AC and internal rechargeable lithium battery for portable use",
+      "PC-Sync software connectivity via USB/LAN for digital archive, PDF export, and tele-cardiology"
+    ],
+    specifications: {
+      material: "Precision Molded Medical ABS with Integrated Carry Handle",
+      finish: "Clinical Matte Anti-Static Hospital White Finish",
+      length: "340 mm (L) × 320 mm (W) × 100 mm (H) | Weight: 3.2 kg",
+      sterilization: "Wipeable Surface Disinfection Compatible with Clinical Sprays",
+      grade: "Class I, Type CF Defibrillation-Proof Applied Part",
+      jawType: "12-Lead Defibrillation-Protected Patient Cable, 4 Limb Clamps, 6 Chest Bulbs"
+    },
+    suitableFor: [
+      "Cardiology & Coronary Care Units (CCU)",
+      "Hospitals, Diagnostic Centres & Emergency Rooms",
+      "Internal Medicine Outpatient Departments (OPD)",
+      "Mobile Healthcare & Diagnostic Screening Camps"
+    ],
+    featured: true,
+    imageAlt: "CONTEC ECG 1200G 12-Channel ECG Workstation with accessories",
+    imageUrl: "/products/contec_ecg1200g_machine.png"
+  },
 
   // ── OT SURGICAL LIGHTS, ENDOSCOPY & TURNKEY SYSTEMS ──
   {
@@ -1037,177 +1169,6 @@ export const PRODUCTS: Instrument[] = [
     featured: true,
     imageAlt: "MEDINAIN Flare Series Double Dome LED Surgical Operating Lights",
     imageUrl: "/products/medinain_flare_double_dome_light.jpg"
-  },
-  {
-    id: "sumit-full-hd-wireless-endoscopy-camera",
-    name: "Sumit Surgical Full HD Wireless 1080p Medical Endoscopy Camera System",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "Full HD 1920x1080 wireless medical camera with 50X optical zoom, crystal engine PRO processor, and zero-delay 7 GBPS wireless transmission.",
-    fullDescription: "The Sumit Surgical Full HD Wireless Endoscopy Camera System is a cutting-edge video endoscopy solution engineered for laparoscopic surgery, arthroscopy, ENT sinus surgery, and diagnostic cystoscopy. Features Full HD 1080p (1920 x 1080) resolution, a 50X optical zoom lens with electronic image stabilization (EIS), and a high-performance Crystal Engine PRO image processor with 1/5.5\" optical sensor. Employs ultra-wideband Wireless HD1.1 technology operating at 7 GBPS to transmit uncompressed crystal-clear live surgical video up to 30 meters with virtually zero transmission delay. Features HDMI digital interface, automatic white balance, and seamless auto-pairing.",
-    features: [
-      "Full HD 1920 × 1080 maximum video resolution delivering crystal-clear surgical mucosal detail",
-      "Powerful 50X optical zoom lens with integrated electronic image stabilizer (EIS) for steady visualization",
-      "Advanced Crystal Engine PRO medical image processor with 1/5.5\" high-sensitivity optical sensor",
-      "Wireless HD1.1 technical standard with massive 7 GBPS bandwidth and transmission range up to 30 meters",
-      "Zero perceptible video transmission delay (<1ms) for real-time surgical instrument manipulation",
-      "Automatic wireless connection pairing eliminating complex operating theatre cable clutter",
-      "Standard HDMI digital video interface compatible with all high-definition surgical medical displays",
-      "One-touch automatic white balance and dynamic light compensation for varying tissue reflectivity",
-      "Ergonomic lightweight camera head compatible with standard C-mount optical couplers and rigid endoscopes"
-    ],
-    specifications: {
-      material: "Aircraft Aluminum Camera Enclosure with Hermetically Sealed Optics",
-      finish: "Anodized Medical Blue & Titanium Silver",
-      length: "Compact Camera Head: 165 mm × 65 mm × 65 mm | Range: 30 Meters Wireless",
-      sterilization: "Camera Head Waterproof (IPX7 Submersible / Sterrad / ETO Compatible)",
-      grade: "Diagnostic & Interventional Endoscopic Surgical Camera Grade",
-      jawType: "Universal Optical C-Mount Endoscope Coupler (F18 - F28mm)"
-    },
-    suitableFor: [
-      "Laparoscopic & Minimally Invasive Abdominal Surgery",
-      "Arthroscopic Orthopedic Joint Surgery",
-      "ENT Endoscopic Sinus Surgery (FESS)",
-      "Urological Endoscopy & Cystoscopy Suites"
-    ],
-    featured: true,
-    imageAlt: "Sumit Surgical Full HD Wireless Medical Endoscopy Camera System",
-    imageUrl: "/products/sumit_wireless_endoscopy_camera.jpg"
-  },
-  {
-    id: "robotic-integrated-ot-suite",
-    name: "Smart Robotic Integrated Operation Theatre Suite",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "Turnkey digital operating suite with articulated robotic surgical arms, laminar air filtration, and central telemetry.",
-    fullDescription: "Criti Care's flagship Smart Robotic Integrated Operation Theatre Suite represents the pinnacle of modern surgical engineering. Designed for tertiary hospital surgery centers, it integrates multi-articulation robotic arms, shadowless dual LED ceiling luminaires, radiolucent motorized surgical table, and quad ultra-high-definition surgical monitors with real-time DICOM and patient telemetry broadcast.",
-    features: [
-      "Multi-articulation robotic surgical assistance arms with micro-tremor filtration",
-      "Ceiling-mounted surgical LED luminaires with shadowless depth illumination (160,000 Lux)",
-      "Quad high-contrast medical surgical displays with multi-window telemetry & endoscopic feeds",
-      "Heavy-duty motorized radiolucent surgical table with multi-axis motorized positioning",
-      "Sterile positive-pressure laminar airflow integration and stainless steel medical cabinetry"
-    ],
-    specifications: {
-      material: "Surgical Medical Grade 316L Stainless Steel & Antimicrobial Coatings",
-      finish: "Electropolished Sterile Cleanroom Finish",
-      length: "Turnkey Modular OT Custom Built to Room Dimensions",
-      sterilization: "Cleanroom Class 100 / ISO 5 Laminar Air Flow Integration",
-      grade: "Tertiary Hospital Surgical Complex Tier",
-      jawType: "Robotic Surgical Telemetry End-Effectors"
-    },
-    suitableFor: ["Cardiothoracic Surgery", "Neurosurgery", "Minimally Invasive Surgery", "Robotic Laparoscopy"],
-    featured: true,
-    imageAlt: "Smart Robotic Integrated Operation Theatre Suite with robotic arms and medical imaging displays",
-    imageUrl: "/products/robotic_integrated_ot_suite.jpg"
-  },
-  {
-    id: "video-endoscopy-ultrasound-tower",
-    name: "High-Definition Video Endoscopy & Ultrasound Imaging Tower",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "Multi-modality video endoscopy workstation with diagnostic ultrasound console and dual high-resolution medical displays.",
-    fullDescription: "A turnkey diagnostic and interventional endoscopy workstation engineered for GI endoscopy suites, laparoscopy operating rooms, and diagnostic radiology centers. Features 4K Ultra-HD video endoscopy imaging processor, LED cold light illumination, digital diagnostic ultrasound system, and high-contrast dual surgical monitors on an ergonomic mobile trolley.",
-    features: [
-      "Ultra-HD 4K endoscopic video processing engine with enhanced mucosal contrast imaging",
-      "Integrated multi-frequency diagnostic ultrasound workstation with color Doppler",
-      "Dual medical-grade high-contrast flat panel displays mounted on articulated brackets",
-      "High-power xenon/LED surgical cold light source with auto-brightness stabilization",
-      "Hospital PACS / DICOM 3.0 network compliance with instant digital capture and video archiving"
-    ],
-    specifications: {
-      material: "Aircraft-Grade Aluminum & Anti-Static Hospital Polymer Cart",
-      finish: "Hospital-Grade Antimicrobial Powder Coating",
-      length: "Mobile Ergonomic Cart: 145 cm × 68 cm × 75 cm",
-      sterilization: "Waterproof IPX8 Endoscope Submersible Sterilization Compatible",
-      grade: "Diagnostic & Surgical Endoscopy Premium Grade",
-      jawType: "Endoscopic Biopsy & Electrosurgical Compatibility"
-    },
-    suitableFor: ["Gastroenterology", "Pulmonology", "Laparoscopic Surgery", "Diagnostic Radiology"],
-    featured: true,
-    imageAlt: "Video Endoscopy and Diagnostic Ultrasound System Tower with medical monitors",
-    imageUrl: "/products/video_endoscopy_ultrasound_tower.jpg"
-  },
-  {
-    id: "acuson-automated-breast-ultrasound",
-    name: "3D Automated Breast Volume Diagnostic Ultrasound Scanner (ABVS)",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "3D automated diagnostic ultrasound volume scanner with articulated transducer arm and high-resolution touchscreen.",
-    fullDescription: "The 3D Automated Diagnostic Ultrasound Scanner delivers high-definition multi-planar volumetric imaging for advanced clinical diagnostic centers. Equipped with a counter-balanced articulated scanning arm, wide-aperture high-frequency transducer, high-contrast diagnostic monitor, and responsive touch user interface for comprehensive coronal plane reconstruction.",
-    features: [
-      "Automated volumetric 3D acquisition providing standard reproducible scan data",
-      "Counter-balanced multi-joint articulated positioning scanner arm for effortless patient positioning",
-      "Dual screen system: High-resolution clinical diagnostic display + interactive touch tablet console",
-      "Advanced multi-planar reconstruction (MPR) revealing coronal view of tissue architecture",
-      "Full digital archive and wireless hospital DICOM PACS telemetry integration"
-    ],
-    specifications: {
-      material: "Precision Medical Alloy & Impact-Resistant Hospital Housing",
-      finish: "UV-Resistant Clinical Pearl White Finish",
-      length: "Articulated Arm Reach: 110 cm, Height: 180 cm",
-      sterilization: "Acoustic Transducer Disinfection Protocol & Disposable Sheaths",
-      grade: "Specialized Clinical Radiology Grade",
-      jawType: "High-Frequency 3D Volumetric Transducer Matrix"
-    },
-    suitableFor: ["Radiology & Imaging Centers", "Women's Health & Oncology", "Hospital Diagnostic Departments"],
-    featured: true,
-    imageAlt: "3D Automated Breast Ultrasound Scanner with articulated transducer arm and touch display",
-    imageUrl: "/products/acuson_automated_breast_ultrasound.jpg"
-  },
-  {
-    id: "hybrid-cath-lab-carm-suite",
-    name: "Hybrid Cath Lab & C-Arm Interventional Fluoroscopy Suite",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "Full-scale interventional catheterization laboratory with robotic C-arm fluoroscopy, surgical pendants, and live hemodynamic cockpit.",
-    fullDescription: "A world-class hybrid cath lab suite for complex cardiovascular and endovascular interventions. Incorporates ceiling-suspended robotic C-arm fluoroscopy, panoramic live imaging multi-screen cockpit, motorized floating carbon-fiber radiolucent operating table, and ceiling-mounted biomedical utility pendants for seamless multi-disciplinary clinical operations.",
-    features: [
-      "Robotic ceiling-suspended C-arm with high-speed digital subtraction angiography (DSA)",
-      "Large-field flat panel detector delivering ultra-sharp fluoroscopy with minimal radiation exposure",
-      "Panoramic multi-display cockpit displaying live fluoro, hemodynamic waveforms, and 3D roadmapping",
-      "Free-floating radiolucent carbon fiber catheterization table with omnidirectional tilt",
-      "Integrated surgical ceiling utility pendants with high-flow oxygen and medical gas lines"
-    ],
-    specifications: {
-      material: "High-Strength Carbon Fiber Table + Heavy Industrial Steel C-Arm Gantry",
-      finish: "Radiation Shielded Lead-Lined Housing & Anti-Glare Displays",
-      length: "Full Hybrid Suite: 6.5m × 5.0m Minimum Clearance Required",
-      sterilization: "OR Cleanroom Sterile Drape Compatible & Sealed Pendants",
-      grade: "Advanced Interventional Cardiology Tier",
-      jawType: "Interventional Vascular Guidance Tools"
-    },
-    suitableFor: ["Interventional Cardiology", "Vascular Surgery", "Electrophysiology", "Neuro-Intervention"],
-    featured: true,
-    imageAlt: "Hybrid Cath Lab and Interventional Fluoroscopy Operating Suite with live surgical team",
-    imageUrl: "/products/hybrid_cath_lab_c_arm_suite.jpg"
-  },
-  {
-    id: "mobile-carm-surgical-suite",
-    name: "Mobile Digital C-Arm Surgical Fluoroscopy & Operating Suite",
-    category: "OT Lights, Endoscopy & Systems",
-    categoryId: "ot-surgical-systems",
-    shortDescription: "High-frequency mobile C-arm X-ray fluoroscopy system with dual-monitor workstation and multi-axis radiolucent surgical table.",
-    fullDescription: "A versatile mobile C-arm imaging system designed for trauma operating rooms, orthopedic surgery, and emergency surgical centers. Features high-frequency pulsed fluoroscopy, motorized orbital rotation with generous free space for surgeon comfort, and a dedicated dual-display mobile viewing cart with live and reference image comparison.",
-    features: [
-      "High-frequency 40kHz X-ray generator with intelligent low-dose pulsed fluoroscopy",
-      "Counter-balanced orbital C-arm with 130° orbital rotation and 400mm horizontal travel",
-      "Dedicated mobile workstation trolley with twin anti-glare medical LCD monitors",
-      "Real-time digital image processing: recursive noise reduction, edge enhancement, and cine-loop memory",
-      "Foot switch dual-pedal exposure control and laser targeting pointer for precise positioning"
-    ],
-    specifications: {
-      material: "Heavy-Duty Hospital Chassis with Smooth Anti-Static Swivel Castors",
-      finish: "Electrostatic Clinical Powder Coat with Sealed Cable Ducts",
-      length: "C-Arm Gantry: 185 cm × 82 cm × 170 cm",
-      sterilization: "Complete Sterile Surgical Draping Compatible",
-      grade: "Operating Room Trauma & Orthopedic Grade",
-      jawType: "High-Resolution Image Intensifier / Flat Panel Detector"
-    },
-    suitableFor: ["Orthopedic Surgery", "Trauma Care", "Spine Surgery", "Urology & Pain Management"],
-    featured: true,
-    imageAlt: "Mobile Digital C-Arm Surgical Fluoroscopy unit in clean hospital operating room",
-    imageUrl: "/products/mobile_c_arm_surgical_suite.jpg"
   },
 
   // ── INFUSION & BIOMEDICAL TECHNOLOGY ──

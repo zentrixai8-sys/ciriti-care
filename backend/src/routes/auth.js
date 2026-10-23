@@ -16,6 +16,7 @@ import { getDb } from '../db.js';
 
 const USERS = process.env.MONGODB_USERS_COLLECTION || 'users';
 const ADMINS = process.env.MONGODB_ADMINS_COLLECTION || 'admins';
+const EMPLOYEES = process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees';
 
 const router = Router();
 
@@ -34,19 +35,22 @@ router.post('/login', async (req, res) => {
     const valid = hash.startsWith('$2') ? await bcrypt.compare(password, hash) : password === hash;
     if (!valid) return null;
     return {
+      id: String(user._id),
       email: user.email,
-      name: user.fullName || user.name || '',
+      name: user.fullName || user.username || user.name || '',
       phone: user.phone || '',
       role: user.role || defaultRole,
+      profilePicture: user.profilePicture || '',
     };
   };
 
   try {
     const db = await getDb();
 
-    // Try the client users first, then fall back to admins.
+    // Try client users, then admins, then employees (employees log in for attendance/leave).
     let account = await verify(db.collection(USERS), 'client');
     if (!account) account = await verify(db.collection(ADMINS), 'admin');
+    if (!account) account = await verify(db.collection(EMPLOYEES), 'employee');
 
     if (!account) {
       return res.status(401).json({ ok: false, error: 'Invalid email or password' });
@@ -56,6 +60,39 @@ router.post('/login', async (req, res) => {
   } catch (err) {
     console.error('[auth/login] error:', err);
     return res.status(500).json({ ok: false, error: 'Something went wrong. Please try again.' });
+  }
+});
+
+// Update the logged-in account's profile picture. Identifies the account by email
+// (users first, then admins) and ONLY sets the profilePicture field — nothing else.
+router.patch('/account/photo', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const photo = String(req.body?.profilePicture || req.body?.photo || '').trim();
+  if (!email) return res.status(400).json({ ok: false, error: 'Email is required' });
+  if (!/^https?:\/\//i.test(photo)) return res.status(400).json({ ok: false, error: 'A valid image URL is required' });
+
+  try {
+    const db = await getDb();
+    for (const coll of [USERS, ADMINS]) {
+      const r = await db.collection(coll).updateOne({ email }, { $set: { profilePicture: photo, updatedAt: new Date() } });
+      if (r.matchedCount) {
+        const u = await db.collection(coll).findOne({ email });
+        return res.json({
+          ok: true,
+          user: {
+            email: u.email,
+            name: u.fullName || u.name || '',
+            phone: u.phone || '',
+            role: u.role || (coll === ADMINS ? 'admin' : 'client'),
+            profilePicture: u.profilePicture || '',
+          },
+        });
+      }
+    }
+    return res.status(404).json({ ok: false, error: 'Account not found' });
+  } catch (err) {
+    console.error('[auth/account/photo] error:', err);
+    return res.status(500).json({ ok: false, error: 'Failed to update profile picture' });
   }
 });
 

@@ -103,6 +103,23 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
     return Object.keys(errors).length === 0;
   };
 
+  // Deliver the brochure: use the product's static PDF when one is attached,
+  // otherwise fall back to the dynamically generated brochure.
+  const deliverBrochure = () => {
+    if (product?.brochurePdf) {
+      const link = document.createElement('a');
+      link.href = product.brochurePdf;
+      link.download = product.brochurePdf.split('/').pop() || `${product.id}-brochure.pdf`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    generateProductBrochurePDF(product, formData);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
@@ -130,8 +147,8 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
       });
       localStorage.setItem('criti_care_brochure_leads', JSON.stringify(existingLeads));
 
-      // Programmatically generate and download PDF
-      generateProductBrochurePDF(product, formData);
+      // Deliver the brochure (static PDF if attached, else generated)
+      deliverBrochure();
 
       setIsSubmitting(false);
       setIsSuccess(true);
@@ -145,13 +162,13 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
   const handleInstantDownload = () => {
     playDoctorMonitorBeep();
     if (product) {
-      generateProductBrochurePDF(product, formData);
+      deliverBrochure();
       setIsSuccess(true);
     }
   };
 
   const handleDownloadAgain = () => {
-    generateProductBrochurePDF(product, formData);
+    deliverBrochure();
   };
 
   return (

@@ -179,7 +179,7 @@ export const ClientsAndFeedbackSection: React.FC = () => {
           </h2>
 
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Over <strong className="text-white">150+ hospital networks</strong>, government medical colleges, super-speciality institutes, and intensive care units rely on Criti Care for life-support mechanical ventilators, neonatal ICU suites, and certified biomedical engineering support.
+            Over <strong className="text-white">500+ hospital networks</strong>, government medical colleges, super-speciality institutes, and intensive care units rely on Criti Care for life-support mechanical ventilators, neonatal ICU suites, and certified biomedical engineering support.
           </p>
         </div>
 

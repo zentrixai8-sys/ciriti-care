@@ -193,55 +193,6 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
 
   // ── ESTEEMED GOVT & INSTITUTIONAL CLIENTS (Exact from Popular Paints Screenshot) ──
   {
-    id: 'cg-govt',
-    name: 'Government of Chhattisgarh',
-    category: 'client',
-    tagline: 'Health & Family Welfare Dept',
-    renderLogo: () => (
-      <div className="flex items-center gap-2">
-        {/* Chhattisgarh State Emblem Seal */}
-        <div className="w-10 h-10 rounded-full border-2 border-emerald-600 bg-white p-0.5 flex items-center justify-center shadow-xs">
-          <svg viewBox="0 0 100 100" className="w-full h-full">
-            <circle cx="50" cy="50" r="46" fill="none" stroke="#047857" strokeWidth="4" />
-            <circle cx="50" cy="50" r="38" fill="none" stroke="#d97706" strokeWidth="2" strokeDasharray="3 2" />
-            <path d="M50 20 L53 35 L68 35 L56 44 L60 58 L50 49 L40 58 L44 44 L32 35 L47 35 Z" fill="#d97706" />
-            <rect x="44" y="52" width="12" height="24" rx="2" fill="#047857" />
-            <circle cx="50" cy="62" r="3" fill="#ffffff" />
-          </svg>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-[11px] font-bold text-emerald-900 leading-tight">
-            छत्तीसगढ़ शासन
-          </span>
-          <span className="text-[8px] font-mono text-slate-500 uppercase tracking-tighter">
-            Health Dept (CG)
-          </span>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: 'aiims-raipur',
-    name: 'AIIMS Raipur',
-    category: 'client',
-    tagline: 'Apex Healthcare Institute',
-    renderLogo: () => (
-      <div className="flex items-center gap-2">
-        <div className="w-9 h-9 rounded-full bg-cyan-900 text-white flex items-center justify-center font-serif font-black text-xs border border-cyan-700 shadow-xs">
-          AIIMS
-        </div>
-        <div className="flex flex-col">
-          <span className="text-xs font-black text-slate-900 tracking-tight leading-tight">
-            AIIMS RAIPUR
-          </span>
-          <span className="text-[7.5px] font-mono text-cyan-800 uppercase font-semibold">
-            All India Medical Inst.
-          </span>
-        </div>
-      </div>
-    ),
-  },
-  {
     id: 'nmdc',
     name: 'NMDC Limited',
     category: 'client',
@@ -257,124 +208,6 @@ export const CLIENT_PARTNERS: ClientPartnerItem[] = [
         </div>
         <span className="font-extrabold text-xs tracking-[0.25em] text-blue-900 mt-1 uppercase">
           N M D C
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'cgphb',
-    name: 'CG Police Housing Board',
-    category: 'client',
-    tagline: 'Police Hospitals & Dispensaries',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-center">
-        <div className="flex items-center gap-1 font-bold text-slate-700 text-xs">
-          <svg viewBox="0 0 32 32" className="w-6 h-6 stroke-slate-700 fill-none stroke-2">
-            <path d="M3 14 L16 3 L29 14 V29 H3 Z" />
-            <path d="M12 29 V18 H20 V29" />
-          </svg>
-          <span className="font-mono font-black text-sm tracking-tight text-slate-800">CGPHB</span>
-        </div>
-        <span className="text-[7px] font-mono text-slate-500 mt-0.5">
-          CG Police Housing Corp
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'cg-housing-board',
-    name: 'CG Housing Board',
-    category: 'client',
-    tagline: 'Institutional Healthcare Projects',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-center">
-        {/* Diamond House Emblem */}
-        <div className="w-7 h-7 border-2 border-slate-700 rotate-45 flex items-center justify-center my-0.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-amber-500 -rotate-45" />
-        </div>
-        <span className="text-[8px] font-mono font-bold text-slate-700 tracking-wider uppercase mt-1">
-          CG Housing Board
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'rda',
-    name: 'Raipur Development Authority',
-    category: 'client',
-    tagline: 'Medical Zone Infrastructure',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-center">
-        {/* Red Concentric Maze Square */}
-        <div className="w-7 h-7 border border-rose-400 p-0.5 flex items-center justify-center">
-          <div className="w-5 h-5 border border-rose-500 p-0.5 flex items-center justify-center">
-            <div className="w-2 h-2 bg-rose-600" />
-          </div>
-        </div>
-        <span className="text-[7.5px] font-mono font-bold text-rose-700 tracking-tight uppercase mt-1">
-          RAIPUR DEVELOPMENT
-        </span>
-        <span className="text-[6.5px] font-mono text-slate-400 uppercase -mt-0.5">
-          AUTHORITY
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'cg-pwd',
-    name: 'CG PWD',
-    category: 'client',
-    tagline: 'Govt Hospital Infrastructure Projects',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center">
-        {/* Red Oval Script PWD Badge */}
-        <div className="px-3 py-1 rounded-full border-2 border-rose-400 bg-rose-50/50 flex items-center justify-center">
-          <span className="font-serif italic font-black text-rose-600 text-xs tracking-wider">
-            CG PWD
-          </span>
-        </div>
-        <span className="text-[7px] font-mono text-slate-500 uppercase tracking-tighter mt-1">
-          Public Works Dept
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'sail-bhilai',
-    name: 'SAIL Bhilai Hospital',
-    category: 'client',
-    tagline: 'JLNH & Research Centre',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-center">
-        {/* Blue Ingot SAIL Emblem */}
-        <div className="w-7 h-6 flex items-center justify-center">
-          <svg viewBox="0 0 30 24" className="w-full h-full fill-[#1e3a8a]">
-            <polygon points="15,0 30,12 25,24 5,24 0,12" />
-            <circle cx="15" cy="12" r="4" fill="#ffffff" />
-          </svg>
-        </div>
-        <span className="text-[9px] font-bold text-blue-900 tracking-wider uppercase mt-1">
-          सेल SAIL
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: 'bis-standard',
-    name: 'BIS & ISO 13485',
-    category: 'authority',
-    tagline: 'Bureau of Indian Standards Certified',
-    renderLogo: () => (
-      <div className="flex flex-col items-center justify-center text-center">
-        {/* BIS Triangle Emblem */}
-        <div className="w-7 h-6 flex items-center justify-center">
-          <svg viewBox="0 0 32 26" className="w-full h-full fill-[#3b82f6]">
-            <polygon points="16,2 30,24 2,24" fill="none" stroke="#2563eb" strokeWidth="3" />
-            <circle cx="16" cy="15" r="3.5" fill="#dc2626" />
-          </svg>
-        </div>
-        <span className="text-[9px] font-mono font-black text-blue-900 tracking-widest uppercase mt-0.5">
-          BIS
         </span>
       </div>
     ),
@@ -606,7 +439,7 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
           {/* Section Heading */}
           <div className="text-center sm:text-left">
             <h3 className="text-xl sm:text-3xl font-extrabold text-slate-800 tracking-tight font-display">
-              We Have <span className="text-amber-500 font-black">500+</span> Worldwide Trusted Clients &amp; Healthcare Partners
+              We Have <span className="text-amber-500 font-black">500+</span> Trusted Clients &amp; Healthcare Partners
             </h3>
             <p className="text-xs text-slate-500 font-mono mt-1">
               Authorized distribution &amp; certified clinical engineering for premier global healthcare leaders
@@ -651,32 +484,6 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
               </div>
             )}
 
-            {/* View Mode Switcher */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
-              <button
-                onClick={() => setViewMode('deck')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  viewMode === 'deck'
-                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="3D Card Deck View (Framer Style)"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>3D Deck</span>
-              </button>
-              <button
-                onClick={() => setViewMode('carousel')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  viewMode === 'carousel'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="Continuous Ribbon Carousel View"
-              >
-                <span>Ribbon</span>
-              </button>
-            </div>
           </div>
         </div>
 

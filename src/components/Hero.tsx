@@ -311,11 +311,11 @@ export const Hero: React.FC<HeroProps> = ({
                 playDoctorMonitorBeep();
                 playCardiacLubDub();
               }}
-              className="doctor-vitals-hud l c cursor-pointer select-none group doctor-ratchet-action"
-              style={{ ['--x' as any]: 65.7, ['--y' as any]: -258 }}
+              className="doctor-vitals-hud l c r cursor-pointer select-none group doctor-ratchet-action"
+              style={{ ['--x' as any]: 60, ['--y' as any]: -210 }}
               title="Doctor Telemetry: Click to listen to cardiac stethoscope pulse"
             >
-              <div className="doctor-cardiac-pulse flex items-center justify-center text-cyan-400">
+              <div className="doctor-cardiac-pulse flex items-center justify-center text-emerald-400">
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                 </svg>
@@ -326,7 +326,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <svg viewBox="0 0 140 30" className="w-full h-full" fill="none">
                   <path
                     d="M0 15 L35 15 L40 15 L45 8 L50 22 L55 2 L60 28 L65 15 L70 15 L75 12 L80 18 L85 15 L140 15"
-                    stroke="#06b6d4"
+                    stroke="#10b981"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -336,7 +336,7 @@ export const Hero: React.FC<HeroProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 text-[9.5px]">
-                <span className="font-bold text-cyan-300">72 BPM</span>
+                <span className="font-bold text-emerald-300">72 BPM</span>
                 <span className="text-slate-500">·</span>
                 <span className="text-slate-300">SINUS RHYTHM</span>
                 <span className="text-slate-500 hidden sm:inline">·</span>
@@ -349,8 +349,8 @@ export const Hero: React.FC<HeroProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="hero-grand-brand l c flex flex-col items-start gap-4 sm:gap-5 select-none"
-              style={{ ['--x' as any]: 62.6, ['--y' as any]: -170 }}
+              className="hero-grand-brand l c r flex flex-col items-start sm:items-end gap-4 sm:gap-5 select-none text-left sm:text-right"
+              style={{ ['--x' as any]: 56, ['--y' as any]: -170 }}
             >
               {/* Official logo lockup (emblem, ECG line, name and tagline) */}
               <div className="flex flex-col">
@@ -371,7 +371,7 @@ export const Hero: React.FC<HeroProps> = ({
                   initial={{ opacity: 0, y: 22, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ duration: 0.85, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-3.5 sm:mt-4 text-xs sm:text-sm text-slate-300"
+                  className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-3.5 sm:mt-4 text-xs sm:text-sm text-slate-300 sm:justify-end"
                 >
                   <span className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-semibold flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -463,7 +463,7 @@ export const Hero: React.FC<HeroProps> = ({
                   onOpenTrayBuilder();
                 }
               }}
-              title="Verified 150+ Hospital Network & Surgeon Feedback"
+              title="Verified 500+ Hospital Network & Surgeon Feedback"
             >
               <span className="hero-thumb">
                 <span className="w-full h-full flex items-center justify-center bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white shadow-inner">
@@ -484,7 +484,7 @@ export const Hero: React.FC<HeroProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
                   INSTITUTIONAL TRUST
                 </span>
-                <b className="hero-meet-title">150+ Hospital Network</b>
+                <b className="hero-meet-title">500+ Hospital Network</b>
               </div>
               <span className="hero-knob flex items-center justify-center">
                 <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300">

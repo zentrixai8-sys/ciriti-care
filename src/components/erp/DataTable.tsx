@@ -19,6 +19,7 @@ interface DataTableProps {
   emptyText?: string;
   onRefresh?: () => void;
   searchKeys?: string[]; // dot-paths searched by the search box
+  hideToolbar?: boolean; // hide the built-in search/count/refresh row (when the page supplies its own)
 }
 
 export const DataTable: React.FC<DataTableProps> = ({
@@ -29,6 +30,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   emptyText = 'No records yet.',
   onRefresh,
   searchKeys,
+  hideToolbar,
 }) => {
   const still = useReducedMotion();
   const [query, setQuery] = useState('');
@@ -48,6 +50,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white/90 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.15)] backdrop-blur">
       {/* Toolbar */}
+      {!hideToolbar && (
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 to-transparent p-3.5">
         <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -71,6 +74,7 @@ export const DataTable: React.FC<DataTableProps> = ({
           </motion.button>
         )}
       </div>
+      )}
 
       {/* Body */}
       <div className="overflow-x-auto">

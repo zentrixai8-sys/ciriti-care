@@ -3,10 +3,12 @@
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export interface ErpUser {
+  id?: string;
   email: string;
   name: string;
   phone?: string | number;
   role: string;
+  profilePicture?: string;
 }
 
 export interface ListResponse<T = Record<string, unknown>> {
@@ -61,11 +63,103 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_URL}/api/erp${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
+  if (!res.ok || !data?.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
+export interface PaginatedResponse<T = Record<string, unknown>> {
+  ok: boolean;
+  rows: T[];
+  page: number;
+  limit: number;
+  total: number;
+  summary?: { totalValue: number; monthCount: number; avg: number };
+  error?: string;
+}
+
+export interface QuotationQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: string;
+}
+
+export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
+export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string }
+export interface ProductOption { _id: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number }
+
+export interface NewQuotation {
+  customer: { customerId?: string; customerName: string; city?: string };
+  employeeId?: string;
+  gstPercentage?: number;
+  validityDays?: number;
+  products: { productId?: string; productName: string; hsnCode?: string; quantity: number; price: number }[];
+  otherCharges?: { title: string; amount: number }[];
+  termsAndConditions?: string;
+}
+
+export async function updateAccountPhoto(email: string, profilePicture: string): Promise<{ ok: boolean; user?: ErpUser; error?: string }> {
+  const res = await fetch(`${API_URL}/api/account/photo`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, profilePicture }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
 export const erpApi = {
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   enquiries: () => getJson<ListResponse>('/enquiries'),
   updateEnquiry: (id: string, data: EnquiryUpdate) => patchJson<UpdateResponse>(`/enquiries/${id}`, data),
-  quotations: () => getJson<ListResponse>('/quotations'),
+  quotations: (params: QuotationQuery = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.q) qs.set('q', params.q);
+    if (params.status && params.status !== 'all') qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return getJson<PaginatedResponse>(`/quotations${suffix}`);
+  },
+  createQuotation: (data: NewQuotation) => postJson<UpdateResponse>('/quotations', data),
+  saveQuotationPdf: (id: string, quotationPdf: string) =>
+    patchJson<{ ok: boolean; quotationPdf?: string }>(`/quotations/${id}/pdf`, { quotationPdf }),
+  searchCustomers: (q: string) => getJson<{ rows: CustomerOption[] }>(`/customers?q=${encodeURIComponent(q)}`),
+  createCustomer: (data: { name: string; city?: string; mobile?: string; email?: string }) =>
+    postJson<{ ok: boolean; customer: CustomerOption }>('/customers', data),
+  employees: () => getJson<{ rows: EmployeeOption[] }>('/employees'),
+  team: () => getJson<{ rows: Record<string, unknown>[] }>('/team'),
+  attendance: (date?: string, employeeId?: string) => {
+    const qs = new URLSearchParams();
+    if (date) qs.set('date', date);
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; date: string; rows: Record<string, unknown>[] }>(`/attendance${qs.toString() ? `?${qs}` : ''}`);
+  },
+  attendanceRange: (from: string, to: string, employeeId?: string) => {
+    const qs = new URLSearchParams({ from, to });
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/attendance?${qs}`);
+  },
+  checkIn: (data: { employeeId: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/checkin', data),
+  checkOut: (employeeId: string) => patchJson<{ ok: boolean; outDateTime?: string; totalHours?: string }>('/attendance/checkout', { employeeId }),
+  leaves: (employeeId?: string) => getJson<{ rows: Record<string, unknown>[] }>(`/leaves${employeeId ? `?employeeId=${employeeId}` : ''}`),
+  applyLeave: (data: { employeeId: string; fromDate: string; toDate: string; type: string; reason: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/leaves', data),
+  updateLeave: (id: string, status: string) => patchJson<{ ok: boolean; status?: string }>(`/leaves/${id}`, { status }),
+  updateEmployee: (id: string, data: { name?: string; email?: string; phone?: string; locationName?: string; status?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/team/${id}`, data),
+  createEmployee: (data: { name: string; email: string; password: string; phone?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data),
+  searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
   purchaseOrders: () => getJson<ListResponse>('/purchase-orders'),
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
   products: () => getJson<ListResponse>('/products'),
