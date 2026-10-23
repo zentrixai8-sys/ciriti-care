@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
-import { MessageSquare, X } from 'lucide-react';
+import { Phone, X } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 export const FloatingWhatsApp: React.FC = () => {
   const [showTooltip, setShowTooltip] = useState(true);
 
   return (
-    <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end">
+    <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
       {/* Floating Tooltip / Micro Banner */}
       {showTooltip && (
-        <div className="mb-2 hidden sm:flex items-center gap-2 bg-slate-900 text-white text-xs py-1.5 px-3 rounded-xl shadow-lg border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <span>Need quick quotation? <strong>WhatsApp us</strong></span>
+        <div className="mb-1 hidden sm:flex items-center gap-2 bg-slate-900 text-white text-xs py-1.5 px-3 rounded-xl shadow-lg border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
+          <span>Need quick assistance? <strong>Call or WhatsApp us</strong></span>
           <button
             onClick={() => setShowTooltip(false)}
             className="text-slate-400 hover:text-white p-0.5 rounded cursor-pointer"
@@ -21,6 +21,18 @@ export const FloatingWhatsApp: React.FC = () => {
         </div>
       )}
 
+      {/* Floating Direct Call Action Button */}
+      <a
+        href={`tel:${BUSINESS_INFO.phone}`}
+        className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-xl hover:shadow-blue-600/30 transition-all duration-300 hover:scale-105 active:scale-95 border-2 border-white"
+        aria-label={`Call Criti Care (${BUSINESS_INFO.displayPhone})`}
+        title={`Call ${BUSINESS_INFO.displayPhone}`}
+      >
+        {/* Pulse Ring */}
+        <span className="absolute -inset-0.5 rounded-full bg-blue-400 opacity-30 animate-ping pointer-events-none group-hover:opacity-0" />
+        <Phone className="w-6 h-6 relative drop-shadow" />
+      </a>
+
       {/* Floating WhatsApp Action Button */}
       <a
         href={BUSINESS_INFO.whatsappUrl}
@@ -28,6 +40,7 @@ export const FloatingWhatsApp: React.FC = () => {
         rel="noopener noreferrer"
         className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-xl hover:shadow-emerald-500/30 transition-all duration-300 hover:scale-105 active:scale-95 border-2 border-white"
         aria-label="Chat on WhatsApp with Criti Care (9425504049)"
+        title="Chat on WhatsApp"
       >
         {/* Pulse Ring */}
         <span className="absolute -inset-0.5 rounded-full bg-emerald-400 opacity-40 animate-ping pointer-events-none group-hover:opacity-0" />
