@@ -73,17 +73,19 @@ router.patch('/account/photo', async (req, res) => {
 
   try {
     const db = await getDb();
-    for (const coll of [USERS, ADMINS]) {
+    // Same lookup order as login: users → admins → employees.
+    for (const coll of [USERS, ADMINS, EMPLOYEES]) {
       const r = await db.collection(coll).updateOne({ email }, { $set: { profilePicture: photo, updatedAt: new Date() } });
       if (r.matchedCount) {
         const u = await db.collection(coll).findOne({ email });
         return res.json({
           ok: true,
           user: {
+            id: String(u._id),
             email: u.email,
-            name: u.fullName || u.name || '',
+            name: u.fullName || u.username || u.name || '',
             phone: u.phone || '',
-            role: u.role || (coll === ADMINS ? 'admin' : 'client'),
+            role: u.role || (coll === ADMINS ? 'admin' : coll === EMPLOYEES ? 'employee' : 'client'),
             profilePicture: u.profilePicture || '',
           },
         });

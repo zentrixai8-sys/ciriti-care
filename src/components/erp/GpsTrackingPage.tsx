@@ -18,7 +18,7 @@ const fmtDT = (v: unknown): string => {
 
 interface GpsRow {
   _id?: string; mobileNumber?: string; name?: string; latitude?: number; longitude?: number;
-  mapLink?: string; address?: string; dateTime?: string; source?: string;
+  mapLink?: string; address?: string; dateTime?: string; source?: string; customerName?: string;
 }
 
 // ── Load SheetJS (xlsx) from CDN on demand — no npm dependency ──
@@ -60,7 +60,7 @@ function getLocation(): Promise<{ latitude: number | ''; longitude: number | '';
 }
 
 const SourcePill: React.FC<{ s?: string }> = ({ s }) => (
-  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold capitalize ${s === 'live' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}`}>{s || 'excel'}</span>
+  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold capitalize ${s === 'live' || s === 'Check Out' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}`}>{s || 'excel'}</span>
 );
 
 export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
@@ -82,7 +82,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
 
   const load = () => {
     setLoading(true);
-    erpApi.gpsLogs({ q, mobile, from, to })
+    erpApi.visitGps({ q, mobile, from, to })
       .then((r) => { setRows((r.rows as GpsRow[]) || []); setMobiles(r.mobiles || []); })
       .catch(() => { setRows([]); })
       .finally(() => setLoading(false));
@@ -158,7 +158,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       .sort((a, b) => new Date(a.dateTime || 0).getTime() - new Date(b.dateTime || 0).getTime());
     const markers: MapPoint[] = pts.map((r, i) => ({
       lat: Number(r.latitude), lon: Number(r.longitude),
-      label: `${r.name || r.mobileNumber || 'Point'} · ${fmtDT(r.dateTime)}`,
+      label: `${r.name || r.mobileNumber || 'Point'}${r.customerName ? ` @ ${r.customerName}` : ''} · ${r.source || ''} · ${fmtDT(r.dateTime)}`,
       color: r.source === 'live' ? '#10b981' : i === 0 ? '#0ea5e9' : i === pts.length - 1 ? '#ef4444' : '#8b5cf6',
     }));
     return { markers, path: markers };
@@ -202,7 +202,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       {/* Tabs */}
       <div className="flex gap-2">
         <button onClick={() => setTab('table')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'table' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-          <FileSpreadsheet className="h-4 w-4" /> Excel GPS ({rows.length})
+          <FileSpreadsheet className="h-4 w-4" /> Visit GPS ({rows.length})
         </button>
         <button onClick={() => setTab('map')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'map' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
           <MapIcon className="h-4 w-4" /> Road Map
@@ -258,7 +258,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-          <p className="text-sm text-slate-400">No GPS records yet. Upload an Excel file or hit “Sync GPS”.</p>
+          <p className="text-sm text-slate-400">No visit GPS yet. Check In / Check Out locations from Sales Follow-up show here.</p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
@@ -268,6 +268,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3 font-semibold">Mobile</th>
                   <th className="px-4 py-3 font-semibold">Name</th>
+                  <th className="px-4 py-3 font-semibold">Company</th>
                   <th className="px-4 py-3 font-semibold">Latitude</th>
                   <th className="px-4 py-3 font-semibold">Longitude</th>
                   <th className="px-4 py-3 font-semibold">Address</th>
@@ -281,6 +282,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
                   <tr key={r._id} className="border-b border-slate-50 last:border-0 hover:bg-emerald-50/40">
                     <td className="px-4 py-3 font-mono text-xs text-slate-700">{r.mobileNumber || '—'}</td>
                     <td className="px-4 py-3 font-semibold text-slate-800">{r.name || '—'}</td>
+                    <td className="px-4 py-3 text-slate-700">{r.customerName || '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.latitude != null ? Number(r.latitude).toFixed(5) : '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.longitude != null ? Number(r.longitude).toFixed(5) : '—'}</td>
                     <td className="px-4 py-3"><span className="line-clamp-1 max-w-[240px] text-xs text-slate-600">{r.address || '—'}</span></td>

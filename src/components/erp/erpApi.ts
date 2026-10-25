@@ -177,7 +177,7 @@ export const erpApi = {
     postJson<{ ok: boolean; count?: number }>('/attendance/bulk', data),
   deleteAttendance: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/attendance/${id}`),
   leaves: (employeeId?: string) => getJson<{ rows: Record<string, unknown>[] }>(`/leaves${employeeId ? `?employeeId=${employeeId}` : ''}`),
-  applyLeave: (data: { employeeId: string; fromDate: string; toDate: string; type: string; reason: string }) =>
+  applyLeave: (data: { employeeId: string; fromDate: string; toDate: string; type: string; reason: string; halfDay?: boolean; session?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/leaves', data),
   updateLeave: (id: string, status: string) => patchJson<{ ok: boolean; status?: string }>(`/leaves/${id}`, { status }),
   updateEmployee: (id: string, data: { name?: string; email?: string; phone?: string; locationName?: string; status?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
@@ -209,8 +209,22 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/follow-ups/${id}/depart`, data),
   arriveFollowUp: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/follow-ups/${id}/arrive`, data),
-  visits: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/visits'),
-  createVisitPlan: (data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; city?: string; address?: string }[] }) =>
+  visits: (date?: string, employeeId?: string) => {
+    const qs = new URLSearchParams();
+    if (date) qs.set('date', date);
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits${qs.toString() ? `?${qs}` : ''}`);
+  },
+  // GPS points captured by visits (Check In / Check Out) in GPS-log row shape
+  visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.mobile && params.mobile !== 'all') qs.set('mobile', params.mobile);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+    if (params.q) qs.set('q', params.q);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number }>(`/visits/gps${qs.toString() ? `?${qs}` : ''}`);
+  },
+  createVisitPlan:(data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; city?: string; address?: string }[] }) =>
     postJson<{ ok: boolean; inserted?: number }>('/visits/plan', data),
   departVisitPlan: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/depart`, data),

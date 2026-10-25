@@ -740,9 +740,12 @@ router.post('/leaves', async (req, res) => {
   const b = req.body || {};
   const id = String(b.employeeId || '');
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+  const halfDay = b.halfDay === true || b.halfDay === 'true';
   const fromDate = b.fromDate ? new Date(b.fromDate) : null;
-  const toDate = b.toDate ? new Date(b.toDate) : null;
+  // A half-day leave is always a single day.
+  const toDate = halfDay ? fromDate : (b.toDate ? new Date(b.toDate) : null);
   if (!fromDate || isNaN(fromDate) || !toDate || isNaN(toDate)) return res.status(400).json({ ok: false, error: 'Valid from/to dates are required' });
+  const session = halfDay ? (String(b.session || '').trim() === 'Second Half' ? 'Second Half' : 'First Half') : '';
   try {
     const db = await getDb();
     const now = new Date();
@@ -750,6 +753,8 @@ router.post('/leaves', async (req, res) => {
       employeeId: new ObjectId(id),
       fromDate, toDate,
       type: String(b.type || 'Casual').trim(),
+      halfDay,
+      session,
       reason: String(b.reason || '').trim(),
       status: 'pending',
       createdAt: now,
@@ -1321,11 +1326,90 @@ router.get('/visits', async (req, res) => {
     if (!(await collectionExists(db, COL.visits))) {
       return res.json({ ok: true, rows: [] });
     }
-    const rows = await db.collection(COL.visits).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    // ?date=YYYY-MM-DD → only that day's plans (same local-midnight rule used when the plan is saved).
+    // Older checkout docs (no `date`, linked by `visitId`) are kept so their details still show.
+    const legacyCheckout = { visitId: { $exists: true }, date: { $exists: false } };
+    const plan = {};
+    if (req.query.date) {
+      const p = String(req.query.date).slice(0, 10).split('-');
+      if (p.length === 3) {
+        const start = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
+        plan.date = { $gte: start, $lt: new Date(start.getTime() + 86400000) };
+      }
+    }
+    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
+      plan.employeeId = new ObjectId(String(req.query.employeeId));
+    }
+    const filter = Object.keys(plan).length ? { $or: [plan, legacyCheckout] } : {};
+    const rows = await db.collection(COL.visits).find(filter).sort({ createdAt: -1 }).limit(500).toArray();
     res.json({ ok: true, rows: rows.map(clean) });
   } catch (err) {
     console.error('[erp visits] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load visits' });
+  }
+});
+
+// GPS points captured during visits (Check In + Check Out), in the GPS-log row shape used by the
+// GPS Tracking page. Filters: q, mobile, from, to (YYYY-MM-DD). Read-only.
+router.get('/visits/gps', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.visits))) return res.json({ ok: true, rows: [], mobiles: [], total: 0 });
+    const docs = await db.collection(COL.visits).aggregate([
+      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' } },
+      { $addFields: {
+        _empName: { $arrayElemAt: ['$_e.username', 0] },
+        _empPhone: { $arrayElemAt: ['$_e.phone', 0] },
+      } },
+      { $project: { _e: 0 } },
+    ]).toArray();
+
+    // Older checkouts were stored as a separate doc linked by `visitId`.
+    const legacy = new Map(docs.filter((d) => d.visitId && !d.customerName).map((d) => [String(d.visitId), d]));
+    const day = (s) => { const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null; };
+    const point = (v, kind, lat, lon, address, at) => {
+      const la = toNum(lat), lo = toNum(lon);
+      if (la == null || lo == null || !at) return null;
+      return {
+        _id: `${v._id}-${kind}`,
+        visitId: String(v._id),
+        mobileNumber: v._empPhone != null ? String(v._empPhone) : '',
+        name: v._empName || v.salesPersonName || '',
+        customerName: v.customerName || '',
+        latitude: la, longitude: lo,
+        mapLink: mapLinkOf(la, lo),
+        address: address || '',
+        dateTime: at,
+        source: kind === 'in' ? 'Check In' : 'Check Out',
+      };
+    };
+
+    let rows = [];
+    for (const v of docs) {
+      if (!v.customerName) continue; // legacy checkout docs are folded into their visit below
+      rows.push(point(v, 'in', v.departLatitude, v.departLongitude, v.departAddress, v.departDateTime));
+      const c = legacy.get(String(v._id));
+      rows.push(v.outDateTime
+        ? point(v, 'out', v.outLatitude, v.outLongitude, v.outAddress, v.outDateTime)
+        : c ? point(v, 'out', c.latitude, c.longitude, c.address, c.checkoutDateTime) : null);
+    }
+    rows = rows.filter(Boolean);
+    const mobiles = [...new Set(rows.map((r) => r.mobileNumber).filter(Boolean))].sort();
+
+    const mobile = String(req.query.mobile || '').trim();
+    if (mobile && mobile !== 'all') rows = rows.filter((r) => r.mobileNumber === mobile);
+    const q = String(req.query.q || '').trim().toLowerCase();
+    if (q) rows = rows.filter((r) => [r.mobileNumber, r.name, r.customerName, r.address].some((x) => String(x).toLowerCase().includes(q)));
+    const from = req.query.from ? day(req.query.from) : null;
+    const to = req.query.to ? day(req.query.to) : null;
+    if (from) rows = rows.filter((r) => new Date(r.dateTime) >= from);
+    if (to) rows = rows.filter((r) => new Date(r.dateTime) < new Date(to.getTime() + 86400000));
+
+    rows.sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
+    res.json({ ok: true, rows: rows.slice(0, 2000), mobiles, total: rows.length });
+  } catch (err) {
+    console.error('[erp visits gps] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load visit GPS' });
   }
 });
 

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange } from 'lucide-react';
-import { erpApi, fmtDate, type ErpUser } from './erpApi';
+import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter } from 'lucide-react';
+import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const LEAVE_TYPES = ['Casual', 'Sick', 'Earned', 'Unpaid', 'Other'];
@@ -9,6 +9,7 @@ const LEAVE_TYPES = ['Casual', 'Sick', 'Earned', 'Unpaid', 'Other'];
 interface Leave {
   _id?: string; employeeId?: string; employeeName?: string; empCode?: string;
   fromDate?: string; toDate?: string; type?: string; reason?: string; status?: string; createdAt?: string;
+  halfDay?: boolean; session?: string;
 }
 
 const StatusChip: React.FC<{ s?: string }> = ({ s }) => {
@@ -20,20 +21,29 @@ const StatusChip: React.FC<{ s?: string }> = ({ s }) => {
 };
 
 // ── apply leave modal ──
-const ApplyModal: React.FC<{ empId: string; onClose: () => void; onApplied: () => void }> = ({ empId, onClose, onApplied }) => {
+const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void; onApplied: () => void }> = ({ empId, admin, onClose, onApplied }) => {
   const still = useReducedMotion();
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [forEmp, setForEmp] = useState(admin ? '' : empId);
+  useEffect(() => {
+    if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => { /* ignore */ });
+  }, [admin]);
   const [type, setType] = useState('Casual');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [halfDay, setHalfDay] = useState(false);
+  const [session, setSession] = useState('First Half');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
   const save = async () => {
-    if (!fromDate || !toDate) { setErr('Select from and to dates.'); return; }
-    if (toDate < fromDate) { setErr('To date cannot be before from date.'); return; }
+    if (!forEmp) { setErr('Select the employee.'); return; }
+    const to = halfDay ? fromDate : toDate; // half day = a single date
+    if (!fromDate || !to) { setErr(halfDay ? 'Select the date.' : 'Select from and to dates.'); return; }
+    if (to < fromDate) { setErr('To date cannot be before from date.'); return; }
     setSaving(true); setErr('');
-    try { await erpApi.applyLeave({ employeeId: empId, fromDate, toDate, type, reason }); onApplied(); }
+    try { await erpApi.applyLeave({ employeeId: forEmp, fromDate, toDate: to, type, reason, halfDay, session: halfDay ? session : '' }); onApplied(); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Failed to apply.'); }
     finally { setSaving(false); }
   };
@@ -48,14 +58,45 @@ const ApplyModal: React.FC<{ empId: string; onClose: () => void; onApplied: () =
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
         <div className="space-y-4 p-5">
+          {admin && (
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Employee</label>
+              <select value={forEmp} onChange={(e) => setForEmp(e.target.value)} className={fld}>
+                <option value="">Select employee</option>
+                {employees.map((e) => <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` (${e.empCode})` : ''}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Leave type</label>
             <select value={type} onChange={(e) => setType(e.target.value)} className={fld}>{LEAVE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">From</label><input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={fld} /></div>
-            <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">To</label><input type="date" value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} className={fld} /></div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Duration</label>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              {[{ v: false, l: 'Full Day' }, { v: true, l: 'Half Day' }].map((o) => (
+                <button key={o.l} type="button" onClick={() => setHalfDay(o.v)}
+                  className={`rounded-lg py-2 text-sm font-bold transition-colors ${halfDay === o.v ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{o.l}</button>
+              ))}
+            </div>
           </div>
+          {halfDay ? (
+            <div className="grid grid-cols-2 gap-4">
+              <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Date</label><input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={fld} /></div>
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Session</label>
+                <select value={session} onChange={(e) => setSession(e.target.value)} className={fld}>
+                  <option>First Half</option>
+                  <option>Second Half</option>
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">From</label><input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={fld} /></div>
+              <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">To</label><input type="date" value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} className={fld} /></div>
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Reason</label>
             <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for leave…" className={fld + ' resize-none'} />
@@ -94,35 +135,153 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
     try { await erpApi.updateLeave(id, status); load(); } finally { setBusyId(''); }
   };
 
+  // ── admin: view toggle + filters ──
+  const [view, setView] = useState<'grid' | 'table'>('grid');
+  const [q, setQ] = useState('');
+  const [fStatus, setFStatus] = useState('all');
+  const [fType, setFType] = useState('all');
+  const [fDuration, setFDuration] = useState('all');
+  const [fFrom, setFFrom] = useState('');
+  const [fTo, setFTo] = useState('');
+  const day = (v?: string) => { const d = new Date(v || ''); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-CA'); };
+  const shown = useMemo(() => {
+    if (!admin) return rows;
+    const s = q.trim().toLowerCase();
+    return rows.filter((l) => {
+      if (s && ![l.employeeName, l.empCode, l.reason, l.type].some((x) => x && String(x).toLowerCase().includes(s))) return false;
+      if (fStatus !== 'all' && (l.status || 'pending').toLowerCase() !== fStatus) return false;
+      if (fType !== 'all' && l.type !== fType) return false;
+      if (fDuration === 'half' && !l.halfDay) return false;
+      if (fDuration === 'full' && l.halfDay) return false;
+      // date range: keep leaves that overlap [fFrom, fTo]
+      const from = day(l.fromDate), to = day(l.toDate) || from;
+      if (fFrom && to < fFrom) return false;
+      if (fTo && from > fTo) return false;
+      return true;
+    });
+  }, [rows, admin, q, fStatus, fType, fDuration, fFrom, fTo]);
+  const filtersOn = !!q || fStatus !== 'all' || fType !== 'all' || fDuration !== 'all' || !!fFrom || !!fTo;
+  const clearFilters = () => { setQ(''); setFStatus('all'); setFType('all'); setFDuration('all'); setFFrom(''); setFTo(''); };
+  const daysOf = (l: Leave) => {
+    if (l.halfDay) return 0.5;
+    const a = new Date(l.fromDate || ''), b = new Date(l.toDate || l.fromDate || '');
+    return isNaN(a.getTime()) || isNaN(b.getTime()) ? 0 : Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+  };
+  const sel = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-400';
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-slate-800">{admin ? 'All leave applications' : 'My leaves'}</h3>
         <div className="flex items-center gap-2">
+          {admin && (
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <button onClick={() => setView('grid')} title="Grid view" className={`rounded-lg p-1.5 transition-colors ${view === 'grid' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><LayoutGrid className="h-4 w-4" /></button>
+              <button onClick={() => setView('table')} title="Table view" className={`rounded-lg p-1.5 transition-colors ${view === 'table' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><ListIcon className="h-4 w-4" /></button>
+            </div>
+          )}
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-cyan-300 hover:text-cyan-700"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
-          {!admin && (
+          {(
             <button onClick={() => setApplying(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500"><Plus className="h-4 w-4" /> Apply Leave</button>
           )}
         </div>
       </div>
 
+      {admin && (
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600"><Filter className="h-4 w-4" /></span>
+            <span className="text-sm font-bold text-slate-700">Filters</span>
+            <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employee, code, reason…"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white" />
+            </div>
+            <span className="ml-auto text-xs text-slate-500">{shown.length} of {rows.length}</span>
+            {filtersOn && <button onClick={clearFilters} className="text-xs font-semibold text-cyan-700 hover:text-cyan-600">Clear</button>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={sel}>
+              <option value="all">All status</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <select value={fType} onChange={(e) => setFType(e.target.value)} className={sel}>
+              <option value="all">All types</option>
+              {LEAVE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <select value={fDuration} onChange={(e) => setFDuration(e.target.value)} className={sel}>
+              <option value="all">Full &amp; half day</option>
+              <option value="full">Full day</option>
+              <option value="half">Half day</option>
+            </select>
+            <input type="date" value={fFrom} max={fTo || undefined} onChange={(e) => setFFrom(e.target.value)} title="From date" className={sel} />
+            <input type="date" value={fTo} min={fFrom || undefined} onChange={(e) => setFTo(e.target.value)} title="To date" className={sel} />
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}</div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">No leave applications yet.</p></div>
+      ) : shown.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">{rows.length === 0 ? 'No leave applications yet.' : 'No leaves match the filters.'}</p></div>
+      ) : admin && view === 'table' ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3 font-semibold">Employee</th>
+                  <th className="px-4 py-3 font-semibold">Type</th>
+                  <th className="px-4 py-3 font-semibold">Duration</th>
+                  <th className="px-4 py-3 font-semibold">Dates</th>
+                  <th className="px-4 py-3 text-center font-semibold">Days</th>
+                  <th className="px-4 py-3 font-semibold">Reason</th>
+                  <th className="px-4 py-3 font-semibold">Applied</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((l, i) => (
+                  <tr key={l._id ?? i} className="border-b border-slate-50 last:border-0 hover:bg-cyan-50/40">
+                    <td className="px-4 py-3"><div className="font-semibold text-slate-800">{l.employeeName || '—'}</div><div className="font-mono text-[11px] text-slate-400">{l.empCode}</div></td>
+                    <td className="px-4 py-3"><span className="rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">{l.type}</span></td>
+                    <td className="px-4 py-3 text-xs text-slate-600">{l.halfDay ? <span className="font-semibold text-violet-700">Half · {l.session || 'First Half'}</span> : 'Full day'}</td>
+                    <td className="px-4 py-3 text-xs text-slate-700">{l.halfDay ? fmtDate(l.fromDate) : <>{fmtDate(l.fromDate)} → {fmtDate(l.toDate)}</>}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-800">{daysOf(l)}</td>
+                    <td className="max-w-[220px] px-4 py-3"><span className="line-clamp-1 text-xs text-slate-600">{l.reason || '—'}</span></td>
+                    <td className="px-4 py-3 text-xs text-slate-500">{fmtDate(l.createdAt)}</td>
+                    <td className="px-4 py-3"><StatusChip s={l.status} /></td>
+                    <td className="px-4 py-3">
+                      {(l.status || 'pending').toLowerCase() === 'pending' ? (
+                        <div className="flex justify-end gap-1.5">
+                          <button onClick={() => setStatus(l._id!, 'approved')} disabled={busyId === l._id} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-60">{busyId === l._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Approve</button>
+                          <button onClick={() => setStatus(l._id!, 'rejected')} disabled={busyId === l._id} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-60"><X className="h-3 w-3" /> Reject</button>
+                        </div>
+                      ) : <span className="block text-right text-[11px] text-slate-300">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((l, i) => (
+          {shown.map((l, i) => (
             <motion.div key={l._id ?? i} initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(i * 0.03, 0.3), ease: EASE }}
               className="flex flex-col rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   {admin && <div className="truncate font-semibold text-slate-800">{l.employeeName || '—'} <span className="font-mono text-xs text-slate-400">{l.empCode}</span></div>}
                   <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">{l.type}</span>
+                  {l.halfDay && <span className="ml-1 inline-flex items-center rounded-lg border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">Half Day · {l.session || 'First Half'}</span>}
                 </div>
                 <StatusChip s={l.status} />
               </div>
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700"><CalendarRange className="h-4 w-4 text-slate-400" /> {fmtDate(l.fromDate)} → {fmtDate(l.toDate)}</p>
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700"><CalendarRange className="h-4 w-4 text-slate-400" /> {l.halfDay ? fmtDate(l.fromDate) : <>{fmtDate(l.fromDate)} → {fmtDate(l.toDate)}</>}</p>
               {l.reason && <p className="mt-2 line-clamp-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{l.reason}</p>}
               {admin && (l.status || 'pending').toLowerCase() === 'pending' && (
                 <div className="mt-auto flex gap-2 pt-3">
@@ -137,7 +296,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       )}
 
       <AnimatePresence>
-        {applying && <ApplyModal empId={empId} onClose={() => setApplying(false)} onApplied={() => { setApplying(false); load(); }} />}
+        {applying && <ApplyModal empId={empId} admin={admin} onClose={() => setApplying(false)} onApplied={() => { setApplying(false); load(); }} />}
       </AnimatePresence>
     </div>
   );

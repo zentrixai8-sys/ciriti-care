@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Sun, Moon, Plus, Search, Calendar, LayoutGrid, List as ListIcon, Users, Building2,
   ChevronRight, MapPin, ExternalLink, Navigation, Flag, CheckCircle2, Loader2, X,
-  Clock, Trash2, RefreshCw, Inbox, Map as MapIcon, Radio, User, Phone, Target, MessageSquareText,
+  Clock, Trash2, RefreshCw, Inbox, Map as MapIcon, Radio,
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { TrackMap, type MapPoint } from './TrackMap';
@@ -124,11 +124,11 @@ const NewPlanModal: React.FC<{
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 p-5">
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
           <div className="flex items-center gap-2.5">
             <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${shift === 'morning' ? 'bg-amber-500' : 'bg-indigo-500'}`}>
               {shift === 'morning' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -138,7 +138,7 @@ const NewPlanModal: React.FC<{
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* shift */}
           <div className="flex gap-2">
             {(['morning'] as const).map((s) => (
@@ -157,7 +157,7 @@ const NewPlanModal: React.FC<{
                 <span className="text-[11px] text-slate-500">Auto: <b className="text-slate-800">{user.name || user.email || 'You'}</b></span>
               </div>
               <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}
-                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-sm outline-none shadow-sm focus:border-2 focus:border-cyan-400 focus:shadow-md">
+                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base outline-none sm:text-sm shadow-sm focus:border-2 focus:border-cyan-400 focus:shadow-md">
                 <option value={user.id || 'self'}>{user.name || user.email || 'Admin'} (Self)</option>
                 {employees.filter((e) => e._id !== user.id).map((e) => <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` (${e.empCode})` : ''}</option>)}
               </select>
@@ -174,11 +174,11 @@ const NewPlanModal: React.FC<{
             </div>
             <div className="space-y-2">
               {companies.map((c, i) => (
-                <div key={i} className="flex items-center gap-2">
+                <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 sm:flex-nowrap sm:bg-transparent sm:p-0">
                   <input value={c.name} onChange={(e) => setRow(i, { name: e.target.value })} placeholder="Company / hospital name *"
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400" />
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-cyan-400 sm:w-auto sm:flex-1 sm:text-sm" />
                   <input value={c.address} onChange={(e) => setRow(i, { address: e.target.value })} placeholder="Address"
-                    className="w-44 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400" />
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-cyan-400 sm:w-44 sm:flex-none sm:text-sm" />
                   <button onClick={() => removeRow(i)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
@@ -195,7 +195,7 @@ const NewPlanModal: React.FC<{
           {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4">
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
           <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
           <button onClick={save} disabled={saving}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400 disabled:opacity-60">
@@ -303,11 +303,11 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 p-5">
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white">{initialsOf(person.name)}</span>
             <div>
@@ -318,7 +318,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
           {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
 
           <div className="mb-4">
@@ -361,13 +361,13 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {(v.status === 'planned' || v.status === 'started') && (
                       <button onClick={() => v.status === 'planned' ? depart(v._id!) : arrive(v._id!)} disabled={busyId === v._id}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white shadow transition-colors hover:bg-sky-500 disabled:opacity-60">
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2.5 text-xs font-bold text-white shadow transition-colors hover:bg-sky-500 disabled:opacity-60 sm:w-auto sm:py-1.5 sm:text-[11px]">
                         {busyId === v._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
                         {v.status === 'planned' ? 'Check In' : 'Mark Reached'}
                       </button>
                     )}
                     {v.status === 'arrived' && (
-                      <button onClick={() => openCheckout(v._id!)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow transition-colors hover:bg-emerald-500">
+                      <button onClick={() => openCheckout(v._id!)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow transition-colors hover:bg-emerald-500 sm:w-auto sm:py-1.5 sm:text-[11px]">
                         <CheckCircle2 className="h-3 w-3" /> Check Out
                       </button>
                     )}
@@ -379,83 +379,60 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                   const stay = durBetween(v.departDateTime, outAt) || v.stayDuration;
                   const short = (d?: string) => (d ? d.replace(/^0h /, '') : '—');
                   const purposeTone: Record<string, string> = {
-                    'Collection': 'bg-amber-100 text-amber-800 ring-amber-200',
-                    'New Lead': 'bg-sky-100 text-sky-800 ring-sky-200',
-                    'Follow Up': 'bg-violet-100 text-violet-800 ring-violet-200',
+                    'Collection': 'bg-amber-50 text-amber-700',
+                    'New Lead': 'bg-sky-50 text-sky-700',
+                    'Follow Up': 'bg-violet-50 text-violet-700',
                   };
+                  const inMap = v.departMapLink || gmap(v.departLatitude, v.departLongitude);
+                  const outMap = v.outMapLink || gmap(v.outLatitude, v.outLongitude);
+                  const pin = (href: string) => href ? (
+                    <a href={href} target="_blank" rel="noreferrer" title="Open in Maps"
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-cyan-50 hover:text-cyan-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+                      <MapPin className="h-3 w-3" />
+                    </a>
+                  ) : null;
                   return (
-                    <div className="mt-3 overflow-hidden rounded-2xl border border-emerald-200/70 bg-white shadow-sm">
-                      {/* header */}
-                      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-white">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold"><CheckCircle2 className="h-4 w-4" /> Visit Completed</span>
-                      </div>
-
-                      {/* check in → stayed → check out */}
-                      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-4 py-4">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-600">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100"><Navigation className="h-3 w-3" /></span> Check In
+                    <div className="mt-3 rounded-2xl bg-gradient-to-br from-white to-slate-50 p-3 text-xs shadow-sm ring-1 ring-slate-200/70">
+                      {/* check in ─── stayed ─── check out */}
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2">
+                          <div>
+                            <div className="text-[9px] font-bold uppercase tracking-wider text-sky-600">Check In</div>
+                            <div className="text-sm font-bold text-slate-900">{fmtTime(v.departDateTime)}</div>
                           </div>
-                          <div className="mt-1 text-lg font-black leading-tight text-slate-900">{fmtTime(v.departDateTime)}</div>
-                          {v.departAddress && <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-400">{v.departAddress}</div>}
-                          <div className="mt-1.5"><MapLink href={v.departMapLink || gmap(v.departLatitude, v.departLongitude)} /></div>
+                          {pin(inMap)}
                         </div>
-                        <div className="flex flex-col items-center pt-6">
-                          <div className="flex items-center gap-1">
-                            <span className="h-px w-3 bg-emerald-300 sm:w-6" />
-                            <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-center ring-1 ring-emerald-200">
-                              <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-600">Stayed</span>
-                              <span className="block text-sm font-black text-emerald-800">{short(stay)}</span>
-                            </span>
-                            <span className="h-px w-3 bg-emerald-300 sm:w-6" />
-                          </div>
+                        <div className="flex flex-1 items-center gap-1.5">
+                          <span className="h-px flex-1 bg-gradient-to-r from-sky-200 to-emerald-200" />
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                            <Clock className="h-3 w-3" /> {short(stay)}
+                          </span>
+                          <span className="h-px flex-1 bg-gradient-to-r from-emerald-200 to-emerald-300" />
                         </div>
-                        <div className="min-w-0 text-right">
-                          <div className="flex items-center justify-end gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600">
-                            Check Out <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100"><CheckCircle2 className="h-3 w-3" /></span>
+                        <div className="flex items-center gap-2">
+                          {pin(outMap)}
+                          <div className="text-right">
+                            <div className="text-[9px] font-bold uppercase tracking-wider text-emerald-600">Check Out</div>
+                            <div className="text-sm font-bold text-slate-900">{fmtTime(outAt)}</div>
                           </div>
-                          <div className="mt-1 text-lg font-black leading-tight text-slate-900">{fmtTime(outAt)}</div>
-                          {v.outAddress && <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-400">{v.outAddress}</div>}
-                          <div className="mt-1.5 flex justify-end"><MapLink href={v.outMapLink || gmap(v.outLatitude, v.outLongitude)} /></div>
                         </div>
                       </div>
 
                       {/* meeting details */}
-                      <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3">
-                        <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Meeting Details</div>
-                        <div className="grid gap-2 sm:grid-cols-3">
-                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600"><User className="h-4 w-4" /></span>
+                      <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-100">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-[11px] font-bold text-white">
+                          {initialsOf(v.personName || '?')}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-[10px] font-semibold text-slate-400">Person Met</div>
                               <div className="truncate text-sm font-bold text-slate-900">{v.personName || '—'}</div>
+                              {v.contactNumber && <a href={`tel:${v.contactNumber}`} className="text-[11px] font-medium text-cyan-700 hover:underline">{v.contactNumber}</a>}
                             </div>
+                            {v.purpose && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700'}`}>{v.purpose}</span>}
                           </div>
-                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Phone className="h-4 w-4" /></span>
-                            <div className="min-w-0">
-                              <div className="text-[10px] font-semibold text-slate-400">Contact</div>
-                              {v.contactNumber
-                                ? <a href={`tel:${v.contactNumber}`} className="block truncate text-sm font-bold text-cyan-700 hover:underline">{v.contactNumber}</a>
-                                : <div className="text-sm font-bold text-slate-900">—</div>}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600"><Target className="h-4 w-4" /></span>
-                            <div className="min-w-0">
-                              <div className="text-[10px] font-semibold text-slate-400">Purpose</div>
-                              {v.purpose
-                                ? <span className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700 ring-slate-200'}`}>{v.purpose}</span>
-                                : <div className="text-sm font-bold text-slate-900">—</div>}
-                            </div>
-                          </div>
+                          {v.discussionPoint && <p className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-600">{v.discussionPoint}</p>}
                         </div>
-                        {v.discussionPoint && (
-                          <div className="mt-2 rounded-xl border-l-4 border-emerald-400 bg-white px-3 py-2 ring-1 ring-slate-100">
-                            <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-400"><MessageSquareText className="h-3 w-3" /> Discussion Point</div>
-                            <p className="mt-0.5 text-sm text-slate-800">{v.discussionPoint}</p>
-                          </div>
-                        )}
                       </div>
                     </div>
                   );
@@ -470,29 +447,29 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
       <AnimatePresence>
         {checkoutId && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCheckoutId(null)}
-            className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            className="fixed inset-0 z-[96] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
             <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
               transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-              className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-              <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+              <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
                 <h3 className="text-lg font-bold text-slate-900">Checkout Visit</h3>
                 <button onClick={() => setCheckoutId(null)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
               </div>
-              <div className="space-y-4 p-5">
+              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Person Name *</label>
                   <input value={checkoutData.personName} onChange={(e) => setCheckoutData((p) => ({ ...p, personName: e.target.value }))} placeholder="Name of person met"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" />
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm" />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Contact Number *</label>
-                  <input value={checkoutData.contactNumber} onChange={(e) => setCheckoutData((p) => ({ ...p, contactNumber: e.target.value }))} placeholder="Phone number"
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" />
+                  <input value={checkoutData.contactNumber} onChange={(e) => setCheckoutData((p) => ({ ...p, contactNumber: e.target.value }))} placeholder="Phone number" type="tel" inputMode="tel"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm" />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Meeting Purpose *</label>
                   <select value={checkoutData.purpose} onChange={(e) => setCheckoutData((p) => ({ ...p, purpose: e.target.value }))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-400">
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm">
                     <option value="">Select purpose</option>
                     <option value="Collection">Collection</option>
                     <option value="New Lead">New Lead</option>
@@ -502,10 +479,10 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Discussion Point</label>
                   <textarea value={checkoutData.discussionPoint} onChange={(e) => setCheckoutData((p) => ({ ...p, discussionPoint: e.target.value }))} placeholder="Any discussion points or notes..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" rows={3} />
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm" rows={3} />
                 </div>
               </div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4">
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
                 <button onClick={() => setCheckoutId(null)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
                 <button onClick={() => { finishVisit(checkoutId!, checkoutData); setCheckoutId(null); }} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || busyId === checkoutId ? true : false}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-colors hover:from-emerald-400 hover:to-green-400 disabled:opacity-60">
@@ -521,15 +498,15 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 };
 
 // ───────────────────────── Stat card ─────────────────────────
-const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; accent: string; tint: string }> = ({ label, value, icon: Icon, accent, tint }) => (
-  <div className={`relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm`}>
+const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; accent: string; tint: string; className?: string }> = ({ label, value, icon: Icon, accent, tint, className = '' }) => (
+  <div className={`relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
     <span className={`absolute left-0 top-0 h-full w-1.5 ${accent}`} />
     <div className="flex items-start justify-between">
       <div>
         <p className="text-xs font-semibold text-slate-500">{label}</p>
-        <p className="mt-1.5 text-3xl font-black tracking-tight text-slate-900">{value}</p>
+        <p className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{value}</p>
       </div>
-      <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tint}`}><Icon className="h-5 w-5" /></span>
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${tint}`}><Icon className="h-5 w-5" /></span>
     </div>
   </div>
 );
@@ -550,7 +527,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
 
   const load = () => {
     setLoading(true);
-    const vReq = erpApi.visits();
+    const vReq = erpApi.visits(date, admin ? undefined : user.id || undefined);
     vReq.then((vRes) => {
       const all = Array.isArray(vRes?.rows) ? (vRes.rows as Visit[]) : [];
       // Older checkouts were saved as a separate doc pointing at the plan via `visitId` —
@@ -575,6 +552,14 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
     }).catch(() => setVisits([])).finally(() => setLoading(false));
   };
   useEffect(load, [date, admin, user.id]);
+
+  // Approved leaves — sales persons on leave for the selected date get an "On Leave" card.
+  const [leaves, setLeaves] = useState<Record<string, unknown>[]>([]);
+  useEffect(() => {
+    erpApi.leaves(admin ? undefined : user.id || undefined)
+      .then((r) => setLeaves(Array.isArray(r.rows) ? r.rows : []))
+      .catch(() => setLeaves([]));
+  }, [admin, user.id]);
 
   const markFollowUpDone = async (id: string) => {
     try {
@@ -610,6 +595,32 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
 
   const detailPerson = detailKey ? persons.find((p) => p.key === detailKey) || null : null;
 
+  // employeeId → approved leave covering the selected date (compared as local YYYY-MM-DD)
+  const leaveByEmp = useMemo(() => {
+    const day = (v: unknown) => { const d = new Date(v as string); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-CA'); };
+    const m = new Map<string, Record<string, unknown>>();
+    for (const l of leaves) {
+      if (String(l.status || '').toLowerCase() !== 'approved') continue;
+      const from = day(l.fromDate), to = day(l.toDate) || from;
+      if (from && from <= date && date <= to) m.set(String(l.employeeId), l);
+    }
+    return m;
+  }, [leaves, date]);
+  // On-leave people who have no visit card of their own (search applies to their name)
+  const leaveOnly = useMemo(() => {
+    if (live) return [];
+    const q = query.trim().toLowerCase();
+    return [...leaveByEmp.entries()]
+      .filter(([id]) => !persons.some((p) => p.employeeId === id))
+      .filter(([, l]) => !q || String(l.employeeName || '').toLowerCase().includes(q));
+  }, [leaveByEmp, persons, live, query]);
+  const leaveTitle = (l: Record<string, unknown>) => (l.halfDay ? 'Half Day Leave' : 'On Leave');
+  const leaveType = (l: Record<string, unknown>) => `${String(l.type || 'Leave')}${l.halfDay ? ` · ${String(l.session || 'First Half')}` : ''}`;
+  const leaveRange = (l: Record<string, unknown>) => {
+    const f = fmtDate(l.fromDate), t = fmtDate(l.toDate);
+    return f === t ? f : `${f} → ${t}`;
+  };
+
   const totalCompanies = filtered.length;
   const activeExecs = persons.length;
   const morning = shift === 'morning';
@@ -629,7 +640,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
             <p className="text-sm text-slate-500">Sales team daily planned company visits &amp; follow ups</p>
           </div>
           <button onClick={() => setPlanOpen(true)}
-            className="ml-auto inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400">
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 sm:ml-auto sm:w-auto text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400">
             <Plus className="h-4 w-4" /> New Visit Plan
           </button>
         </div>
@@ -637,24 +648,24 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sales person, company name, address…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white" />
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-base outline-none sm:text-sm focus:border-cyan-400 focus:bg-white" />
         </div>
-        <div className="relative">
+        <div className="relative flex-1 sm:flex-none">
           <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-500" />
           <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm font-semibold text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-base font-semibold sm:w-auto sm:text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
         </div>
         {/* morning / live meeting toggle */}
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+        <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
           <button onClick={() => { setShift('morning'); setLive(false); }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${!live ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${!live ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
             <Sun className="h-3.5 w-3.5" /> Morning
           </button>
           <button onClick={() => setLive(true)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${live ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${live ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
@@ -663,9 +674,9 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
           </button>
         </div>
         {/* summary / all toggle */}
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
-          <button onClick={() => setTab('summary')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> Sales Person Summary</button>
-          <button onClick={() => setTab('all')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> All Plans ({totalCompanies})</button>
+        <div className="flex flex-1 rounded-xl bg-slate-100 p-1 sm:inline-flex sm:flex-none">
+          <button onClick={() => setTab('summary')} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sales Person</span> Summary</button>
+          <button onClick={() => setTab('all')} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> All Plans ({totalCompanies})</button>
         </div>
         {/* grid / list toggle */}
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
@@ -675,25 +686,116 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label="Total Companies Planned" value={totalCompanies} icon={Building2} accent="bg-orange-500" tint="bg-amber-100 text-amber-600" />
         <StatCard label="Active Sales Executives" value={activeExecs} icon={Users} accent="bg-sky-500" tint="bg-sky-100 text-sky-600" />
-        <StatCard label="Selected Date" value={<span className="text-emerald-600">{date.split('-').reverse().join('-')}</span>} icon={Calendar} accent="bg-emerald-500" tint="bg-emerald-100 text-emerald-600" />
+        <StatCard label="Selected Date" value={<span className="text-emerald-600">{date.split('-').reverse().join('-')}</span>} icon={Calendar} accent="bg-emerald-500" tint="bg-emerald-100 text-emerald-600" className="col-span-2 sm:col-span-1" />
       </div>
 
       {/* Body */}
       {loading ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-20 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
-      ) : totalCompanies === 0 ? (
+      ) : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm text-slate-400">{live ? 'No one is in a live meeting right now.' : `No ${shift} plans for this day.`}</p>
           <button onClick={() => setPlanOpen(true)} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-400"><Plus className="h-3.5 w-3.5" /> Create a plan</button>
         </div>
+      ) : tab === 'summary' && layout === 'list' ? (
+        // Sales person summary — table view
+        <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3 font-semibold">Sales Person</th>
+                  <th className="px-4 py-3 font-semibold">Planned Companies</th>
+                  <th className="px-4 py-3 text-center font-semibold">Total</th>
+                  <th className="px-4 py-3 text-center font-semibold">Done</th>
+                  <th className="px-4 py-3 text-center font-semibold">Pending</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {persons.map((p) => {
+                  const done = p.visits.filter((v) => v.status === 'completed').length;
+                  const inMeeting = p.visits.some((v) => v.status === 'started' || v.status === 'arrived');
+                  const leave = live ? undefined : leaveByEmp.get(p.employeeId);
+                  const status = leave
+                    ? <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{leaveTitle(leave)}</span>
+                    : inMeeting
+                      ? <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" /> In Meeting</span>
+                      : done === p.visits.length
+                        ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">All Done</span>
+                        : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">Pending</span>;
+                  return (
+                    <tr key={p.key} onClick={() => setDetailKey(p.key)} className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-[11px] font-bold text-white">{initialsOf(p.name)}</span>
+                          <span className="font-semibold text-slate-800">{p.name}</span>
+                        </div>
+                      </td>
+                      <td className="max-w-[280px] px-4 py-3 text-slate-600">
+                        <div className="truncate">{p.visits.map((v) => v.customerName).join(', ')}</div>
+                      </td>
+                      <td className="px-4 py-3 text-center font-semibold text-slate-800">{p.visits.length}</td>
+                      <td className="px-4 py-3 text-center font-semibold text-emerald-600">{done}</td>
+                      <td className="px-4 py-3 text-center font-semibold text-amber-600">{p.visits.length - done}</td>
+                      <td className="px-4 py-3">{status}</td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700">View <ChevronRight className="h-3.5 w-3.5" /></span>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {leaveOnly.map(([id, l]) => (
+                  <tr key={`leave-${id}`} className="border-b border-slate-50 last:border-0">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-400 to-slate-500 text-[11px] font-bold text-white">{initialsOf(String(l.employeeName || '?'))}</span>
+                        <span className="font-semibold text-slate-800">{String(l.employeeName || l.empCode || 'Unknown')}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-400">{leaveType(l)} · {leaveRange(l)}</td>
+                    <td className="px-4 py-3 text-center text-slate-400">—</td>
+                    <td className="px-4 py-3 text-center text-slate-400">—</td>
+                    <td className="px-4 py-3 text-center text-slate-400">—</td>
+                    <td className="px-4 py-3"><span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{leaveTitle(l)}</span></td>
+                    <td className="px-4 py-3" />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : tab === 'summary' ? (
         <div className={layout === 'grid' ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
+          {leaveOnly.map(([id, l]) => (
+            <motion.div key={`leave-${id}`} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
+              className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-slate-400 to-slate-500 text-sm font-bold text-white">{initialsOf(String(l.employeeName || '?'))}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-bold text-slate-900">{String(l.employeeName || l.empCode || 'Unknown')}</div>
+                  <div className="flex items-center gap-1 text-xs text-slate-400"><Calendar className="h-3 w-3" /> {date.split('-').reverse().join('-')}</div>
+                </div>
+                <span className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{leaveTitle(l)}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2.5 ring-1 ring-red-200">
+                <span className="flex items-center gap-2 text-sm font-bold text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" /> {leaveTitle(l)}</span>
+                <span className="text-[11px] font-semibold text-red-500">{leaveType(l)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span className="truncate">{l.reason ? String(l.reason) : 'Approved leave'}</span>
+                <span className="shrink-0">{leaveRange(l)}</span>
+              </div>
+            </motion.div>
+          ))}
           {persons.map((p) => {
             const done = p.visits.filter((v) => v.status === 'completed').length;
+            const leave = live ? undefined : leaveByEmp.get(p.employeeId);
             return (
               <motion.button key={p.key} onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
                 className="group block rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
@@ -705,6 +807,13 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200"><Building2 className="h-3 w-3" /> {p.visits.length} {p.visits.length > 1 ? 'Companies' : 'Company'}</span>
                 </div>
+
+                {leave && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2.5 ring-1 ring-red-200">
+                    <span className="flex items-center gap-2 text-sm font-bold text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" /> {leaveTitle(leave)}</span>
+                    <span className="text-[11px] font-semibold text-red-500">{leaveType(leave)}</span>
+                  </div>
+                )}
 
                 <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                   <div className="mb-1.5 flex items-center justify-between">
@@ -737,8 +846,32 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
           })}
         </div>
       ) : (
-        // All plans — flat table
-        <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+        // All plans — card list on phones, flat table from sm up
+        <>
+        <div className="space-y-2 sm:hidden">
+          {filtered.map((v) => (
+            <div key={v._id} className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-slate-900">{v.customerName}</div>
+                  <div className="truncate text-xs text-slate-500">{v.employeeName || v.salesPersonName || '—'}{(v.address || v.city) ? ` · ${v.address || v.city}` : ''}</div>
+                </div>
+                <StatusChip s={v.status} />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">In <b className="text-slate-800">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</b></span>
+                <span className="text-slate-500">Out <b className="text-slate-800">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</b></span>
+                <span className="text-slate-500">Stayed <b className="text-slate-800">{v.stayDuration || '—'}</b></span>
+              </div>
+              {v.status !== 'completed' && v._id && (
+                <button onClick={() => markFollowUpDone(v._id as string)} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm sm:block">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead>
@@ -782,6 +915,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
             </table>
           </div>
         </div>
+        </>
       )}
 
       <AnimatePresence>
