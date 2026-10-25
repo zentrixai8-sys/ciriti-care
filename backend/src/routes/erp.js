@@ -368,6 +368,58 @@ const dayStart = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0
 const mapLinkOf = (lat, lon) => (lat !== '' && lon !== '' && lat != null && lon != null ? `https://www.google.com/maps?q=${lat},${lon}` : '');
 const numOr = (v) => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n : ''; };
 
+// Mark attendance: check in or check out with GPS location
+router.post('/attendance/mark', async (req, res) => {
+  try {
+    if (!req.user?.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
+    const db = await getDb();
+    const { type, latitude, longitude, address } = req.body;
+    if (!['checkin', 'checkout'].includes(type)) return res.status(400).json({ ok: false, error: 'Invalid type' });
+    if (typeof latitude !== 'number' || typeof longitude !== 'number') return res.status(400).json({ ok: false, error: 'Missing location' });
+
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10);
+    const existing = await db.collection(COL.attendanceLogs).findOne({ employeeId: new ObjectId(req.user.id), date: dateStr });
+
+    if (type === 'checkin') {
+      if (existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Already checked in today' });
+      const doc = existing || {
+        employeeId: new ObjectId(req.user.id),
+        date: dateStr,
+        createdAt: now,
+      };
+      doc.inDateTime = now;
+      doc.inLatitude = latitude;
+      doc.inLongitude = longitude;
+      doc.inAddress = address || null;
+      await db.collection(COL.attendanceLogs).updateOne(
+        { employeeId: new ObjectId(req.user.id), date: dateStr },
+        { $set: doc },
+        { upsert: true }
+      );
+      res.json({ ok: true, type: 'checkin', time: now });
+    } else {
+      if (!existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Check in first' });
+      if (existing?.outDateTime) return res.status(400).json({ ok: false, error: 'Already checked out today' });
+      await db.collection(COL.attendanceLogs).updateOne(
+        { employeeId: new ObjectId(req.user.id), date: dateStr },
+        {
+          $set: {
+            outDateTime: now,
+            outLatitude: latitude,
+            outLongitude: longitude,
+            outAddress: address || null,
+          },
+        }
+      );
+      res.json({ ok: true, type: 'checkout', time: now });
+    }
+  } catch (err) {
+    console.error('[attendance mark] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark attendance' });
+  }
+});
+
 // List attendance logs for a date/range (admin: all; employee: own via employeeId).
 router.get('/attendance', async (req, res) => {
   try {
@@ -1330,7 +1382,12 @@ router.get('/visits', async (req, res) => {
     // Older checkout docs (no `date`, linked by `visitId`) are kept so their details still show.
     const legacyCheckout = { visitId: { $exists: true }, date: { $exists: false } };
     const plan = {};
-    if (req.query.date) {
+    const ymd = (s) => { const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0) : null; };
+    if (req.query.from && req.query.to) {
+      // ?from=YYYY-MM-DD&to=YYYY-MM-DD → plans dated within the range (inclusive)
+      const a = ymd(req.query.from), b = ymd(req.query.to);
+      if (a && b) plan.date = { $gte: a, $lt: new Date(b.getTime() + 86400000) };
+    } else if (req.query.date) {
       const p = String(req.query.date).slice(0, 10).split('-');
       if (p.length === 3) {
         const start = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0);
@@ -1341,7 +1398,8 @@ router.get('/visits', async (req, res) => {
       plan.employeeId = new ObjectId(String(req.query.employeeId));
     }
     const filter = Object.keys(plan).length ? { $or: [plan, legacyCheckout] } : {};
-    const rows = await db.collection(COL.visits).find(filter).sort({ createdAt: -1 }).limit(500).toArray();
+    const max = req.query.from && req.query.to ? 5000 : 500;
+    const rows = await db.collection(COL.visits).find(filter).sort({ createdAt: -1 }).limit(max).toArray();
     res.json({ ok: true, rows: rows.map(clean) });
   } catch (err) {
     console.error('[erp visits] error:', err);

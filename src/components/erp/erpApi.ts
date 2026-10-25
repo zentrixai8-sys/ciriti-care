@@ -215,6 +215,13 @@ export const erpApi = {
     if (employeeId) qs.set('employeeId', employeeId);
     return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits${qs.toString() ? `?${qs}` : ''}`);
   },
+  visitsRange: (from: string, to: string, employeeId?: string) => {
+    const qs = new URLSearchParams({ from, to });
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits?${qs}`);
+  },
+  markMyAttendance: (type: 'checkin' | 'checkout', latitude: number, longitude: number, address: string) =>
+    postJson<{ ok: boolean; type: string; time: string }>('/attendance/mark', { type, latitude, longitude, address }),
   // GPS points captured by visits (Check In / Check Out) in GPS-log row shape
   visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string } = {}) => {
     const qs = new URLSearchParams();

@@ -64,17 +64,26 @@ const fmtCompact = (n: number) => {
 const isExpired = (q: Quotation) => !!q.validity?.expiryDate && new Date(q.validity.expiryDate).getTime() < Date.now();
 
 // ── stat tile ──
-const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; label: string; value: string; tone: string }> = ({ icon: Icon, label, value, tone }) => (
-  <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-lg`}>
-      <Icon className="h-5 w-5" />
-    </span>
-    <div className="min-w-0 leading-tight">
-      <div className="truncate text-2xl font-black tracking-tight text-slate-900">{value}</div>
-      <div className="text-xs font-semibold text-slate-500">{label}</div>
-    </div>
-  </div>
-);
+const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; label: string; value: string; tone: string }> = ({ icon: Icon, label, value, tone }) => {
+  const still = useReducedMotion();
+  return (
+    <motion.div
+      initial={still ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: EASE }}
+      whileHover={still ? undefined : { y: -4 }}
+      className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-slate-200/50 bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm transition-shadow hover:shadow-lg hover:shadow-slate-200/50"
+    >
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/20 transition-transform group-hover:scale-110`}>
+        <Icon className="h-6 w-6" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-3xl font-black tracking-tight text-slate-900">{value}</div>
+        <div className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
+      </div>
+    </motion.div>
+  );
+};
 
 // ── quotation card ──
 const QuotationCard: React.FC<{ q: Quotation; index: number; onView: (q: Quotation) => void }> = ({ q, index, onView }) => {
@@ -325,9 +334,29 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
   ];
 
   return (
-    <div className="space-y-5">
-      {/* Stats */}
-      <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <motion.div
+        initial={still ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: EASE }}
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-700 px-6 py-5 shadow-lg sm:px-8"
+      >
+        <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 left-1/4 h-56 w-56 rounded-full bg-white/5 blur-3xl" />
+        <div className="relative flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Quotations</h1>
+            <p className="mt-1 text-sm font-medium text-violet-100">Manage and track all your quotations in one place</p>
+          </div>
+          <button onClick={load} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white/10 backdrop-blur-sm px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Detailed Stats Cards */}
+      <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3, ease: EASE }} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={FileText} label="Total quotations" value={stats.total.toLocaleString('en-IN')} tone="from-violet-500 to-purple-600" />
         <StatTile icon={IndianRupee} label="Total value" value={fmtCompact(stats.totalValue)} tone="from-emerald-500 to-green-600" />
         <StatTile icon={CalendarRange} label="This month" value={stats.month.toLocaleString('en-IN')} tone="from-cyan-500 to-sky-600" />
@@ -335,30 +364,26 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
       </motion.div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3">
+      <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1, ease: EASE }} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
         <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by quotation no, customer, city…"
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition-all focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100"
           />
         </div>
 
-        <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
-          <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
-          <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="List view"><List className="h-4 w-4" /></button>
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-1">
+          <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-all ${view === 'cards' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
+          <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-all ${view === 'list' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`} title="List view"><List className="h-4 w-4" /></button>
         </div>
 
-        <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-violet-300 hover:text-violet-700">
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/30 transition-all hover:shadow-xl hover:shadow-violet-600/40">
+          <Plus className="h-5 w-5" /> Create Quotation
         </button>
-
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-lg shadow-violet-600/25 transition-colors hover:bg-violet-500">
-          <Plus className="h-4 w-4" /> Create Quotation
-        </button>
-      </div>
+      </motion.div>
 
       {/* Content */}
       {view === 'list' ? (

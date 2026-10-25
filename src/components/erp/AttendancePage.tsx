@@ -6,6 +6,8 @@ import {
   List, Calendar as CalendarIcon, User, Filter, Check, Loader2, Navigation, FileSpreadsheet
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
+import { MarkAttendanceModal } from './MarkAttendanceModal';
+import { MarkAttendanceCard } from './MarkAttendanceCard';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -406,6 +408,8 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   // Modal state
   const [markModalOpen, setMarkModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AttendanceRecord | null>(null);
+  const [selfCheckInOpen, setSelfCheckInOpen] = useState(false);
+  const [todayCheckIn, setTodayCheckIn] = useState<string>('');
 
   // 1. Fetch Employees
   useEffect(() => {
@@ -642,6 +646,9 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   return (
     <div className="space-y-5 font-sans pb-10">
+      {/* ───────────────────────── 0. MARK ATTENDANCE CARD (Mobile Only) ───────────────────────── */}
+      {!admin && <MarkAttendanceCard user={user} onRefresh={loadMonthData} />}
+
       {/* ───────────────────────── 1. TOP BANNER ───────────────────────── */}
       <motion.div
         initial={still ? false : { opacity: 0, y: 10 }}
@@ -657,6 +664,14 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {!admin && (
+              <button
+                onClick={() => setSelfCheckInOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:opacity-90"
+              >
+                <Navigation className="h-4 w-4" /> Mark Attendance
+              </button>
+            )}
             <button
               onClick={() => window.print()}
               className="inline-flex items-center gap-2 rounded-xl bg-[#1e1b4b] px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#282467]"
@@ -1318,6 +1333,9 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           />
         )}
       </AnimatePresence>
+
+      {/* Mark Attendance (Self Check-In/Out) Modal */}
+      <MarkAttendanceModal isOpen={selfCheckInOpen} onClose={() => setSelfCheckInOpen(false)} user={user} onSuccess={loadMonthData} />
     </div>
   );
 };
