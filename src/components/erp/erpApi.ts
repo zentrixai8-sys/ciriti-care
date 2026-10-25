@@ -74,6 +74,16 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
+async function deleteJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}/api/erp${path}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
+  if (!res.ok || !data?.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
 export interface PaginatedResponse<T = Record<string, unknown>> {
   ok: boolean;
   rows: T[];
@@ -137,10 +147,20 @@ export const erpApi = {
     postJson<{ ok: boolean; customer: CustomerOption }>('/customers', data),
   employees: () => getJson<{ rows: EmployeeOption[] }>('/employees'),
   team: () => getJson<{ rows: Record<string, unknown>[] }>('/team'),
-  attendance: (date?: string, employeeId?: string) => {
+  attendance: (params?: string | { date?: string; from?: string; to?: string; month?: number; year?: number; employeeId?: string; all?: boolean }, empId?: string) => {
     const qs = new URLSearchParams();
-    if (date) qs.set('date', date);
-    if (employeeId) qs.set('employeeId', employeeId);
+    if (typeof params === 'string') {
+      qs.set('date', params);
+      if (empId) qs.set('employeeId', empId);
+    } else if (params) {
+      if (params.date) qs.set('date', params.date);
+      if (params.from) qs.set('from', params.from);
+      if (params.to) qs.set('to', params.to);
+      if (params.month) qs.set('month', String(params.month));
+      if (params.year) qs.set('year', String(params.year));
+      if (params.employeeId) qs.set('employeeId', params.employeeId);
+      if (params.all) qs.set('all', 'true');
+    }
     return getJson<{ ok: boolean; date: string; rows: Record<string, unknown>[] }>(`/attendance${qs.toString() ? `?${qs}` : ''}`);
   },
   attendanceRange: (from: string, to: string, employeeId?: string) => {
@@ -151,6 +171,11 @@ export const erpApi = {
   checkIn: (data: { employeeId: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/checkin', data),
   checkOut: (employeeId: string) => patchJson<{ ok: boolean; outDateTime?: string; totalHours?: string }>('/attendance/checkout', { employeeId }),
+  markAttendance: (data: { employeeId: string; date?: string; status?: string; inTime?: string; outTime?: string; inDateTime?: string; outDateTime?: string; totalHours?: string; address?: string; remarks?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/mark', data),
+  bulkMarkAttendance: (data: { date?: string; employeeIds: string[]; status?: string; inTime?: string; outTime?: string }) =>
+    postJson<{ ok: boolean; count?: number }>('/attendance/bulk', data),
+  deleteAttendance: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/attendance/${id}`),
   leaves: (employeeId?: string) => getJson<{ rows: Record<string, unknown>[] }>(`/leaves${employeeId ? `?employeeId=${employeeId}` : ''}`),
   applyLeave: (data: { employeeId: string; fromDate: string; toDate: string; type: string; reason: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/leaves', data),
@@ -160,9 +185,72 @@ export const erpApi = {
   createEmployee: (data: { name: string; email: string; password: string; phone?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
+  // ── Sales field visits & follow-ups (GPS-tracked; new `salesvisits` collection) ──
+  salesVisits: (date?: string, employeeId?: string) => {
+    const qs = new URLSearchParams();
+    if (date) qs.set('date', date);
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; date: string; rows: Record<string, unknown>[] }>(`/sales-visits${qs.toString() ? `?${qs}` : ''}`);
+  },
+  salesVisitsRange: (from: string, to: string, employeeId?: string) => {
+    const qs = new URLSearchParams({ from, to });
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/sales-visits?${qs}`);
+  },
+  startVisit: (data: { employeeId: string; shift: string; customerName: string; city?: string; purpose?: string; salesPersonName?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/sales-visits/start', data),
+  createPlan: (data: { employeeId: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; city?: string; purpose?: string }[] }) =>
+    postJson<{ ok: boolean; inserted?: number }>('/sales-visits/plan', data),
+  createFollowUp: (data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; status?: string; companies: { name: string; city?: string; address?: string; purpose?: string }[] }) =>
+    postJson<{ ok: boolean; inserted?: number }>('/follow-ups/plan', data),
+  updateFollowUp: (id: string, status: string) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/follow-ups/${id}`, { status }),
+  departFollowUp: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/follow-ups/${id}/depart`, data),
+  arriveFollowUp: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/follow-ups/${id}/arrive`, data),
+  visits: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/visits'),
+  createVisitPlan: (data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; city?: string; address?: string }[] }) =>
+    postJson<{ ok: boolean; inserted?: number }>('/visits/plan', data),
+  departVisitPlan: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/depart`, data),
+  arriveVisitPlan: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/arrive`, data),
+  completeVisit: (id: string) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/complete`, {}),
+  saveVisitCheckout: (data: { visitId?: string; personName: string; contactNumber: string; purpose: string; discussionPoint?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    postJson<{ ok: boolean; _id?: string }>('/visits/checkout', data),
+  followUps: (date?: string, employeeId?: string) => {
+    const qs = new URLSearchParams();
+    if (date) qs.set('date', date);
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; date: string; rows: Record<string, unknown>[] }>(`/follow-ups${qs.toString() ? `?${qs}` : ''}`);
+  },
+  departVisit: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean }>(`/sales-visits/${id}/depart`, data),
+  arriveVisit: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+    patchJson<{ ok: boolean }>(`/sales-visits/${id}/arrive`, data),
+  outVisit: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string; remark?: string }) =>
+    patchJson<{ ok: boolean }>(`/sales-visits/${id}/out`, data),
+  pingTrack: (id: string, data: { latitude: number; longitude: number }) =>
+    postJson<{ ok: boolean }>(`/sales-visits/${id}/track`, data),
   purchaseOrders: () => getJson<ListResponse>('/purchase-orders'),
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
   products: () => getJson<ListResponse>('/products'),
+  // ── Real-time GPS logs & Excel upload (new `gpslogs` collection) ──
+  gpsLogs: (params: { mobile?: string; from?: string; to?: string; q?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.mobile && params.mobile !== 'all') qs.set('mobile', params.mobile);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+    if (params.q) qs.set('q', params.q);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number }>(`/gps-logs${qs.toString() ? `?${qs}` : ''}`);
+  },
+  gpsBulk: (rows: Record<string, unknown>[], source = 'excel') =>
+    postJson<{ ok: boolean; inserted?: number }>('/gps-logs/bulk', { rows, source }),
+  gpsPing: (data: { mobileNumber?: string; name?: string; latitude: number; longitude: number; address?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/gps-logs/ping', data),
+  gpsClear: (source?: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/gps-logs${source ? `?source=${source}` : ''}`),
 };
 
 // ── small formatting helpers shared by the pages ──

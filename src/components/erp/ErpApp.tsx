@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, ArrowUpRight, Sparkles, Camera, Loader2,
-  CalendarCheck, CalendarRange,
+  CalendarCheck, CalendarRange, Navigation, MapPin,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -14,8 +14,10 @@ import { QuotationPage } from './QuotationPage';
 import { HrPage } from './HrPage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
+import { SalesPage } from './SalesPage';
+import { GpsTrackingPage } from './GpsTrackingPage';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product';
+type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -25,11 +27,16 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
   { key: 'quotation', label: 'Quotation', icon: FileText },
+  { key: 'so', label: 'Sales Orders', icon: Truck },
+  { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
+  { key: 'gps', label: 'GPS Tracking', icon: MapPin },
   { key: 'hr', label: 'HR', icon: Users },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
   { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+  { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
+  { key: 'gps', label: 'GPS Tracking', icon: MapPin },
   { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
 ];
 
@@ -43,11 +50,16 @@ const PAGE_TITLE: Record<PageKey, string> = {
   po: 'Purchase Orders',
   so: 'Sales Orders',
   product: 'Products',
+  followup: 'Sales Follow-up',
+  gps: 'GPS Tracking',
 };
 
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   dashboard: 'Overview of everything happening across Criti Care.',
   enquiry: 'Live enquiries submitted through the website.',
+  so: 'Sales orders and their fulfilment status.',
+  followup: 'Morning / evening customer follow-ups, GPS-tracked.',
+  gps: 'Real-time GPS pings & Excel upload, mapped by route.',
   hr: 'Employees, attendance and leaves.',
   attendance: 'Check in and check out, and see your history.',
   leaves: 'Apply for leave and track your requests.',
@@ -584,6 +596,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 {page === 'quotation' && <QuotationPage user={profile} />}
                 {page === 'hr' && <HrPage user={profile} />}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
+                {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} />}
+                {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'leaves' && <LeavePage user={profile} admin={false} />}
                 {page === 'po' && (
                   <ListPage

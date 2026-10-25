@@ -1,0 +1,793 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import {
+  Sun, Moon, Plus, Search, Calendar, LayoutGrid, List as ListIcon, Users, Building2,
+  ChevronRight, MapPin, ExternalLink, Navigation, Flag, CheckCircle2, Loader2, X,
+  Clock, Trash2, RefreshCw, Inbox, Map as MapIcon, Radio, User, Phone, Target, MessageSquareText,
+} from 'lucide-react';
+import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
+import { TrackMap, type MapPoint } from './TrackMap';
+
+const EASE = [0.2, 0.8, 0.25, 1] as const;
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const fmtTime = (v: unknown): string => {
+  if (!v) return '—';
+  const d = new Date(v as string);
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+};
+
+type Shift = 'morning' | 'evening';
+
+interface Visit {
+  _id?: string; employeeId?: string; employeeName?: string; salesPersonName?: string; empCode?: string;
+  shift?: string; customerName?: string; city?: string; address?: string; purpose?: string; remark?: string; status?: string;
+  departDateTime?: string | null; departMapLink?: string; departAddress?: string; departLatitude?: number | ''; departLongitude?: number | '';
+  arriveDateTime?: string | null; arriveMapLink?: string; arriveAddress?: string; arriveLatitude?: number | ''; arriveLongitude?: number | '';
+  outDateTime?: string | null; outMapLink?: string; outAddress?: string; outLatitude?: number | ''; outLongitude?: number | '';
+  track?: { lat: number; lon: number; at?: string }[];
+  travelDuration?: string; stayDuration?: string; createdAt?: string;
+  visitId?: string; personName?: string; contactNumber?: string; discussionPoint?: string; checkoutDateTime?: string | null;
+  latitude?: number | ''; longitude?: number | '';
+}
+
+// "1h 5m" between two timestamps (used when a stored duration is missing).
+const durBetween = (from?: string | null, to?: string | null): string => {
+  if (!from || !to) return '';
+  const m = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+};
+const gmap = (lat?: number | '', lon?: number | ''): string =>
+  lat !== '' && lon !== '' && lat != null && lon != null ? `https://www.google.com/maps?q=${lat},${lon}` : '';
+
+interface Person { key: string; employeeId: string; name: string; visits: Visit[] }
+
+// Capture browser geolocation + reverse-geocoded address (best-effort).
+function getLocation(): Promise<{ latitude: number | ''; longitude: number | ''; address: string }> {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) return resolve({ latitude: '', longitude: '', address: '' });
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        let address = '';
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=${latitude}&lon=${longitude}`, { headers: { Accept: 'application/json' } });
+          const j = await r.json();
+          address = j?.display_name || '';
+        } catch { /* ignore */ }
+        resolve({ latitude, longitude, address });
+      },
+      () => resolve({ latitude: '', longitude: '', address: '' }),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  });
+}
+
+const initialsOf = (s: string) => (s || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+const STATUS_STYLE: Record<string, string> = {
+  planned: 'bg-slate-100 text-slate-600',
+  started: 'bg-sky-100 text-sky-700',
+  arrived: 'bg-violet-100 text-violet-700',
+  completed: 'bg-emerald-100 text-emerald-700',
+};
+const StatusChip: React.FC<{ s?: string }> = ({ s }) => (
+  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold capitalize ${STATUS_STYLE[s || ''] || 'bg-slate-100 text-slate-600'}`}>{s || 'planned'}</span>
+);
+
+const MapLink: React.FC<{ href?: string; label?: string }> = ({ href, label = 'Map' }) =>
+  href ? (
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-cyan-700 hover:border-cyan-300 hover:bg-cyan-50">
+      <MapPin className="h-3 w-3" /> {label} <ExternalLink className="h-2.5 w-2.5" />
+    </a>
+  ) : <span className="text-slate-300 text-xs">—</span>;
+
+// ───────────────────────── New Plan modal ─────────────────────────
+const NewPlanModal: React.FC<{
+  user: ErpUser; admin: boolean; shift: Shift; date: string; onClose: () => void; onSaved: () => void;
+}> = ({ user, admin, shift: initialShift, date, onClose, onSaved }) => {
+  const still = useReducedMotion();
+  const [shift, setShift] = useState<Shift>(initialShift);
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [employeeId, setEmployeeId] = useState(user.id || 'self');
+  const [companies, setCompanies] = useState<{ name: string; address: string }[]>([{ name: '', address: '' }]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [markAsDone, setMarkAsDone] = useState(false);
+
+  useEffect(() => {
+    if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => { /* ignore */ });
+  }, [admin]);
+
+  const setRow = (i: number, patch: Partial<{ name: string; address: string }>) =>
+    setCompanies((p) => p.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
+  const addRow = () => setCompanies((p) => [...p, { name: '', address: '' }]);
+  const removeRow = (i: number) => setCompanies((p) => (p.length > 1 ? p.filter((_, idx) => idx !== i) : p));
+
+  const save = async () => {
+    const list = companies.map((c) => ({ name: c.name.trim(), city: c.address.trim(), address: c.address.trim() })).filter((c) => c.name);
+    if (list.length === 0) { setMsg('Add at least one company.'); return; }
+    setSaving(true); setMsg('');
+    try {
+      const selectedEmp = employees.find((e) => e._id === employeeId);
+      const sName = selectedEmp ? selectedEmp.name : (user.name || user.email || 'Admin');
+      const empIdToSend = (employeeId && employeeId !== 'self') ? employeeId : (user.id || '');
+      await erpApi.createVisitPlan({
+        employeeId: empIdToSend,
+        shift,
+        salesPersonName: sName,
+        date,
+        companies: list,
+      });
+      onSaved();
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed to save'); } finally { setSaving(false); }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
+        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 p-5">
+          <div className="flex items-center gap-2.5">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${shift === 'morning' ? 'bg-amber-500' : 'bg-indigo-500'}`}>
+              {shift === 'morning' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </span>
+            <h3 className="text-lg font-bold text-slate-900">Visit Plan</h3>
+          </div>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {/* shift */}
+          <div className="flex gap-2">
+            {(['morning'] as const).map((s) => (
+              <button key={s} onClick={() => setShift(s)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${shift === s ? (s === 'morning' ? 'bg-amber-500 text-white' : 'bg-indigo-500 text-white') : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                {s === 'morning' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {s === 'morning' ? 'Morning' : 'Evening'}
+              </button>
+            ))}
+          </div>
+
+          {/* sales person */}
+          {admin ? (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-600">Sales Person</label>
+                <span className="text-[11px] text-slate-500">Auto: <b className="text-slate-800">{user.name || user.email || 'You'}</b></span>
+              </div>
+              <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}
+                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-sm outline-none shadow-sm focus:border-2 focus:border-cyan-400 focus:shadow-md">
+                <option value={user.id || 'self'}>{user.name || user.email || 'Admin'} (Self)</option>
+                {employees.filter((e) => e._id !== user.id).map((e) => <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` (${e.empCode})` : ''}</option>)}
+              </select>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">Sales person: <b className="text-slate-900">{user.name || user.email}</b></div>
+          )}
+
+          {/* companies */}
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-600">Planned company visits</label>
+              <span className="text-[11px] text-slate-400">{companies.filter((c) => c.name.trim()).length} added</span>
+            </div>
+            <div className="space-y-2">
+              {companies.map((c, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input value={c.name} onChange={(e) => setRow(i, { name: e.target.value })} placeholder="Company / hospital name *"
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400" />
+                  <input value={c.address} onChange={(e) => setRow(i, { address: e.target.value })} placeholder="Address"
+                    className="w-44 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400" />
+                  <button onClick={() => removeRow(i)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              ))}
+            </div>
+            <button onClick={addRow} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-cyan-400 hover:text-cyan-700"><Plus className="h-3.5 w-3.5" /> Add company</button>
+          </div>
+
+          {/* mark as done */}
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+            <input type="checkbox" checked={markAsDone} onChange={(e) => setMarkAsDone(e.target.checked)} className="h-4 w-4 cursor-pointer accent-amber-500" />
+            <span className="text-sm font-semibold text-slate-700">Mark plan as done</span>
+          </label>
+
+          {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4">
+          <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button onClick={save} disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400 disabled:opacity-60">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {markAsDone ? 'Save & Mark Done' : 'Save plan'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
+// Build map markers + route path (depart → track pings → reached → finished) for a visit.
+const toNum = (v: unknown): number | null => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n : null; };
+function pointsOf(v: Visit): { markers: MapPoint[]; path: MapPoint[] } {
+  const mk = (lat: unknown, lon: unknown, label: string, color: string): MapPoint | null => {
+    const la = toNum(lat), lo = toNum(lon);
+    return la != null && lo != null ? { lat: la, lon: lo, label, color } : null;
+  };
+  const d = mk(v.departLatitude, v.departLongitude, 'Departed', '#0ea5e9');
+  const a = mk(v.arriveLatitude, v.arriveLongitude, 'Reached', '#8b5cf6');
+  const o = mk(v.outLatitude, v.outLongitude, 'Finished', '#10b981');
+  const markers = [d, a, o].filter(Boolean) as MapPoint[];
+  const track = (v.track || [])
+    .map((t) => ({ lat: Number(t.lat), lon: Number(t.lon) }))
+    .filter((t) => isFinite(t.lat) && isFinite(t.lon)) as MapPoint[];
+  const path = [d, ...track, a, o].filter(Boolean) as MapPoint[];
+  return { markers, path };
+}
+
+// ───────────────────────── Person detail modal (GPS execution) ─────────────────────────
+const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void; onChanged: () => void }> = ({ person, shift, onClose, onChanged }) => {
+  const still = useReducedMotion();
+  const [busyId, setBusyId] = useState('');
+  const [msg, setMsg] = useState('');
+  const [remarks, setRemarks] = useState<Record<string, string>>({});
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+  const [liveId, setLiveId] = useState('');
+  const [checkoutId, setCheckoutId] = useState<string | null>(null);
+  const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
+  const watchRef = useRef<number | null>(null);
+  const lastPingRef = useRef(0);
+
+  const act = async (id: string, fn: () => Promise<unknown>) => {
+    setBusyId(id); setMsg('');
+    try { await fn(); onChanged(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed'); } finally { setBusyId(''); }
+  };
+  const depart = (id: string) => act(id, async () => {
+    const loc = await getLocation();
+    return erpApi.departVisitPlan(id, loc);
+  });
+  const arrive = (id: string) => act(id, async () => {
+    const loc = await getLocation();
+    return erpApi.arriveVisitPlan(id, loc);
+  });
+  const openCheckout = (id: string) => {
+    setCheckoutId(id);
+    setCheckoutData({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
+  };
+  const finishVisit = async (id: string, data: typeof checkoutData) => {
+    setBusyId(id); setMsg('');
+    try {
+      const location = await getLocation();
+      await erpApi.saveVisitCheckout({
+        visitId: id,
+        personName: data.personName,
+        contactNumber: data.contactNumber,
+        purpose: data.purpose,
+        discussionPoint: data.discussionPoint,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        address: location.address,
+      });
+      await erpApi.completeVisit(id);
+      onChanged();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  // ── Live location tracking: watch position and ping every ~15s ──
+  const stopLive = () => {
+    if (watchRef.current != null && 'geolocation' in navigator) navigator.geolocation.clearWatch(watchRef.current);
+    watchRef.current = null; setLiveId('');
+  };
+  const startLive = (id: string) => {
+    if (!('geolocation' in navigator)) { setMsg('Geolocation is not supported on this device.'); return; }
+    stopLive();
+    setLiveId(id);
+    setOpenMap((p) => ({ ...p, [id]: true }));
+    lastPingRef.current = 0;
+    watchRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const now = Date.now();
+        if (now - lastPingRef.current < 15000) return; // throttle to one ping / 15s
+        lastPingRef.current = now;
+        erpApi.pingTrack(id, { latitude: pos.coords.latitude, longitude: pos.coords.longitude }).then(onChanged).catch(() => { /* ignore */ });
+      },
+      () => { /* ignore position errors */ },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
+    );
+  };
+  useEffect(() => () => stopLive(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
+        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white">{initialsOf(person.name)}</span>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">{person.name}</h3>
+              <p className="text-xs text-slate-500">{person.visits.length} planned {shift} visit{person.visits.length > 1 ? 's' : ''}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5">
+          {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
+
+          <div className="mb-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-amber-600">PLANNED COMPANY VISITS ({person.visits.length})</h3>
+          </div>
+
+          <div className="space-y-3">
+            {person.visits.map((v, idx) => (
+              <div key={v._id} className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-sm font-bold text-amber-700">{idx + 1}</span>
+                      <div>
+                        <h4 className="font-bold text-slate-900">{v.customerName}</h4>
+                        {(v.address || v.city) && (
+                          <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                            <MapPin className="h-3 w-3 text-rose-500" /> {v.address || v.city}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {v.departDateTime && v.status !== 'completed' && (
+                      <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-500">
+                        <Clock className="h-3 w-3" /> Submitted: {fmtTime(v.departDateTime)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {v.arriveMapLink && (
+                      <a href={v.arriveMapLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">
+                        <MapIcon className="h-3 w-3" /> GPS Location
+                      </a>
+                    )}
+                    <StatusChip s={v.status} />
+                  </div>
+                </div>
+
+                {v.status !== 'completed' && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {(v.status === 'planned' || v.status === 'started') && (
+                      <button onClick={() => v.status === 'planned' ? depart(v._id!) : arrive(v._id!)} disabled={busyId === v._id}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white shadow transition-colors hover:bg-sky-500 disabled:opacity-60">
+                        {busyId === v._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
+                        {v.status === 'planned' ? 'Check In' : 'Mark Reached'}
+                      </button>
+                    )}
+                    {v.status === 'arrived' && (
+                      <button onClick={() => openCheckout(v._id!)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow transition-colors hover:bg-emerald-500">
+                        <CheckCircle2 className="h-3 w-3" /> Check Out
+                      </button>
+                    )}
+                  </div>
+                )}
+                {v.status === 'completed' && (() => {
+                  const outAt = v.outDateTime || v.checkoutDateTime;
+                  // Stay = Check In → Check Out, so it matches the two times shown on the card.
+                  const stay = durBetween(v.departDateTime, outAt) || v.stayDuration;
+                  const short = (d?: string) => (d ? d.replace(/^0h /, '') : '—');
+                  const purposeTone: Record<string, string> = {
+                    'Collection': 'bg-amber-100 text-amber-800 ring-amber-200',
+                    'New Lead': 'bg-sky-100 text-sky-800 ring-sky-200',
+                    'Follow Up': 'bg-violet-100 text-violet-800 ring-violet-200',
+                  };
+                  return (
+                    <div className="mt-3 overflow-hidden rounded-2xl border border-emerald-200/70 bg-white shadow-sm">
+                      {/* header */}
+                      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-white">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold"><CheckCircle2 className="h-4 w-4" /> Visit Completed</span>
+                      </div>
+
+                      {/* check in → stayed → check out */}
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-4 py-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-600">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100"><Navigation className="h-3 w-3" /></span> Check In
+                          </div>
+                          <div className="mt-1 text-lg font-black leading-tight text-slate-900">{fmtTime(v.departDateTime)}</div>
+                          {v.departAddress && <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-400">{v.departAddress}</div>}
+                          <div className="mt-1.5"><MapLink href={v.departMapLink || gmap(v.departLatitude, v.departLongitude)} /></div>
+                        </div>
+                        <div className="flex flex-col items-center pt-6">
+                          <div className="flex items-center gap-1">
+                            <span className="h-px w-3 bg-emerald-300 sm:w-6" />
+                            <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-center ring-1 ring-emerald-200">
+                              <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-600">Stayed</span>
+                              <span className="block text-sm font-black text-emerald-800">{short(stay)}</span>
+                            </span>
+                            <span className="h-px w-3 bg-emerald-300 sm:w-6" />
+                          </div>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <div className="flex items-center justify-end gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                            Check Out <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100"><CheckCircle2 className="h-3 w-3" /></span>
+                          </div>
+                          <div className="mt-1 text-lg font-black leading-tight text-slate-900">{fmtTime(outAt)}</div>
+                          {v.outAddress && <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-slate-400">{v.outAddress}</div>}
+                          <div className="mt-1.5 flex justify-end"><MapLink href={v.outMapLink || gmap(v.outLatitude, v.outLongitude)} /></div>
+                        </div>
+                      </div>
+
+                      {/* meeting details */}
+                      <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3">
+                        <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Meeting Details</div>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600"><User className="h-4 w-4" /></span>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-semibold text-slate-400">Person Met</div>
+                              <div className="truncate text-sm font-bold text-slate-900">{v.personName || '—'}</div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><Phone className="h-4 w-4" /></span>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-semibold text-slate-400">Contact</div>
+                              {v.contactNumber
+                                ? <a href={`tel:${v.contactNumber}`} className="block truncate text-sm font-bold text-cyan-700 hover:underline">{v.contactNumber}</a>
+                                : <div className="text-sm font-bold text-slate-900">—</div>}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600"><Target className="h-4 w-4" /></span>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-semibold text-slate-400">Purpose</div>
+                              {v.purpose
+                                ? <span className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700 ring-slate-200'}`}>{v.purpose}</span>
+                                : <div className="text-sm font-bold text-slate-900">—</div>}
+                            </div>
+                          </div>
+                        </div>
+                        {v.discussionPoint && (
+                          <div className="mt-2 rounded-xl border-l-4 border-emerald-400 bg-white px-3 py-2 ring-1 ring-slate-100">
+                            <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-400"><MessageSquareText className="h-3 w-3" /> Discussion Point</div>
+                            <p className="mt-0.5 text-sm text-slate-800">{v.discussionPoint}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            ))}
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Checkout Modal */}
+      <AnimatePresence>
+        {checkoutId && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCheckoutId(null)}
+            className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
+              transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
+              className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-100 p-5">
+                <h3 className="text-lg font-bold text-slate-900">Checkout Visit</h3>
+                <button onClick={() => setCheckoutId(null)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="space-y-4 p-5">
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Person Name *</label>
+                  <input value={checkoutData.personName} onChange={(e) => setCheckoutData((p) => ({ ...p, personName: e.target.value }))} placeholder="Name of person met"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Contact Number *</label>
+                  <input value={checkoutData.contactNumber} onChange={(e) => setCheckoutData((p) => ({ ...p, contactNumber: e.target.value }))} placeholder="Phone number"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Meeting Purpose *</label>
+                  <select value={checkoutData.purpose} onChange={(e) => setCheckoutData((p) => ({ ...p, purpose: e.target.value }))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-400">
+                    <option value="">Select purpose</option>
+                    <option value="Collection">Collection</option>
+                    <option value="New Lead">New Lead</option>
+                    <option value="Follow Up">Follow Up</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Discussion Point</label>
+                  <textarea value={checkoutData.discussionPoint} onChange={(e) => setCheckoutData((p) => ({ ...p, discussionPoint: e.target.value }))} placeholder="Any discussion points or notes..."
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-cyan-400" rows={3} />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4">
+                <button onClick={() => setCheckoutId(null)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                <button onClick={() => { finishVisit(checkoutId!, checkoutData); setCheckoutId(null); }} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || busyId === checkoutId ? true : false}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-colors hover:from-emerald-400 hover:to-green-400 disabled:opacity-60">
+                  {busyId === checkoutId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Complete Visit
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};
+
+// ───────────────────────── Stat card ─────────────────────────
+const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; accent: string; tint: string }> = ({ label, value, icon: Icon, accent, tint }) => (
+  <div className={`relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm`}>
+    <span className={`absolute left-0 top-0 h-full w-1.5 ${accent}`} />
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-xs font-semibold text-slate-500">{label}</p>
+        <p className="mt-1.5 text-3xl font-black tracking-tight text-slate-900">{value}</p>
+      </div>
+      <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tint}`}><Icon className="h-5 w-5" /></span>
+    </div>
+  </div>
+);
+
+// ───────────────────────── Main page ─────────────────────────
+export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, admin }) => {
+  const still = useReducedMotion();
+  const [shift, setShift] = useState<Shift>('morning');
+  const [live, setLive] = useState(false);
+  const [date, setDate] = useState(todayISO());
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<'summary' | 'all'>('summary');
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
+
+  const load = () => {
+    setLoading(true);
+    const vReq = erpApi.visits();
+    vReq.then((vRes) => {
+      const all = Array.isArray(vRes?.rows) ? (vRes.rows as Visit[]) : [];
+      // Older checkouts were saved as a separate doc pointing at the plan via `visitId` —
+      // fold those details into their visit instead of showing them as their own card.
+      const legacy = all.filter((r) => r.visitId && !r.customerName);
+      const rows = all.filter((r) => !(r.visitId && !r.customerName)).map((v) => {
+        const c = legacy.find((l) => l.visitId === v._id);
+        if (!c) return v;
+        return {
+          ...v,
+          personName: v.personName || c.personName,
+          contactNumber: v.contactNumber || c.contactNumber,
+          purpose: v.purpose || c.purpose,
+          discussionPoint: v.discussionPoint || c.discussionPoint,
+          outDateTime: v.outDateTime || c.checkoutDateTime,
+          outAddress: v.outAddress || c.address,
+          outLatitude: v.outLatitude ?? c.latitude,
+          outLongitude: v.outLongitude ?? c.longitude,
+        };
+      });
+      setVisits(rows);
+    }).catch(() => setVisits([])).finally(() => setLoading(false));
+  };
+  useEffect(load, [date, admin, user.id]);
+
+  const markFollowUpDone = async (id: string) => {
+    try {
+      await erpApi.updateFollowUp(id, 'completed');
+      load();
+    } catch (e) {
+      console.error('Failed to mark as done:', e);
+    }
+  };
+
+  // filter by shift (or live = checked in, not yet checked out) + search
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const base = live
+      ? visits.filter((v) => v.status === 'started' || v.status === 'arrived')
+      : visits.filter((v) => (v.shift || 'morning') === shift);
+    return base.filter((v) => {
+      if (!q) return true;
+      return [v.employeeName, v.salesPersonName, v.customerName, v.city, v.address, v.arriveAddress, v.departAddress]
+        .some((x) => x && String(x).toLowerCase().includes(q));
+    });
+  }, [visits, shift, live, query]);
+
+  const persons = useMemo<Person[]>(() => {
+    const map = new Map<string, Person>();
+    for (const v of filtered) {
+      const key = v.employeeId || v.salesPersonName || '—';
+      if (!map.has(key)) map.set(key, { key, employeeId: v.employeeId || '', name: v.employeeName || v.salesPersonName || 'Unknown', visits: [] });
+      map.get(key)!.visits.push(v);
+    }
+    return [...map.values()].sort((a, b) => b.visits.length - a.visits.length);
+  }, [filtered]);
+
+  const detailPerson = detailKey ? persons.find((p) => p.key === detailKey) || null : null;
+
+  const totalCompanies = filtered.length;
+  const activeExecs = persons.length;
+  const morning = shift === 'morning';
+  const headAccent = morning ? 'from-amber-400 to-orange-500' : 'from-indigo-400 to-violet-600';
+
+  return (
+    <div className="space-y-5">
+      {/* Banner */}
+      <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
+        className={`relative overflow-hidden rounded-3xl border border-amber-100 bg-gradient-to-r ${morning ? 'from-amber-50 via-orange-50 to-white' : 'from-indigo-50 via-violet-50 to-white'} p-5 shadow-sm sm:p-6`}>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${headAccent} text-white shadow-lg`}>
+            {morning ? <Sun className="h-6 w-6" /> : <Moon className="h-6 w-6" />}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">Visit Plans</h2>
+            <p className="text-sm text-slate-500">Sales team daily planned company visits &amp; follow ups</p>
+          </div>
+          <button onClick={() => setPlanOpen(true)}
+            className="ml-auto inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400">
+            <Plus className="h-4 w-4" /> New Visit Plan
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sales person, company name, address…"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white" />
+        </div>
+        <div className="relative">
+          <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-500" />
+          <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm font-semibold text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
+        </div>
+        {/* morning / live meeting toggle */}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <button onClick={() => { setShift('morning'); setLive(false); }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${!live ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            <Sun className="h-3.5 w-3.5" /> Morning
+          </button>
+          <button onClick={() => setLive(true)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${live ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+            </span>
+            Live Meeting
+          </button>
+        </div>
+        {/* summary / all toggle */}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <button onClick={() => setTab('summary')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> Sales Person Summary</button>
+          <button onClick={() => setTab('all')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> All Plans ({totalCompanies})</button>
+        </div>
+        {/* grid / list toggle */}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <button onClick={() => setLayout('grid')} className={`rounded-lg p-1.5 transition-colors ${layout === 'grid' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><LayoutGrid className="h-4 w-4" /></button>
+          <button onClick={() => setLayout('list')} className={`rounded-lg p-1.5 transition-colors ${layout === 'list' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><ListIcon className="h-4 w-4" /></button>
+        </div>
+      </div>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Total Companies Planned" value={totalCompanies} icon={Building2} accent="bg-orange-500" tint="bg-amber-100 text-amber-600" />
+        <StatCard label="Active Sales Executives" value={activeExecs} icon={Users} accent="bg-sky-500" tint="bg-sky-100 text-sky-600" />
+        <StatCard label="Selected Date" value={<span className="text-emerald-600">{date.split('-').reverse().join('-')}</span>} icon={Calendar} accent="bg-emerald-500" tint="bg-emerald-100 text-emerald-600" />
+      </div>
+
+      {/* Body */}
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200/70 bg-white py-20 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
+      ) : totalCompanies === 0 ? (
+        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
+          <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+          <p className="text-sm text-slate-400">{live ? 'No one is in a live meeting right now.' : `No ${shift} plans for this day.`}</p>
+          <button onClick={() => setPlanOpen(true)} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-400"><Plus className="h-3.5 w-3.5" /> Create a plan</button>
+        </div>
+      ) : tab === 'summary' ? (
+        <div className={layout === 'grid' ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
+          {persons.map((p) => {
+            const done = p.visits.filter((v) => v.status === 'completed').length;
+            return (
+              <motion.button key={p.key} onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
+                className="group block rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white">{initialsOf(p.name)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-slate-900">{p.name}</div>
+                    <div className="flex items-center gap-1 text-xs text-slate-400"><Calendar className="h-3 w-3" /> {date.split('-').reverse().join('-')}</div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200"><Building2 className="h-3 w-3" /> {p.visits.length} {p.visits.length > 1 ? 'Companies' : 'Company'}</span>
+                </div>
+
+                <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Planned Visit List</span>
+                    <span className="text-[10px] font-bold text-amber-600">{p.visits.length} TOTAL · {done} done</span>
+                  </div>
+                  <ul className="space-y-1">
+                    {p.visits.slice(0, 4).map((v) => (
+                      <li key={v._id} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${v.status === 'completed' ? 'bg-emerald-500' : v.status === 'planned' ? 'bg-amber-400' : 'bg-sky-500'}`} />
+                          <span className="truncate text-slate-700">{v.customerName}</span>
+                        </span>
+                        {live && v.departDateTime
+                          ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-200">In since {fmtTime(v.departDateTime)}</span>
+                          : (v.address || v.city) && <span className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500">{v.address || v.city}</span>}
+                      </li>
+                    ))}
+                    {p.visits.length > 4 && <li className="text-[11px] text-slate-400">+{p.visits.length - 4} more…</li>}
+                  </ul>
+                </div>
+
+                {done > 0 && (
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-emerald-600 group-hover:text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> View Completed <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                )}
+              </motion.button>
+            );
+          })}
+        </div>
+      ) : (
+        // All plans — flat table
+        <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3 font-semibold">Sales Person</th>
+                  <th className="px-4 py-3 font-semibold">Company</th>
+                  <th className="px-4 py-3 font-semibold">Address</th>
+                  <th className="px-4 py-3 font-semibold">Departed</th>
+                  <th className="px-4 py-3 font-semibold">Reached</th>
+                  <th className="px-4 py-3 font-semibold">Finished</th>
+                  <th className="px-4 py-3 text-center font-semibold">Travel</th>
+                  <th className="px-4 py-3 text-center font-semibold">Stayed</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((v) => (
+                  <tr key={v._id} className="border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
+                    <td className="px-4 py-3 font-semibold text-slate-800">{v.employeeName || v.salesPersonName || '—'}</td>
+                    <td className="px-4 py-3 text-slate-700">{v.customerName}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</td>
+                    <td className="px-4 py-3 text-slate-500">{v.address || v.city || '—'}</td>
+                    <td className="px-4 py-3 text-slate-600">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</td>
+                    <td className="px-4 py-3 text-slate-600">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</td>
+                    <td className="px-4 py-3 text-slate-600">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</td>
+                    <td className="px-4 py-3 text-center text-slate-600">{v.travelDuration || '—'}</td>
+                    <td className="px-4 py-3 text-center font-semibold text-slate-700">{v.stayDuration || '—'}</td>
+                    <td className="px-4 py-3"><StatusChip s={v.status} /></td>
+                    <td className="px-4 py-3">
+                      {v.status !== 'completed' && v._id ? (
+                        <button onClick={() => markFollowUpDone(v._id as string)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100">
+                          <CheckCircle2 className="h-3 w-3" /> Mark Done
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Done</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {planOpen && <NewPlanModal user={user} admin={admin} shift={shift} date={date} onClose={() => setPlanOpen(false)} onSaved={() => { setPlanOpen(false); load(); }} />}
+        {detailPerson && <DetailModal person={detailPerson} shift={shift} onClose={() => setDetailKey(null)} onChanged={load} />}
+      </AnimatePresence>
+    </div>
+  );
+};

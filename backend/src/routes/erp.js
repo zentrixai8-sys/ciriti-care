@@ -18,6 +18,15 @@ const COL = {
   attendances: process.env.MONGODB_ATTENDANCE_COLLECTION || 'attendances',
   attendanceLogs: process.env.MONGODB_ATTENDANCE_LOGS_COLLECTION || 'attendancelogs',
   leaves: process.env.MONGODB_LEAVES_COLLECTION || 'leaves',
+  // Brand-new collection for the sales field-visit / follow-up tracker. Nothing else
+  // in the database is touched — this collection is created on first insert only.
+  salesVisits: process.env.MONGODB_SALES_VISITS_COLLECTION || 'salesvisits',
+  // Brand-new collection for Real-Time GPS logs & Excel upload. Created on first insert only.
+  gpsLogs: process.env.MONGODB_GPS_LOGS_COLLECTION || 'gpslogs',
+  // Dedicated collection for morning/evening follow-up plans (separate from GPS-tracked salesvisits).
+  followUps: process.env.MONGODB_FOLLOW_UPS_COLLECTION || 'followups',
+  // Dedicated collection for completed visit records with person details.
+  visits: process.env.MONGODB_VISITS_COLLECTION || 'visits',
 };
 
 const MAX = 300;
@@ -352,6 +361,8 @@ router.patch('/team/:id', async (req, res) => {
 // Location-based attendance log — separate from the live `attendances` collection.
 // Fields: { employeeId, salesPersonName, inDateTime(Date), outDateTime(Date|null),
 //           latitude, longitude, mapLink, address, date(midnight), totalHours, createdAt, updatedAt }
+// ───────────────────────── Attendance System (`attendances` collection) ─────────────────────────
+// Real-time attendance logging, manual admin entry, bulk marking, and self check-in/out.
 
 const dayStart = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const mapLinkOf = (lat, lon) => (lat !== '' && lon !== '' && lat != null && lon != null ? `https://www.google.com/maps?q=${lat},${lon}` : '');
@@ -362,34 +373,275 @@ router.get('/attendance', async (req, res) => {
   try {
     const db = await getDb();
     const match = {};
-    if (req.query.from && req.query.to) {
-      match.date = { $gte: dayStart(new Date(String(req.query.from))), $lt: new Date(dayStart(new Date(String(req.query.to))).getTime() + 86400000) };
+    const dateStr = req.query.date ? String(req.query.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+
+    if (req.query.month && req.query.year) {
+      const m = Number(req.query.month);
+      const y = Number(req.query.year);
+      const d1 = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0, 0));
+      const d2 = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
+      match.date = { $gte: d1, $lt: d2 };
+    } else if (req.query.from && req.query.to) {
+      const p1 = String(req.query.from).slice(0, 10).split('-');
+      const p2 = String(req.query.to).slice(0, 10).split('-');
+      const d1 = new Date(Number(p1[0]), Number(p1[1]) - 1, Number(p1[2]), 0, 0, 0, 0);
+      const d2 = new Date(Number(p2[0]), Number(p2[1]) - 1, Number(p2[2]) + 1, 0, 0, 0, 0);
+      match.date = { $gte: d1, $lt: d2 };
+    } else if (req.query.all === 'true') {
+      // No date filter - return all
     } else {
-      const start = dayStart(req.query.date ? new Date(String(req.query.date)) : new Date());
-      match.date = { $gte: start, $lt: new Date(start.getTime() + 86400000) };
+      const parts = dateStr.split('-');
+      const localStart = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
+      const utcStart = new Date(`${dateStr}T00:00:00.000Z`);
+      const minDate = new Date(Math.min(localStart.getTime(), utcStart.getTime()) - 1000);
+      const maxDate = new Date(Math.max(localStart.getTime(), utcStart.getTime()) + 86400000 + 1000);
+      match.$or = [
+        { date: { $gte: minDate, $lt: maxDate } },
+        { date: utcStart },
+        { date: localStart },
+        { date: dateStr },
+      ];
     }
     if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
       match.employeeId = new ObjectId(String(req.query.employeeId));
     }
-    const start = match.date.$gte;
-    const rows = await db.collection(COL.attendanceLogs).aggregate([
-      { $match: match },
-      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' } },
-      { $addFields: {
+
+    const lookupStage = {
+      $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' }
+    };
+    const addFieldsStage = {
+      $addFields: {
         employeeName: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, '$salesPersonName'] },
         empCode: { $ifNull: [{ $arrayElemAt: ['$_e.empCode', 0] }, ''] },
-      } },
-      { $project: { _e: 0, __v: 0 } },
-      { $sort: { createdAt: -1 } },
-    ]).toArray();
-    res.json({ ok: true, date: start.toISOString().slice(0, 10), rows });
+        department: { $ifNull: [{ $arrayElemAt: ['$_e.department', 0] }, ''] },
+        designation: { $ifNull: [{ $arrayElemAt: ['$_e.designation', 0] }, ''] },
+        profilePicture: { $ifNull: [{ $arrayElemAt: ['$_e.profilePicture', 0] }, ''] },
+        inDateTime: { $ifNull: ['$loginDateTime', '$inDateTime'] },
+        outDateTime: { $ifNull: ['$logoutDateTime', '$outDateTime'] },
+      }
+    };
+
+    let rows = [];
+    if (await collectionExists(db, COL.attendanceLogs)) {
+      rows = await db.collection(COL.attendanceLogs).aggregate([
+        { $match: match },
+        lookupStage,
+        addFieldsStage,
+        { $project: { _e: 0, __v: 0 } },
+        { $sort: { createdAt: -1 } },
+      ]).toArray();
+    }
+
+    const cleanRows = rows.map((r) => {
+      if (!r.status) {
+        if (r.outDateTime) r.status = 'completed';
+        else if (r.inDateTime) r.status = 'present';
+        else r.status = 'absent';
+      }
+      return clean(r);
+    });
+
+    res.json({ ok: true, date: dateStr, rows: cleanRows });
   } catch (err) {
     console.error('[erp attendance] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load attendance' });
   }
 });
 
-// Check in — captures location. Creates today's log if not already checked in.
+// Mark or update attendance for an employee on a given date (Manual / Admin entry -> attendancelogs)
+router.post('/attendance/mark', async (req, res) => {
+  const b = req.body || {};
+  const id = String(b.employeeId || '');
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+  const dateStr = b.date ? String(b.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const status = String(b.status || 'present').trim().toLowerCase();
+
+  try {
+    const db = await getDb();
+    const employeeId = new ObjectId(id);
+    const emp = await db.collection(COL.employees).findOne({ _id: employeeId });
+    if (!emp) return res.status(404).json({ ok: false, error: 'Employee not found' });
+
+    const parts = dateStr.split('-');
+    const utcDate = new Date(`${dateStr}T00:00:00.000Z`);
+    const now = new Date();
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dayName = days[utcDate.getDay()];
+
+    let inDT = null;
+    let outDT = null;
+    let totalHours = '';
+
+    if (status !== 'absent') {
+      if (b.inTime && typeof b.inTime === 'string') {
+        const [h, m] = b.inTime.split(':').map(Number);
+        const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), h || 0, m || 0, 0, 0);
+        inDT = dt.toISOString();
+      } else if (b.inDateTime) {
+        inDT = new Date(b.inDateTime).toISOString();
+      } else {
+        const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 9, 30, 0, 0);
+        inDT = dt.toISOString();
+      }
+
+      if (b.outTime && typeof b.outTime === 'string') {
+        const [h, m] = b.outTime.split(':').map(Number);
+        const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), h || 0, m || 0, 0, 0);
+        outDT = dt.toISOString();
+      } else if (b.outDateTime) {
+        outDT = new Date(b.outDateTime).toISOString();
+      }
+
+      if (inDT && outDT) {
+        const diffMs = Math.max(0, new Date(outDT) - new Date(inDT));
+        const totalMins = Math.round(diffMs / 60000);
+        totalHours = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+      } else if (b.totalHours) {
+        totalHours = String(b.totalHours);
+      }
+    } else {
+      totalHours = '0:00';
+    }
+
+    const minDate = new Date(utcDate.getTime() - 43200000);
+    const maxDate = new Date(utcDate.getTime() + 86400000 + 1000);
+    const existing = await db.collection(COL.attendanceLogs).findOne({
+      employeeId,
+      $or: [
+        { date: utcDate },
+        { date: { $gte: minDate, $lt: maxDate } },
+        { date: dateStr },
+      ],
+    });
+
+    const doc = {
+      employeeId,
+      salesPersonName: emp.username || emp.fullName || '',
+      loginDateTime: inDT,
+      logoutDateTime: outDT,
+      inDateTime: inDT ? new Date(inDT) : null,
+      outDateTime: outDT ? new Date(outDT) : null,
+      status,
+      date: utcDate,
+      day: dayName,
+      totalHours: totalHours || '',
+      address: String(b.address || 'Office').trim(),
+      remarks: String(b.remarks || '').trim(),
+      updatedAt: now,
+    };
+
+    let resultId;
+    if (existing) {
+      await db.collection(COL.attendanceLogs).updateOne({ _id: existing._id }, { $set: doc });
+      resultId = existing._id;
+    } else {
+      doc.createdAt = now;
+      const resIns = await db.collection(COL.attendanceLogs).insertOne(doc);
+      resultId = resIns.insertedId;
+    }
+
+    const row = await db.collection(COL.attendanceLogs).findOne({ _id: resultId });
+    res.json({ ok: true, row: { ...clean(row), employeeName: emp.username, empCode: emp.empCode || '' } });
+  } catch (err) {
+    console.error('[erp attendance mark] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark attendance' });
+  }
+});
+
+// Bulk mark attendance -> attendancelogs
+router.post('/attendance/bulk', async (req, res) => {
+  const b = req.body || {};
+  const dateStr = b.date ? String(b.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const employeeIds = Array.isArray(b.employeeIds) ? b.employeeIds.filter((id) => ObjectId.isValid(String(id))) : [];
+  const status = String(b.status || 'present').trim().toLowerCase();
+
+  if (employeeIds.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Select at least one employee' });
+  }
+
+  try {
+    const db = await getDb();
+    const parts = dateStr.split('-');
+    const utcDate = new Date(`${dateStr}T00:00:00.000Z`);
+    const now = new Date();
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dayName = days[utcDate.getDay()];
+
+    const inTimeStr = b.inTime || '09:30';
+    const outTimeStr = b.outTime || '18:30';
+    const [inh, inm] = inTimeStr.split(':').map(Number);
+    const [outh, outm] = outTimeStr.split(':').map(Number);
+    const inDT = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), inh || 9, inm || 30, 0, 0).toISOString();
+    const outDT = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), outh || 18, outm || 30, 0, 0).toISOString();
+    const diffMs = Math.max(0, new Date(outDT) - new Date(inDT));
+    const totalHours = `${Math.floor(diffMs / 3600000)}h ${Math.round((diffMs % 3600000) / 60000)}m`;
+
+    const emps = await db.collection(COL.employees).find({ _id: { $in: employeeIds.map((id) => new ObjectId(id)) } }).toArray();
+    const empMap = new Map(emps.map((e) => [String(e._id), e]));
+
+    let count = 0;
+    for (const idStr of employeeIds) {
+      const employeeId = new ObjectId(idStr);
+      const emp = empMap.get(idStr);
+      const minDate = new Date(utcDate.getTime() - 43200000);
+      const maxDate = new Date(utcDate.getTime() + 86400000 + 1000);
+
+      const existing = await db.collection(COL.attendanceLogs).findOne({
+        employeeId,
+        $or: [
+          { date: utcDate },
+          { date: { $gte: minDate, $lt: maxDate } },
+          { date: dateStr },
+        ],
+      });
+
+      const doc = {
+        employeeId,
+        salesPersonName: emp ? (emp.username || emp.fullName || '') : '',
+        loginDateTime: status === 'absent' ? null : inDT,
+        logoutDateTime: status === 'absent' ? null : outDT,
+        inDateTime: status === 'absent' ? null : new Date(inDT),
+        outDateTime: status === 'absent' ? null : new Date(outDT),
+        status,
+        date: utcDate,
+        day: dayName,
+        totalHours: status === 'absent' ? '0:00' : totalHours,
+        address: 'Office',
+        updatedAt: now,
+      };
+
+      if (existing) {
+        await db.collection(COL.attendanceLogs).updateOne({ _id: existing._id }, { $set: doc });
+      } else {
+        doc.createdAt = now;
+        await db.collection(COL.attendanceLogs).insertOne(doc);
+      }
+      count++;
+    }
+
+    res.json({ ok: true, count });
+  } catch (err) {
+    console.error('[erp attendance bulk] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to bulk mark attendance' });
+  }
+});
+
+// Delete an attendance entry from attendancelogs
+router.delete('/attendance/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid attendance id' });
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const r = await db.collection(COL.attendanceLogs).deleteOne({ _id });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp delete attendance] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete attendance' });
+  }
+});
+
+// Check in -> attendancelogs
 router.post('/attendance/checkin', async (req, res) => {
   const b = req.body || {};
   const id = String(b.employeeId || '');
@@ -399,21 +651,25 @@ router.post('/attendance/checkin', async (req, res) => {
     const employeeId = new ObjectId(id);
     const start = dayStart();
     const end = new Date(start.getTime() + 86400000);
+    const utcDate = new Date(`${start.toISOString().slice(0, 10)}T00:00:00.000Z`);
     const existing = await db.collection(COL.attendanceLogs).findOne({ employeeId, date: { $gte: start, $lt: end } });
-    if (existing) return res.status(409).json({ ok: false, error: 'Already checked in today' });
+    if (existing && existing.loginDateTime) return res.status(409).json({ ok: false, error: 'Already checked in today' });
     const emp = await db.collection(COL.employees).findOne({ _id: employeeId });
     const now = new Date();
     const lat = numOr(b.latitude), lon = numOr(b.longitude);
     const doc = {
       employeeId,
       salesPersonName: emp?.username || String(b.salesPersonName || ''),
+      loginDateTime: now.toISOString(),
+      logoutDateTime: null,
       inDateTime: now,
       outDateTime: null,
       latitude: lat,
       longitude: lon,
       mapLink: mapLinkOf(lat, lon),
       address: String(b.address || '').trim(),
-      date: start,
+      status: 'present',
+      date: utcDate,
       totalHours: '',
       createdAt: now,
       updatedAt: now,
@@ -426,7 +682,7 @@ router.post('/attendance/checkin', async (req, res) => {
   }
 });
 
-// Check out — sets outDateTime + totalHours on today's log.
+// Check out -> attendancelogs
 router.patch('/attendance/checkout', async (req, res) => {
   const id = String(req.body?.employeeId || '');
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
@@ -437,11 +693,20 @@ router.patch('/attendance/checkout', async (req, res) => {
     const end = new Date(start.getTime() + 86400000);
     const doc = await db.collection(COL.attendanceLogs).findOne({ employeeId, date: { $gte: start, $lt: end } });
     if (!doc) return res.status(404).json({ ok: false, error: 'Not checked in today' });
-    if (doc.outDateTime) return res.status(409).json({ ok: false, error: 'Already checked out today' });
+    if (doc.logoutDateTime || doc.outDateTime) return res.status(409).json({ ok: false, error: 'Already checked out today' });
     const now = new Date();
-    const mins = Math.max(0, Math.round((now - new Date(doc.inDateTime)) / 60000));
+    const inTime = doc.loginDateTime || doc.inDateTime;
+    const mins = Math.max(0, Math.round((now - new Date(inTime)) / 60000));
     const totalHours = `${Math.floor(mins / 60)}h ${mins % 60}m`;
-    await db.collection(COL.attendanceLogs).updateOne({ _id: doc._id }, { $set: { outDateTime: now, totalHours, updatedAt: now } });
+    await db.collection(COL.attendanceLogs).updateOne({ _id: doc._id }, {
+      $set: {
+        logoutDateTime: now.toISOString(),
+        outDateTime: now,
+        status: 'completed',
+        totalHours,
+        updatedAt: now,
+      }
+    });
     res.json({ ok: true, outDateTime: now, totalHours });
   } catch (err) {
     console.error('[erp checkout] error:', err);
@@ -511,6 +776,737 @@ router.patch('/leaves/:id', async (req, res) => {
   } catch (err) {
     console.error('[erp update leave] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to update leave' });
+  }
+});
+
+// ───────────────────────── Sales field visits & follow-ups (new `salesvisits` collection) ─────────────────────────
+// A sales person's customer follow-up visit, GPS-tracked: when they departed, when they
+// arrived, and how long they stayed (morning / evening follow-up). Writes ONLY to the new
+// `salesvisits` collection — no existing collection is ever written, indexed or altered.
+
+const SHIFTS = ['morning', 'evening'];
+const durationStr = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+
+// List visits for a date/range (admin: all; employee: own via employeeId).
+router.get('/sales-visits', async (req, res) => {
+  try {
+    const db = await getDb();
+    const match = {};
+    if (req.query.from && req.query.to) {
+      match.date = { $gte: dayStart(new Date(String(req.query.from))), $lt: new Date(dayStart(new Date(String(req.query.to))).getTime() + 86400000) };
+    } else {
+      const start = dayStart(req.query.date ? new Date(String(req.query.date)) : new Date());
+      match.date = { $gte: start, $lt: new Date(start.getTime() + 86400000) };
+    }
+    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
+      match.employeeId = new ObjectId(String(req.query.employeeId));
+    }
+    const start = match.date.$gte;
+    if (!(await collectionExists(db, COL.salesVisits))) {
+      return res.json({ ok: true, date: start.toISOString().slice(0, 10), rows: [] });
+    }
+    const rows = await db.collection(COL.salesVisits).aggregate([
+      { $match: match },
+      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' } },
+      { $addFields: {
+        employeeName: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, '$salesPersonName'] },
+        empCode: { $ifNull: [{ $arrayElemAt: ['$_e.empCode', 0] }, ''] },
+      } },
+      { $project: { _e: 0, __v: 0 } },
+      { $sort: { createdAt: -1 } },
+    ]).toArray();
+    res.json({ ok: true, date: start.toISOString().slice(0, 10), rows });
+  } catch (err) {
+    console.error('[erp sales-visits] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load sales visits' });
+  }
+});
+
+// Start a visit — captures departure location + morning/evening shift + customer.
+router.post('/sales-visits/start', async (req, res) => {
+  const b = req.body || {};
+  const id = String(b.employeeId || '');
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+  const shift = String(b.shift || '').trim().toLowerCase();
+  if (!SHIFTS.includes(shift)) return res.status(400).json({ ok: false, error: 'Shift must be morning or evening' });
+  const customerName = String(b.customerName || '').trim();
+  if (!customerName) return res.status(400).json({ ok: false, error: 'Customer name is required' });
+  try {
+    const db = await getDb();
+    const employeeId = new ObjectId(id);
+    const emp = await db.collection(COL.employees).findOne({ _id: employeeId });
+    const now = new Date();
+    const lat = numOr(b.latitude), lon = numOr(b.longitude);
+    const doc = {
+      employeeId,
+      salesPersonName: emp?.username || String(b.salesPersonName || ''),
+      shift,
+      customerName,
+      city: String(b.city || '').trim(),
+      purpose: String(b.purpose || '').trim(),
+      departDateTime: now,
+      departLatitude: lat, departLongitude: lon,
+      departMapLink: mapLinkOf(lat, lon), departAddress: String(b.address || '').trim(),
+      arriveDateTime: null, arriveLatitude: '', arriveLongitude: '', arriveMapLink: '', arriveAddress: '',
+      outDateTime: null, outLatitude: '', outLongitude: '', outMapLink: '', outAddress: '',
+      travelDuration: '', stayDuration: '',
+      remark: '',
+      status: 'started',
+      date: dayStart(now),
+      createdAt: now, updatedAt: now,
+    };
+    const r = await db.collection(COL.salesVisits).insertOne(doc);
+    res.status(201).json({ ok: true, row: { _id: r.insertedId, ...doc } });
+  } catch (err) {
+    console.error('[erp sales-visit start] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to start visit' });
+  }
+});
+
+// Create a morning / evening follow-up PLAN — one planned company visit per company.
+// Inserts into the new `salesvisits` collection only (status 'planned', GPS captured later).
+router.post('/sales-visits/plan', async (req, res) => {
+  const b = req.body || {};
+  const id = String(b.employeeId || '');
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+  const shift = String(b.shift || '').trim().toLowerCase();
+  if (!SHIFTS.includes(shift)) return res.status(400).json({ ok: false, error: 'Shift must be morning or evening' });
+  const companies = (Array.isArray(b.companies) ? b.companies : [])
+    .map((c) => ({ name: String(c.name || '').trim(), city: String(c.city || '').trim(), purpose: String(c.purpose || '').trim() }))
+    .filter((c) => c.name);
+  if (companies.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one company' });
+  try {
+    const db = await getDb();
+    const employeeId = new ObjectId(id);
+    const emp = await db.collection(COL.employees).findOne({ _id: employeeId });
+    const now = new Date();
+    const planDate = b.date ? dayStart(new Date(String(b.date))) : dayStart(now);
+    const docs = companies.map((c) => ({
+      employeeId,
+      salesPersonName: emp?.username || String(b.salesPersonName || ''),
+      shift,
+      customerName: c.name,
+      city: c.city,
+      purpose: c.purpose,
+      departDateTime: null, departLatitude: '', departLongitude: '', departMapLink: '', departAddress: '',
+      arriveDateTime: null, arriveLatitude: '', arriveLongitude: '', arriveMapLink: '', arriveAddress: '',
+      outDateTime: null, outLatitude: '', outLongitude: '', outMapLink: '', outAddress: '',
+      travelDuration: '', stayDuration: '', remark: '',
+      status: 'planned',
+      date: planDate,
+      createdAt: now, updatedAt: now,
+    }));
+    const r = await db.collection(COL.salesVisits).insertMany(docs);
+    res.status(201).json({ ok: true, inserted: r.insertedCount });
+  } catch (err) {
+    console.error('[erp sales-visit plan] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create plan' });
+  }
+});
+
+// Depart — start travelling to a planned visit (captures departure GPS).
+router.patch('/sales-visits/:id/depart', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const visit = await db.collection(COL.salesVisits).findOne({ _id });
+    if (!visit) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    if (visit.departDateTime) return res.status(409).json({ ok: false, error: 'Already departed' });
+    const b = req.body || {};
+    const now = new Date();
+    const lat = numOr(b.latitude), lon = numOr(b.longitude);
+    const set = {
+      departDateTime: now, departLatitude: lat, departLongitude: lon,
+      departMapLink: mapLinkOf(lat, lon), departAddress: String(b.address || '').trim(),
+      status: 'started', updatedAt: now,
+    };
+    await db.collection(COL.salesVisits).updateOne({ _id }, { $set: set });
+    res.json({ ok: true, ...set });
+  } catch (err) {
+    console.error('[erp sales-visit depart] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark departure' });
+  }
+});
+
+// Mark arrival — captures arrival location + computes travel time (depart → arrive).
+router.patch('/sales-visits/:id/arrive', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const visit = await db.collection(COL.salesVisits).findOne({ _id });
+    if (!visit) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    if (visit.arriveDateTime) return res.status(409).json({ ok: false, error: 'Arrival already marked' });
+    const b = req.body || {};
+    const now = new Date();
+    const lat = numOr(b.latitude), lon = numOr(b.longitude);
+    const set = {
+      arriveDateTime: now, arriveLatitude: lat, arriveLongitude: lon,
+      arriveMapLink: mapLinkOf(lat, lon), arriveAddress: String(b.address || '').trim(),
+      travelDuration: visit.departDateTime ? durationStr(now - new Date(visit.departDateTime)) : '',
+      status: 'arrived', updatedAt: now,
+    };
+    await db.collection(COL.salesVisits).updateOne({ _id }, { $set: set });
+    res.json({ ok: true, ...set });
+  } catch (err) {
+    console.error('[erp sales-visit arrive] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark arrival' });
+  }
+});
+
+// Finish visit — captures out location + optional remark + computes stay time (arrive → out).
+router.patch('/sales-visits/:id/out', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const visit = await db.collection(COL.salesVisits).findOne({ _id });
+    if (!visit) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    if (visit.outDateTime) return res.status(409).json({ ok: false, error: 'Visit already completed' });
+    const b = req.body || {};
+    const now = new Date();
+    const lat = numOr(b.latitude), lon = numOr(b.longitude);
+    const since = visit.arriveDateTime ? new Date(visit.arriveDateTime) : new Date(visit.departDateTime);
+    const set = {
+      outDateTime: now, outLatitude: lat, outLongitude: lon,
+      outMapLink: mapLinkOf(lat, lon), outAddress: String(b.address || '').trim(),
+      stayDuration: durationStr(now - since),
+      status: 'completed', updatedAt: now,
+    };
+    if (typeof b.remark === 'string') set.remark = b.remark.trim();
+    await db.collection(COL.salesVisits).updateOne({ _id }, { $set: set });
+    res.json({ ok: true, ...set });
+  } catch (err) {
+    console.error('[erp sales-visit out] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to complete visit' });
+  }
+});
+
+// Append a live GPS ping to a visit's track (only the `salesvisits` collection).
+// Builds the `track` array on first push — no other collection or field is altered.
+router.post('/sales-visits/:id/track', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  const lat = numOr(req.body?.latitude), lon = numOr(req.body?.longitude);
+  if (lat === '' || lon === '') return res.status(400).json({ ok: false, error: 'Latitude/longitude required' });
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const r = await db.collection(COL.salesVisits).updateOne(
+      { _id: new ObjectId(id) },
+      { $push: { track: { lat, lon, at: now } }, $set: { updatedAt: now } }
+    );
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[erp sales-visit track] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save location' });
+  }
+});
+
+// ───────────────────────── Follow-up Plans (dedicated `followups` collection) ─────────────────────────
+// Morning / evening follow-up plans entered by sales persons. Stored in the new `followups`
+// collection — completely separate from GPS-tracked `salesvisits`. Writes ONLY to `followups`.
+
+// Create a follow-up plan (one record per company).
+router.post('/follow-ups/plan', async (req, res) => {
+  const b = req.body || {};
+  const id = String(b.employeeId || '');
+  const employeeId = ObjectId.isValid(id) ? new ObjectId(id) : null;
+  const shift = String(b.shift || '').trim().toLowerCase();
+  if (!SHIFTS.includes(shift)) return res.status(400).json({ ok: false, error: 'Shift must be morning or evening' });
+  const companies = (Array.isArray(b.companies) ? b.companies : [])
+    .map((c) => ({
+      name: String(c.name || '').trim(),
+      address: String(c.address || c.city || '').trim(),
+      purpose: String(c.purpose || '').trim(),
+    }))
+    .filter((c) => c.name);
+  if (companies.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one company' });
+  try {
+    const db = await getDb();
+    let emp = null;
+    if (employeeId) {
+      emp = await db.collection(COL.employees).findOne({ _id: employeeId });
+    }
+    const now = new Date();
+    let planDate = dayStart(now);
+    if (b.date) {
+      const parts = String(b.date).slice(0, 10).split('-');
+      if (parts.length === 3) {
+        planDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
+      }
+    }
+    // Auto-resolve salesperson name from employee or payload or fallback
+    const salesPersonName = emp?.username || String(b.salesPersonName || '').trim() || 'Admin';
+    const statusVal = String(b.status || 'planned').trim().toLowerCase();
+    const docs = companies.map((c) => ({
+      employeeId: employeeId || new ObjectId(),
+      salesPersonName,
+      shift,
+      customerName: c.name,
+      address: c.address,
+      city: c.address,
+      purpose: c.purpose,
+      status: statusVal,
+      date: planDate,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    const r = await db.collection(COL.followUps).insertMany(docs);
+    res.status(201).json({ ok: true, inserted: r.insertedCount });
+  } catch (err) {
+    console.error('[erp follow-ups plan] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create follow-up plan' });
+  }
+});
+
+// List follow-up plans (admin: all; employee: own via employeeId).
+router.get('/follow-ups', async (req, res) => {
+  try {
+    const db = await getDb();
+    const match = {};
+    let start = dayStart(new Date());
+    if (req.query.from && req.query.to) {
+      const p1 = String(req.query.from).slice(0, 10).split('-');
+      const p2 = String(req.query.to).slice(0, 10).split('-');
+      const d1 = p1.length === 3 ? new Date(Number(p1[0]), Number(p1[1]) - 1, Number(p1[2]), 0, 0, 0, 0) : dayStart(new Date(String(req.query.from)));
+      const d2 = p2.length === 3 ? new Date(Number(p2[0]), Number(p2[1]) - 1, Number(p2[2]) + 1, 0, 0, 0, 0) : new Date(dayStart(new Date(String(req.query.to))).getTime() + 86400000);
+      match.date = { $gte: d1, $lt: d2 };
+    } else {
+      if (req.query.date) {
+        const parts = String(req.query.date).slice(0, 10).split('-');
+        if (parts.length === 3) {
+          start = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
+        } else {
+          start = dayStart(new Date(String(req.query.date)));
+        }
+      }
+      const end = new Date(start.getTime() + 86400000);
+      match.$or = [
+        { date: { $gte: start, $lt: end } },
+        { date: String(req.query.date || start.toISOString().slice(0, 10)).slice(0, 10) },
+      ];
+    }
+    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
+      match.employeeId = new ObjectId(String(req.query.employeeId));
+    }
+    if (!(await collectionExists(db, COL.followUps))) {
+      return res.json({ ok: true, date: start.toISOString().slice(0, 10), rows: [] });
+    }
+    const rows = await db.collection(COL.followUps).aggregate([
+      { $match: match },
+      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' } },
+      { $addFields: {
+        employeeName: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, '$salesPersonName'] },
+        empCode: { $ifNull: [{ $arrayElemAt: ['$_e.empCode', 0] }, ''] },
+        city: { $ifNull: ['$city', '$address'] },
+        address: { $ifNull: ['$address', '$city'] },
+      } },
+      { $project: { _e: 0, __v: 0 } },
+      { $sort: { createdAt: -1 } },
+    ]).toArray();
+    res.json({ ok: true, date: start.toISOString().slice(0, 10), rows });
+  } catch (err) {
+    console.error('[erp follow-ups] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load follow-up plans' });
+  }
+});
+
+// Update follow-up plan status (mark as completed, planned, etc.)
+router.patch('/follow-ups/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid follow-up id' });
+
+  const status = String(req.body?.status || '').trim().toLowerCase();
+  if (!status) return res.status(400).json({ ok: false, error: 'Status is required' });
+  if (!['planned', 'completed', 'cancelled'].includes(status)) {
+    return res.status(400).json({ ok: false, error: 'Invalid status' });
+  }
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const result = await db.collection(COL.followUps).updateOne({ _id }, { $set: { status, updatedAt: new Date() } });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Follow-up not found' });
+    const row = await db.collection(COL.followUps).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp follow-ups patch] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update follow-up' });
+  }
+});
+
+// Depart from follow-up visit (check in)
+router.patch('/follow-ups/:id/depart', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid follow-up id' });
+
+  const lat = toNum(req.body?.latitude);
+  const lon = toNum(req.body?.longitude);
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const result = await db.collection(COL.followUps).updateOne({ _id }, {
+      $set: {
+        status: 'started',
+        departDateTime: now,
+        departLatitude: lat,
+        departLongitude: lon,
+        departAddress: String(req.body?.address || '').trim(),
+        updatedAt: now
+      }
+    });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const row = await db.collection(COL.followUps).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp follow-ups depart] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark departure' });
+  }
+});
+
+// Arrive at follow-up visit
+router.patch('/follow-ups/:id/arrive', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid follow-up id' });
+
+  const lat = toNum(req.body?.latitude);
+  const lon = toNum(req.body?.longitude);
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const result = await db.collection(COL.followUps).updateOne({ _id }, {
+      $set: {
+        status: 'arrived',
+        arriveDateTime: now,
+        arriveLatitude: lat,
+        arriveLongitude: lon,
+        arriveAddress: String(req.body?.address || '').trim(),
+        updatedAt: now
+      }
+    });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const row = await db.collection(COL.followUps).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp follow-ups arrive] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark arrival' });
+  }
+});
+
+// Create visit plan in visits collection
+router.post('/visits/plan', async (req, res) => {
+  const b = req.body || {};
+  const id = String(b.employeeId || '');
+  const employeeId = ObjectId.isValid(id) ? new ObjectId(id) : null;
+  const shift = String(b.shift || '').trim().toLowerCase();
+  if (!SHIFTS.includes(shift)) return res.status(400).json({ ok: false, error: 'Shift must be morning or evening' });
+  const companies = (Array.isArray(b.companies) ? b.companies : [])
+    .map((c) => ({
+      name: String(c.name || '').trim(),
+      address: String(c.address || c.city || '').trim(),
+    }))
+    .filter((c) => c.name);
+  if (companies.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one company' });
+  try {
+    const db = await getDb();
+    let emp = null;
+    if (employeeId) {
+      emp = await db.collection(COL.employees).findOne({ _id: employeeId });
+    }
+    const now = new Date();
+    let planDate = dayStart(now);
+    if (b.date) {
+      const parts = String(b.date).slice(0, 10).split('-');
+      if (parts.length === 3) {
+        planDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
+      }
+    }
+    const salesPersonName = emp?.username || String(b.salesPersonName || '').trim() || 'Admin';
+    const docs = companies.map((c) => ({
+      employeeId: employeeId || new ObjectId(),
+      salesPersonName,
+      shift,
+      customerName: c.name,
+      address: c.address,
+      city: c.address,
+      status: 'planned',
+      date: planDate,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    const r = await db.collection(COL.visits).insertMany(docs);
+    res.status(201).json({ ok: true, inserted: r.insertedCount });
+  } catch (err) {
+    console.error('[erp visits plan] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create visit plan' });
+  }
+});
+
+// Depart from visit plan
+router.patch('/visits/:id/depart', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+
+  const lat = toNum(req.body?.latitude);
+  const lon = toNum(req.body?.longitude);
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const result = await db.collection(COL.visits).updateOne({ _id }, {
+      $set: {
+        status: 'started',
+        departDateTime: now,
+        departLatitude: lat,
+        departLongitude: lon,
+        departAddress: String(req.body?.address || '').trim(),
+        updatedAt: now
+      }
+    });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const row = await db.collection(COL.visits).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp visits depart] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark departure' });
+  }
+});
+
+// Arrive at visit
+router.patch('/visits/:id/arrive', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+
+  const lat = toNum(req.body?.latitude);
+  const lon = toNum(req.body?.longitude);
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const result = await db.collection(COL.visits).updateOne({ _id }, {
+      $set: {
+        status: 'arrived',
+        arriveDateTime: now,
+        arriveLatitude: lat,
+        arriveLongitude: lon,
+        arriveAddress: String(req.body?.address || '').trim(),
+        updatedAt: now
+      }
+    });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const row = await db.collection(COL.visits).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp visits arrive] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to mark arrival' });
+  }
+});
+
+// Get visit records
+router.get('/visits', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.visits))) {
+      return res.json({ ok: true, rows: [] });
+    }
+    const rows = await db.collection(COL.visits).find({}).sort({ createdAt: -1 }).limit(100).toArray();
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[erp visits] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load visits' });
+  }
+});
+
+// Mark visit as completed
+router.patch('/visits/:id/complete', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const result = await db.collection(COL.visits).updateOne({ _id }, {
+      $set: {
+        status: 'completed',
+        checkoutDateTime: now,
+        updatedAt: now
+      }
+    });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const row = await db.collection(COL.visits).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp visits complete] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to complete visit' });
+  }
+});
+
+// Checkout — saves the meeting details + checkout GPS onto the SAME visit document and
+// computes travel (check in → reached) and stay (reached → checkout) durations.
+router.post('/visits/checkout', async (req, res) => {
+  const b = req.body || {};
+  const visitId = String(b.visitId || '').trim();
+  if (!ObjectId.isValid(visitId)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  const personName = String(b.personName || '').trim();
+  const contactNumber = String(b.contactNumber || '').trim();
+  const purpose = String(b.purpose || '').trim();
+  const discussionPoint = String(b.discussionPoint || '').trim();
+  const latitude = toNum(b.latitude);
+  const longitude = toNum(b.longitude);
+  const address = String(b.address || '').trim();
+
+  if (!personName || !contactNumber || !purpose) {
+    return res.status(400).json({ ok: false, error: 'Person name, contact number, and purpose are required' });
+  }
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(visitId);
+    const visit = await db.collection(COL.visits).findOne({ _id });
+    if (!visit) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    const now = new Date();
+    const set = {
+      personName,
+      contactNumber,
+      purpose,
+      discussionPoint,
+      outDateTime: now,
+      outLatitude: latitude,
+      outLongitude: longitude,
+      outAddress: address,
+      outMapLink: mapLinkOf(latitude, longitude),
+      checkoutDateTime: now,
+      status: 'completed',
+      updatedAt: now,
+    };
+    if (visit.departDateTime && visit.arriveDateTime) {
+      set.travelDuration = durationStr(new Date(visit.arriveDateTime) - new Date(visit.departDateTime));
+    }
+    const stayFrom = visit.arriveDateTime || visit.departDateTime;
+    if (stayFrom) set.stayDuration = durationStr(now - new Date(stayFrom));
+    await db.collection(COL.visits).updateOne({ _id }, { $set: set });
+    const row = await db.collection(COL.visits).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp visits checkout] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save visit record' });
+  }
+});
+
+// ───────────────────────── Real-time GPS logs & Excel upload (new `gpslogs` collection) ─────────────────────────
+// Records { mobileNumber, name, latitude, longitude, mapLink, address, dateTime, source }.
+// Writes ONLY to the new `gpslogs` collection — no existing collection is touched.
+
+const toNum = (v) => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n : null; };
+
+router.get('/gps-logs', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.gpsLogs))) return res.json({ ok: true, rows: [], mobiles: [], total: 0 });
+    const coll = db.collection(COL.gpsLogs);
+    const filter = {};
+    const mobile = String(req.query.mobile || '').trim();
+    if (mobile && mobile !== 'all') filter.mobileNumber = mobile;
+    const q = String(req.query.q || '').trim();
+    if (q) filter.$or = [
+      { mobileNumber: { $regex: q, $options: 'i' } },
+      { name: { $regex: q, $options: 'i' } },
+      { address: { $regex: q, $options: 'i' } },
+    ];
+    if (req.query.from || req.query.to) {
+      filter.dateTime = {};
+      if (req.query.from) filter.dateTime.$gte = dayStart(new Date(String(req.query.from)));
+      if (req.query.to) filter.dateTime.$lt = new Date(dayStart(new Date(String(req.query.to))).getTime() + 86400000);
+    }
+    const [rows, mobiles, total] = await Promise.all([
+      coll.find(filter).sort({ dateTime: -1 }).limit(2000).toArray(),
+      coll.distinct('mobileNumber'),
+      coll.countDocuments(filter),
+    ]);
+    res.json({ ok: true, rows: rows.map(clean), mobiles: mobiles.filter(Boolean).sort(), total });
+  } catch (err) {
+    console.error('[erp gps-logs] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load GPS logs' });
+  }
+});
+
+// Bulk import rows from an uploaded Excel/CSV (parsed on the client into JSON).
+router.post('/gps-logs/bulk', async (req, res) => {
+  const list = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  const source = String(req.body?.source || 'excel');
+  const now = new Date();
+  const docs = list.map((r) => {
+    const lat = toNum(r.latitude ?? r.lat ?? r.Latitude ?? r.LAT);
+    const lon = toNum(r.longitude ?? r.lon ?? r.lng ?? r.Longitude ?? r.LONG);
+    if (lat == null || lon == null) return null;
+    const dtRaw = r.dateTime ?? r.datetime ?? r.date ?? r.timestamp ?? r.Time ?? r.DateTime;
+    const d = dtRaw ? new Date(dtRaw) : now;
+    return {
+      mobileNumber: String(r.mobileNumber ?? r.mobile ?? r.Mobile ?? r.phone ?? r.Phone ?? '').trim(),
+      name: String(r.name ?? r.Name ?? r.salesPerson ?? r.SalesPerson ?? '').trim(),
+      latitude: lat, longitude: lon, mapLink: mapLinkOf(lat, lon),
+      address: String(r.address ?? r.Address ?? '').trim(),
+      dateTime: isNaN(d.getTime()) ? now : d,
+      source, createdAt: now,
+    };
+  }).filter(Boolean);
+  if (docs.length === 0) return res.status(400).json({ ok: false, error: 'No valid rows with latitude/longitude found' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.gpsLogs).insertMany(docs);
+    res.status(201).json({ ok: true, inserted: r.insertedCount });
+  } catch (err) {
+    console.error('[erp gps bulk] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to import rows' });
+  }
+});
+
+// Capture a single live GPS ping.
+router.post('/gps-logs/ping', async (req, res) => {
+  const lat = toNum(req.body?.latitude), lon = toNum(req.body?.longitude);
+  if (lat == null || lon == null) return res.status(400).json({ ok: false, error: 'Latitude/longitude required' });
+  const now = new Date();
+  const doc = {
+    mobileNumber: String(req.body?.mobileNumber || '').trim(),
+    name: String(req.body?.name || '').trim(),
+    latitude: lat, longitude: lon, mapLink: mapLinkOf(lat, lon),
+    address: String(req.body?.address || '').trim(),
+    dateTime: now, source: 'live', createdAt: now,
+  };
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.gpsLogs).insertOne(doc);
+    res.status(201).json({ ok: true, row: { _id: r.insertedId, ...doc } });
+  } catch (err) {
+    console.error('[erp gps ping] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save ping' });
+  }
+});
+
+// Clear GPS logs (optionally only one source, e.g. ?source=excel). Deletes from the
+// `gpslogs` collection only.
+router.delete('/gps-logs', async (req, res) => {
+  try {
+    const db = await getDb();
+    const source = String(req.query.source || '').trim();
+    const r = await db.collection(COL.gpsLogs).deleteMany(source ? { source } : {});
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp gps clear] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to clear GPS logs' });
   }
 });
 
