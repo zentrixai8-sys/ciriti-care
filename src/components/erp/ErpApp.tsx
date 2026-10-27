@@ -12,6 +12,7 @@ import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
 import { QuotationPage } from './QuotationPage';
 import { CatalogPage } from './CatalogPage';
+import PartsPage from './PartsPage';
 import { HrPage } from './HrPage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
@@ -19,7 +20,7 @@ import { SalesPage } from './SalesPage';
 import { GpsTrackingPage } from './GpsTrackingPage';
 import { MyProfilePage } from './MyProfilePage';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'catalog' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
+type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -30,6 +31,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
   { key: 'quotation', label: 'Quotation', icon: FileText },
   { key: 'catalog', label: 'Catalog', icon: Package },
+  { key: 'parts', label: 'Parts', icon: Package },
   { key: 'so', label: 'Sales Orders', icon: Truck },
   { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
   { key: 'gps', label: 'GPS Tracking', icon: MapPin },
@@ -50,6 +52,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   enquiry: 'Website Enquiries',
   quotation: 'Quotations',
   catalog: 'Product Catalog',
+  parts: 'Product Parts',
   hr: 'Human Resources',
   attendance: 'My Attendance',
   leaves: 'My Leaves',
@@ -65,6 +68,7 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   dashboard: 'Overview of everything happening across Criti Care.',
   enquiry: 'Live enquiries submitted through the website.',
   catalog: 'Manage product inventory with images and details.',
+  parts: 'Manage spare parts and components with pricing.',
   so: 'Sales orders and their fulfilment status.',
   followup: 'Morning / evening customer follow-ups, GPS-tracked.',
   gps: 'Real-time GPS pings & Excel upload, mapped by route.',
@@ -859,6 +863,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 {page === 'enquiry' && <EnquiryPage />}
                 {page === 'quotation' && <QuotationPage user={profile} />}
                 {page === 'catalog' && <CatalogPage />}
+                {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} />}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} />}

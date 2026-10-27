@@ -14,6 +14,7 @@ const COL = {
   salesOrders: process.env.MONGODB_SO_COLLECTION || 'orders',
   products: process.env.MONGODB_PRODUCTS_COLLECTION || 'products',
   catalogProducts: process.env.MONGODB_CATALOG_COLLECTION || 'catalog_products',
+  productParts: process.env.MONGODB_PRODUCT_PARTS_COLLECTION || 'productparts',
   customers: process.env.MONGODB_CUSTOMERS_COLLECTION || 'customers',
   employees: process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees',
   attendances: process.env.MONGODB_ATTENDANCE_COLLECTION || 'attendances',
@@ -1904,6 +1905,92 @@ router.delete('/products/:id', async (req, res) => {
   } catch (err) {
     console.error('[erp delete product] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to delete product' });
+  }
+});
+
+// ───────────────────────── PRODUCT PARTS ─────────────────────────
+
+// List product parts
+listRoute('/parts', COL.productParts, { sort: { createdAt: -1 } });
+
+// Create a new product part
+router.post('/parts', async (req, res) => {
+  const b = req.body || {};
+  const partName = String(b.partName || '').trim();
+  if (!partName) return res.status(400).json({ ok: false, error: 'Part name is required' });
+
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const doc = {
+      partName,
+      productId: b.productId ? new ObjectId(b.productId) : null,
+      companyId: b.companyId ? new ObjectId(b.companyId) : null,
+      price: b.price != null && String(b.price).trim() !== '' ? Number(b.price) : null,
+      gst: b.gst != null && String(b.gst).trim() !== '' ? Number(b.gst) : null,
+      totalPrice: b.totalPrice != null && String(b.totalPrice).trim() !== '' ? Number(b.totalPrice) : null,
+      description: String(b.description || '').trim(),
+      status: String(b.status || 'active').trim().toLowerCase(),
+      isActive: (String(b.status || 'active').trim().toLowerCase()) === 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const r = await db.collection(COL.productParts).insertOne(doc);
+    res.status(201).json({ ok: true, row: clean({ _id: r.insertedId, ...doc }) });
+  } catch (err) {
+    console.error('[erp create part] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create part' });
+  }
+});
+
+// Update a product part
+router.patch('/parts/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid part id' });
+
+  const b = req.body || {};
+  const set = {};
+  if (typeof b.partName === 'string') set.partName = b.partName.trim();
+  if (b.productId !== undefined) set.productId = b.productId ? new ObjectId(b.productId) : null;
+  if (b.companyId !== undefined) set.companyId = b.companyId ? new ObjectId(b.companyId) : null;
+  if (b.price !== undefined) set.price = String(b.price).trim() === '' ? null : Number(b.price);
+  if (b.gst !== undefined) set.gst = String(b.gst).trim() === '' ? null : Number(b.gst);
+  if (b.totalPrice !== undefined) set.totalPrice = String(b.totalPrice).trim() === '' ? null : Number(b.totalPrice);
+  if (typeof b.description === 'string') set.description = b.description.trim();
+  if (typeof b.status === 'string') {
+    const status = b.status.trim().toLowerCase();
+    set.status = status;
+    set.isActive = status === 'active';
+  }
+  if (Object.keys(set).length === 0) return res.status(400).json({ ok: false, error: 'Nothing to update' });
+  set.updatedAt = new Date();
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const r = await db.collection(COL.productParts).updateOne({ _id }, { $set: set });
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Part not found' });
+    const doc = await db.collection(COL.productParts).findOne({ _id });
+    res.json({ ok: true, row: clean(doc) });
+  } catch (err) {
+    console.error('[erp patch part] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update part' });
+  }
+});
+
+// Delete a product part
+router.delete('/parts/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid part id' });
+
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.productParts).deleteOne({ _id: new ObjectId(id) });
+    if (!r.deletedCount) return res.status(404).json({ ok: false, error: 'Part not found' });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp delete part] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete part' });
   }
 });
 
