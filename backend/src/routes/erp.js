@@ -13,6 +13,7 @@ const COL = {
   purchaseOrders: process.env.MONGODB_PO_COLLECTION || 'purchaseorders',
   salesOrders: process.env.MONGODB_SO_COLLECTION || 'orders',
   products: process.env.MONGODB_PRODUCTS_COLLECTION || 'products',
+  catalogProducts: process.env.MONGODB_CATALOG_COLLECTION || 'catalog_products',
   customers: process.env.MONGODB_CUSTOMERS_COLLECTION || 'customers',
   employees: process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees',
   attendances: process.env.MONGODB_ATTENDANCE_COLLECTION || 'attendances',
@@ -1807,7 +1808,7 @@ router.patch('/quotations/:id/pdf', async (req, res) => {
 
 listRoute('/purchase-orders', COL.purchaseOrders);
 listRoute('/sales-orders', COL.salesOrders, { sort: { orderDate: -1 } });
-listRoute('/products', COL.products, { sort: { updatedAt: -1 } });
+listRoute('/products', COL.catalogProducts, { sort: { updatedAt: -1 } });
 
 // Create a new product with auto-generated product code
 async function nextProductCode(coll) {
@@ -1817,7 +1818,7 @@ async function nextProductCode(coll) {
   return code;
 }
 
-// Create a product
+// Create a catalog product
 router.post('/products', async (req, res) => {
   const b = req.body || {};
   const productName = String(b.productName || '').trim();
@@ -1825,7 +1826,7 @@ router.post('/products', async (req, res) => {
 
   try {
     const db = await getDb();
-    const coll = db.collection(COL.products);
+    const coll = db.collection(COL.catalogProducts);
     const productCode = String(b.productCode || '').trim() || await nextProductCode(coll);
     const now = new Date();
     const doc = {
@@ -1852,7 +1853,7 @@ router.post('/products', async (req, res) => {
   }
 });
 
-// Update a product
+// Update a catalog product
 router.patch('/products/:id', async (req, res) => {
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid product id' });
@@ -1880,9 +1881,9 @@ router.patch('/products/:id', async (req, res) => {
   try {
     const db = await getDb();
     const _id = new ObjectId(id);
-    const r = await db.collection(COL.products).updateOne({ _id }, { $set: set });
+    const r = await db.collection(COL.catalogProducts).updateOne({ _id }, { $set: set });
     if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Product not found' });
-    const doc = await db.collection(COL.products).findOne({ _id });
+    const doc = await db.collection(COL.catalogProducts).findOne({ _id });
     res.json({ ok: true, row: clean(doc) });
   } catch (err) {
     console.error('[erp patch product] error:', err);
@@ -1890,14 +1891,14 @@ router.patch('/products/:id', async (req, res) => {
   }
 });
 
-// Delete a product
+// Delete a catalog product
 router.delete('/products/:id', async (req, res) => {
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid product id' });
 
   try {
     const db = await getDb();
-    const r = await db.collection(COL.products).deleteOne({ _id: new ObjectId(id) });
+    const r = await db.collection(COL.catalogProducts).deleteOne({ _id: new ObjectId(id) });
     if (!r.deletedCount) return res.status(404).json({ ok: false, error: 'Product not found' });
     res.json({ ok: true, deleted: r.deletedCount });
   } catch (err) {

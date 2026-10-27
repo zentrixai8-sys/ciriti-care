@@ -65,7 +65,6 @@ const loginLimiter = rateLimit({
   max: 5, // limit login attempts to 5 per 15 minutes
   skipSuccessfulRequests: true, // don't count successful requests
   message: 'Too many login attempts, please try again later.',
-  keyGenerator: (req) => req.body?.email || req.ip, // rate limit by email or IP
 });
 
 // Apply general rate limiter to all API routes
