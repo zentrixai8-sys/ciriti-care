@@ -27,6 +27,8 @@ const COL = {
   followUps: process.env.MONGODB_FOLLOW_UPS_COLLECTION || 'followups',
   // Dedicated collection for completed visit records with person details.
   visits: process.env.MONGODB_VISITS_COLLECTION || 'visits',
+  // Broadcast notices for real-time notifications to sales reps.
+  broadcasts: process.env.MONGODB_BROADCASTS_COLLECTION || 'broadcasts',
 };
 
 const MAX = 300;
@@ -501,7 +503,7 @@ router.get('/attendance', async (req, res) => {
 });
 
 // Mark or update attendance for an employee on a given date (Manual / Admin entry -> attendancelogs)
-router.post('/attendance/mark', async (req, res) => {
+router.post('/attendance/manual-mark', async (req, res) => {
   const b = req.body || {};
   const id = String(b.employeeId || '');
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
@@ -1807,6 +1809,103 @@ listRoute('/purchase-orders', COL.purchaseOrders);
 listRoute('/sales-orders', COL.salesOrders, { sort: { orderDate: -1 } });
 listRoute('/products', COL.products, { sort: { updatedAt: -1 } });
 
+// Create a new product with auto-generated product code
+async function nextProductCode(coll) {
+  let code;
+  // eslint-disable-next-line no-await-in-loop
+  do { code = 'PRD' + Math.floor(1000 + Math.random() * 9000); } while (await coll.findOne({ productCode: code }));
+  return code;
+}
+
+// Create a product
+router.post('/products', async (req, res) => {
+  const b = req.body || {};
+  const productName = String(b.productName || '').trim();
+  if (!productName) return res.status(400).json({ ok: false, error: 'Product name is required' });
+
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.products);
+    const productCode = String(b.productCode || '').trim() || await nextProductCode(coll);
+    const now = new Date();
+    const doc = {
+      productCode,
+      productName,
+      companyName: String(b.companyName || '').trim(),
+      category: String(b.category || '').trim(),
+      description: String(b.description || '').trim(),
+      imageUrl: String(b.imageUrl || '').trim(),
+      hsnCode: String(b.hsnCode || '').trim(),
+      unitPrice: b.unitPrice != null && String(b.unitPrice).trim() !== '' ? Number(b.unitPrice) : null,
+      gstRate: b.gstRate != null && String(b.gstRate).trim() !== '' ? Number(b.gstRate) : null,
+      stock: b.stock != null && String(b.stock).trim() !== '' ? Number(b.stock) : null,
+      status: String(b.status || 'active').trim().toLowerCase(),
+      isActive: (String(b.status || 'active').trim().toLowerCase()) === 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const r = await coll.insertOne(doc);
+    res.status(201).json({ ok: true, row: clean({ _id: r.insertedId, ...doc }) });
+  } catch (err) {
+    console.error('[erp create product] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create product' });
+  }
+});
+
+// Update a product
+router.patch('/products/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid product id' });
+
+  const b = req.body || {};
+  const set = {};
+  if (typeof b.productName === 'string') set.productName = b.productName.trim();
+  if (typeof b.productCode === 'string') set.productCode = b.productCode.trim();
+  if (typeof b.companyName === 'string') set.companyName = b.companyName.trim();
+  if (typeof b.category === 'string') set.category = b.category.trim();
+  if (typeof b.description === 'string') set.description = b.description.trim();
+  if (typeof b.imageUrl === 'string') set.imageUrl = b.imageUrl.trim();
+  if (typeof b.hsnCode === 'string') set.hsnCode = b.hsnCode.trim();
+  if (b.unitPrice !== undefined) set.unitPrice = String(b.unitPrice).trim() === '' ? null : Number(b.unitPrice);
+  if (b.gstRate !== undefined) set.gstRate = String(b.gstRate).trim() === '' ? null : Number(b.gstRate);
+  if (b.stock !== undefined) set.stock = String(b.stock).trim() === '' ? null : Number(b.stock);
+  if (typeof b.status === 'string') {
+    const status = b.status.trim().toLowerCase();
+    set.status = status;
+    set.isActive = status === 'active';
+  }
+  if (Object.keys(set).length === 0) return res.status(400).json({ ok: false, error: 'Nothing to update' });
+  set.updatedAt = new Date();
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const r = await db.collection(COL.products).updateOne({ _id }, { $set: set });
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Product not found' });
+    const doc = await db.collection(COL.products).findOne({ _id });
+    res.json({ ok: true, row: clean(doc) });
+  } catch (err) {
+    console.error('[erp patch product] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update product' });
+  }
+});
+
+// Delete a product
+router.delete('/products/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid product id' });
+
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.products).deleteOne({ _id: new ObjectId(id) });
+    if (!r.deletedCount) return res.status(404).json({ ok: false, error: 'Product not found' });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp delete product] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete product' });
+  }
+});
+
 // Dashboard — counts and a few recent enquiries.
 router.get('/dashboard', async (_req, res) => {
   try {
@@ -1838,6 +1937,89 @@ router.get('/dashboard', async (_req, res) => {
   } catch (err) {
     console.error('[erp dashboard] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load dashboard' });
+  }
+});
+
+// ───────────────────────── BROADCAST NOTICES ─────────────────────────
+// Send real-time notifications to all sales reps (shows in notification bell & news bar)
+router.post('/broadcasts', async (req, res) => {
+  try {
+    if (!req.user?.role || req.user.role !== 'admin') {
+      return res.status(403).json({ ok: false, error: 'Only admins can send broadcast notices' });
+    }
+
+    const db = await getDb();
+    const { title, message, type } = req.body;
+
+    if (!title || !message || !['urgent', 'important', 'info'].includes(type)) {
+      return res.status(400).json({ ok: false, error: 'Title, message, and type (urgent/important/info) are required' });
+    }
+
+    const broadcast = {
+      title: String(title).trim(),
+      message: String(message).trim(),
+      type,
+      createdAt: new Date(),
+      createdBy: req.user.id,
+      isActive: true,
+    };
+
+    const result = await db.collection(COL.broadcasts).insertOne(broadcast);
+    res.status(201).json({ ok: true, _id: result.insertedId, broadcast });
+  } catch (err) {
+    console.error('[broadcast create] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to send broadcast' });
+  }
+});
+
+// Get active broadcasts (for news bar ticker & notifications)
+router.get('/broadcasts', async (_req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.broadcasts))) {
+      return res.json({ ok: true, rows: [] });
+    }
+
+    const rows = await db.collection(COL.broadcasts)
+      .find({ isActive: true })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .toArray();
+
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[broadcast list] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load broadcasts' });
+  }
+});
+
+// Dismiss a broadcast (admin only)
+router.patch('/broadcasts/:id', async (req, res) => {
+  try {
+    if (!req.user?.role || req.user.role !== 'admin') {
+      return res.status(403).json({ ok: false, error: 'Only admins can manage broadcasts' });
+    }
+
+    const db = await getDb();
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ ok: false, error: 'Invalid broadcast ID' });
+    }
+
+    const result = await db.collection(COL.broadcasts).updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { isActive: false, dismissedAt: new Date() } }
+    );
+
+    if (!result.matchedCount) {
+      return res.status(404).json({ ok: false, error: 'Broadcast not found' });
+    }
+
+    res.json({ ok: true, message: 'Broadcast dismissed' });
+  } catch (err) {
+    console.error('[broadcast dismiss] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to dismiss broadcast' });
   }
 });
 

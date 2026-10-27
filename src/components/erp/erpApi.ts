@@ -172,7 +172,7 @@ export const erpApi = {
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/checkin', data),
   checkOut: (employeeId: string) => patchJson<{ ok: boolean; outDateTime?: string; totalHours?: string }>('/attendance/checkout', { employeeId }),
   markAttendance: (data: { employeeId: string; date?: string; status?: string; inTime?: string; outTime?: string; inDateTime?: string; outDateTime?: string; totalHours?: string; address?: string; remarks?: string }) =>
-    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/mark', data),
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/attendance/manual-mark', data),
   bulkMarkAttendance: (data: { date?: string; employeeIds: string[]; status?: string; inTime?: string; outTime?: string }) =>
     postJson<{ ok: boolean; count?: number }>('/attendance/bulk', data),
   deleteAttendance: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/attendance/${id}`),
@@ -184,6 +184,11 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/team/${id}`, data),
   createEmployee: (data: { name: string; email: string; password: string; phone?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data),
+  createProduct: (data: { productName: string; productCode?: string; companyName?: string; category?: string; description?: string; imageUrl?: string; hsnCode?: string; unitPrice?: number; gstRate?: number; stock?: number; status?: string }) =>
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/products', data),
+  updateProduct: (id: string, data: Partial<{ productName: string; productCode: string; companyName: string; category: string; description: string; imageUrl: string; hsnCode: string; unitPrice: number; gstRate: number; stock: number; status: string }>) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/products/${id}`, data),
+  deleteProduct: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/products/${id}`),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
   // ── Sales field visits & follow-ups (GPS-tracked; new `salesvisits` collection) ──
   salesVisits: (date?: string, employeeId?: string) => {
@@ -272,6 +277,12 @@ export const erpApi = {
   gpsPing: (data: { mobileNumber?: string; name?: string; latitude: number; longitude: number; address?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/gps-logs/ping', data),
   gpsClear: (source?: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/gps-logs${source ? `?source=${source}` : ''}`),
+  // ── Broadcast Notices (real-time notifications) ──
+  broadcasts: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/broadcasts'),
+  sendBroadcast: (data: { title: string; message: string; type: 'urgent' | 'important' | 'info' }) =>
+    postJson<{ ok: boolean; _id?: string }>('/broadcasts', data),
+  dismissBroadcast: (id: string) =>
+    patchJson<{ ok: boolean; message?: string }>(`/broadcasts/${id}`, {}),
 };
 
 // ── small formatting helpers shared by the pages ──

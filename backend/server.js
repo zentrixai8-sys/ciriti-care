@@ -14,6 +14,14 @@ const PORT = process.env.PORT || 5000;
 
 // ───────────────────────── SECURITY MIDDLEWARE ─────────────────────────
 
+// HTTPS Enforcement — redirect HTTP to HTTPS in production
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production' && req.header('x-forwarded-proto') !== 'https') {
+    return res.redirect(301, `https://${req.header('host')}${req.url}`);
+  }
+  next();
+});
+
 // Security Headers (Helmet) — prevents common attacks
 app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
@@ -23,11 +31,22 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
 
-// Disable XML-RPC processing
+// Disable XML-RPC processing & block common attack vectors
 app.use((req, res, next) => {
-  if (req.path === '/xmlrpc.php' || req.path === '/wp-json' || req.path.includes('wp-')) {
-    return res.status(403).json({ ok: false, error: 'XML-RPC and WordPress endpoints are disabled' });
+  // Block XML-RPC and WordPress endpoints
+  if (req.path === '/xmlrpc.php' || req.path === '/wp-json' || req.path.includes('wp-') ||
+      req.path.includes('.php') || req.path.includes('admin') || req.path.includes('backup')) {
+    return res.status(403).json({ ok: false, error: 'Access denied' });
   }
+
+  // Block dangerous headers/queries
+  const dangerous = ['<script', 'javascript:', 'onerror=', 'onclick=', 'eval(', 'expression('];
+  const fullUrl = req.url + JSON.stringify(req.headers) + JSON.stringify(req.body || {});
+  if (dangerous.some(d => fullUrl.toLowerCase().includes(d))) {
+    console.warn(`⚠️ Blocked potentially malicious request from ${req.ip}: ${req.path}`);
+    return res.status(400).json({ ok: false, error: 'Invalid request' });
+  }
+
   next();
 });
 
