@@ -1930,6 +1930,7 @@ router.post('/parts', async (req, res) => {
       gst: b.gst != null && String(b.gst).trim() !== '' ? Number(b.gst) : null,
       totalPrice: b.totalPrice != null && String(b.totalPrice).trim() !== '' ? Number(b.totalPrice) : null,
       description: String(b.description || '').trim(),
+      imageUrl: String(b.imageUrl || '').trim(),
       status: String(b.status || 'active').trim().toLowerCase(),
       isActive: (String(b.status || 'active').trim().toLowerCase()) === 'active',
       createdAt: now,
@@ -1957,6 +1958,7 @@ router.patch('/parts/:id', async (req, res) => {
   if (b.gst !== undefined) set.gst = String(b.gst).trim() === '' ? null : Number(b.gst);
   if (b.totalPrice !== undefined) set.totalPrice = String(b.totalPrice).trim() === '' ? null : Number(b.totalPrice);
   if (typeof b.description === 'string') set.description = b.description.trim();
+  if (typeof b.imageUrl === 'string') set.imageUrl = b.imageUrl.trim();
   if (typeof b.status === 'string') {
     const status = b.status.trim().toLowerCase();
     set.status = status;

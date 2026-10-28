@@ -264,9 +264,9 @@ export const erpApi = {
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
   products: () => getJson<ListResponse>('/products'),
   parts: () => getJson<ListResponse>('/parts'),
-  createPart: (data: { partName: string; productId?: string; companyId?: string; price?: number; gst?: number; totalPrice?: number; description?: string; status?: string }) =>
+  createPart: (data: { partName: string; productId?: string; companyId?: string; price?: number; gst?: number; totalPrice?: number; description?: string; imageUrl?: string; status?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/parts', data),
-  updatePart: (id: string, data: Partial<{ partName: string; productId: string; companyId: string; price: number; gst: number; totalPrice: number; description: string; status: string }>) =>
+  updatePart: (id: string, data: Partial<{ partName: string; productId: string; companyId: string; price: number; gst: number; totalPrice: number; description: string; imageUrl: string; status: string }>) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/parts/${id}`, data),
   deletePart: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/parts/${id}`),
   // ── Real-time GPS logs & Excel upload (new `gpslogs` collection) ──

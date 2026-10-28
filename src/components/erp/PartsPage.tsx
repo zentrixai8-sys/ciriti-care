@@ -1,7 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { Package, Search, Plus, Eye, Edit2, Trash2, AlertCircle, Loader } from 'lucide-react';
+import { Package, Search, Plus, Eye, Edit2, Trash2, AlertCircle, Loader, Download, Upload } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { erpApi, fmtMoney, fmtDate } from './erpApi';
+import { uploadToCloudinary } from '../../utils/cloudinary';
 
 interface Part {
   _id?: string;
@@ -12,6 +13,7 @@ interface Part {
   gst?: number;
   totalPrice?: number;
   description?: string;
+  imageUrl?: string;
   status?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -26,6 +28,7 @@ export default function PartsPage() {
   const [formModal, setFormModal] = useState<{ open: boolean; initial?: Part }>({ open: false });
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [formLoading, setFormLoading] = useState(false);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const loadParts = useCallback(async () => {
     try {
@@ -88,6 +91,19 @@ export default function PartsPage() {
     }
   };
 
+  const handleImageUpload = async (partId: string, file: File) => {
+    try {
+      setUploadingId(partId);
+      const url = await uploadToCloudinary(file, { folder: 'criticare/parts' });
+      await erpApi.updatePart(partId, { imageUrl: url });
+      await loadParts();
+    } catch (err) {
+      alert('Image upload failed: ' + String(err));
+    } finally {
+      setUploadingId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -103,13 +119,13 @@ export default function PartsPage() {
         <div className="flex items-center gap-3 mb-3">
           <Package className="w-8 h-8 text-sky-600" />
           <div>
-            <h1 className="text-2xl font-bold">Product Parts</h1>
-            <p className="text-sm text-gray-600">Manage spare parts and components with pricing</p>
+            <h1 className="text-2xl font-bold">Product Parts & Components</h1>
+            <p className="text-sm text-gray-600">Premium spare parts inventory with images and pricing</p>
           </div>
         </div>
         <div className="bg-gradient-to-r from-sky-50 to-blue-50 px-4 py-3 rounded-lg border border-sky-200">
           <p className="text-sm font-semibold text-sky-900">
-            {filtered.length} of {rows.length} parts
+            {filtered.length} of {rows.length} parts available
           </p>
         </div>
       </div>
@@ -127,8 +143,8 @@ export default function PartsPage() {
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center gap-4">
-        <div className="flex-1 relative">
+      <div className="flex items-center gap-4 flex-wrap">
+        <div className="flex-1 min-w-64 relative">
           <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
           <input
             type="text"
@@ -147,86 +163,163 @@ export default function PartsPage() {
         </button>
       </div>
 
-      {/* Parts Table */}
-      <motion.div className="border rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b">
-                <th className="px-4 py-3 text-left font-semibold text-gray-700">Part Name</th>
-                <th className="px-4 py-3 text-left font-semibold text-gray-700">Price</th>
-                <th className="px-4 py-3 text-left font-semibold text-gray-700">GST</th>
-                <th className="px-4 py-3 text-left font-semibold text-gray-700">Total Price</th>
-                <th className="px-4 py-3 text-left font-semibold text-gray-700">Status</th>
-                <th className="px-4 py-3 text-right font-semibold text-gray-700">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <AnimatePresence>
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
-                      {rows.length === 0 ? 'No parts yet' : 'No parts match your search'}
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((part) => (
-                    <motion.tr
-                      key={part._id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="border-b hover:bg-gray-50 transition"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-gray-900">{part.partName}</div>
-                        {part.description && <p className="text-xs text-gray-500 mt-1">{part.description.substring(0, 50)}</p>}
-                      </td>
-                      <td className="px-4 py-3 font-medium">{fmtMoney(part.price)}</td>
-                      <td className="px-4 py-3">{part.gst ? `${part.gst}%` : '—'}</td>
-                      <td className="px-4 py-3 font-semibold text-sky-600">{fmtMoney(part.totalPrice)}</td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                          part.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {part.status?.toUpperCase() || 'ACTIVE'}
+      {/* Premium Card Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        <AnimatePresence>
+          {filtered.length === 0 ? (
+            <motion.div className="col-span-full text-center py-12">
+              <Package className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+              <p className="text-gray-500">
+                {rows.length === 0 ? 'No parts yet' : 'No parts match your search'}
+              </p>
+            </motion.div>
+          ) : (
+            filtered.map((part) => (
+              <motion.div
+                key={part._id}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-xl transition overflow-hidden group"
+              >
+                {/* Image Section */}
+                <div className="relative aspect-[4/3] bg-gradient-to-br from-gray-50 to-gray-100 overflow-hidden">
+                  {part.imageUrl ? (
+                    <>
+                      <img
+                        src={part.imageUrl}
+                        alt={part.partName}
+                        className="w-full h-full object-contain p-2"
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition" />
+                    </>
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Package className="w-12 h-12 text-gray-300" />
+                    </div>
+                  )}
+
+                  {/* Upload Button - Visible on Hover */}
+                  <motion.label
+                    initial={{ opacity: 0 }}
+                    whileHover={{ opacity: 1 }}
+                    className="absolute inset-0 flex items-center justify-center bg-black/50 cursor-pointer"
+                  >
+                    <div className="flex flex-col items-center gap-1">
+                      <Upload className="w-6 h-6 text-white" />
+                      <span className="text-xs text-white font-semibold">Upload Image</span>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files?.[0] && part._id) {
+                          handleImageUpload(part._id, e.target.files[0]);
+                        }
+                      }}
+                      disabled={uploadingId === part._id}
+                    />
+                  </motion.label>
+
+                  {uploadingId === part._id && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <Loader className="w-6 h-6 text-white animate-spin" />
+                    </div>
+                  )}
+
+                  {/* Premium Badge */}
+                  {part.price && (
+                    <div className="absolute top-2 right-2 bg-gradient-to-r from-sky-600 to-blue-600 text-white px-2 py-1 rounded-full text-xs font-bold shadow-md">
+                      ⭐ Premium
+                    </div>
+                  )}
+                </div>
+
+                {/* Content Section */}
+                <div className="p-4 space-y-3">
+                  {/* Part Name */}
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-sky-700 font-semibold mb-1">
+                      Component
+                    </p>
+                    <h3 className="font-bold text-gray-900 line-clamp-2 text-sm">
+                      {part.partName}
+                    </h3>
+                  </div>
+
+                  {/* Pricing Section */}
+                  <div className="bg-gradient-to-r from-sky-50 to-blue-50 rounded-lg p-3 space-y-2">
+                    {part.price && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-semibold text-gray-700">Base Price</span>
+                        <span className="text-lg font-bold text-sky-600">{fmtMoney(part.price)}</span>
+                      </div>
+                    )}
+                    {part.gst && (
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="text-gray-600">GST ({part.gst}%)</span>
+                        <span className="text-gray-700 font-semibold">
+                          {fmtMoney((part.price || 0) * (part.gst / 100))}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => setDetailModal({ open: true, row: part })}
-                            className="p-1 hover:bg-blue-50 rounded text-blue-600 transition"
-                            title="View"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setFormModal({ open: true, initial: part })}
-                            className="p-1 hover:bg-green-50 rounded text-green-600 transition"
-                            title="Edit"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteConfirm(part._id || '')}
-                            className="p-1 hover:bg-red-50 rounded text-red-600 transition"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  ))
-                )}
-              </AnimatePresence>
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
+                      </div>
+                    )}
+                    {part.totalPrice && (
+                      <div className="border-t border-sky-200 pt-2 flex justify-between items-center">
+                        <span className="text-xs font-bold text-gray-900">Total Price</span>
+                        <span className="text-xl font-bold text-sky-700">{fmtMoney(part.totalPrice)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Status Badge */}
+                  <div>
+                    <span className={`inline-block px-2 py-1 rounded-full text-xs font-semibold ${
+                      part.status === 'active'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {part.status?.toUpperCase() || 'ACTIVE'}
+                    </span>
+                  </div>
+
+                  {/* Description */}
+                  {part.description && (
+                    <p className="text-xs text-gray-600 line-clamp-2">
+                      {part.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="px-4 py-3 bg-gray-50 border-t grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => setDetailModal({ open: true, row: part })}
+                    className="p-2 hover:bg-blue-100 rounded text-blue-600 transition flex items-center justify-center"
+                    title="View"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setFormModal({ open: true, initial: part })}
+                    className="p-2 hover:bg-green-100 rounded text-green-600 transition flex items-center justify-center"
+                    title="Edit"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeleteConfirm(part._id || '')}
+                    className="p-2 hover:bg-red-100 rounded text-red-600 transition flex items-center justify-center"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </motion.div>
+            ))
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Detail Modal */}
       <AnimatePresence>
@@ -302,53 +395,79 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
         initial={{ scale: 0.9 }}
         animate={{ scale: 1 }}
         exit={{ scale: 0.9 }}
-        className="bg-white rounded-lg max-w-lg w-full shadow-lg"
+        className="bg-white rounded-lg max-w-lg w-full shadow-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-r from-sky-600 to-blue-600 px-6 py-4 text-white">
-          <h2 className="text-xl font-bold">{part.partName}</h2>
-          <p className="text-sm text-blue-100">Part Details</p>
-        </div>
+        {/* Image Header */}
+        {part.imageUrl ? (
+          <div className="h-64 bg-gradient-to-br from-sky-50 to-gray-100 flex items-center justify-center overflow-hidden">
+            <img
+              src={part.imageUrl}
+              alt={part.partName}
+              className="w-full h-full object-contain p-4"
+            />
+          </div>
+        ) : (
+          <div className="h-64 bg-gradient-to-br from-sky-600 to-blue-600 flex items-center justify-center">
+            <Package className="w-24 h-24 text-white/30" />
+          </div>
+        )}
+
+        {/* Content */}
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Price</label>
-            <p className="text-lg font-semibold text-sky-600">{fmtMoney(part.price)}</p>
+            <h2 className="text-2xl font-bold text-gray-900">{part.partName}</h2>
+            <p className="text-sm text-sky-600 font-semibold mt-1">Premium Component</p>
           </div>
-          {part.gst && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">GST</label>
-              <p className="text-base">{part.gst}%</p>
-            </div>
-          )}
-          {part.totalPrice && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Total Price</label>
-              <p className="text-lg font-bold text-sky-700">{fmtMoney(part.totalPrice)}</p>
-            </div>
-          )}
+
+          {/* Pricing */}
+          <div className="bg-gradient-to-r from-sky-50 to-blue-50 rounded-lg p-4 space-y-2">
+            {part.price && (
+              <div className="flex justify-between">
+                <span className="text-gray-700">Base Price</span>
+                <span className="text-lg font-bold text-sky-600">{fmtMoney(part.price)}</span>
+              </div>
+            )}
+            {part.gst && (
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">GST ({part.gst}%)</span>
+                <span>{fmtMoney((part.price || 0) * (part.gst / 100))}</span>
+              </div>
+            )}
+            {part.totalPrice && (
+              <div className="border-t border-sky-200 pt-2 flex justify-between">
+                <span className="font-bold text-gray-900">Total Price</span>
+                <span className="text-xl font-bold text-sky-700">{fmtMoney(part.totalPrice)}</span>
+              </div>
+            )}
+          </div>
+
           {part.description && (
             <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1">Description</label>
               <p className="text-sm text-gray-700">{part.description}</p>
             </div>
           )}
+
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Status</label>
-            <p className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
               part.status === 'active'
                 ? 'bg-green-100 text-green-800'
                 : 'bg-gray-100 text-gray-800'
             }`}>
               {part.status?.toUpperCase() || 'ACTIVE'}
-            </p>
+            </span>
           </div>
+
           {part.createdAt && (
             <div className="text-xs text-gray-500 pt-2 border-t">
               Created: {fmtDate(part.createdAt)}
             </div>
           )}
         </div>
-        <div className="px-6 py-4 bg-gray-50 rounded-b-lg text-right">
+
+        <div className="px-6 py-4 bg-gray-50 border-t text-right">
           <button
             onClick={onClose}
             className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition"
