@@ -1,8 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { Package, Search, Plus, Eye, Edit2, Trash2, AlertCircle, Loader, Upload, TrendingUp } from 'lucide-react';
+import { Package, Search, Plus, Eye, Edit2, Trash2, AlertCircle, Loader, Upload, Grid3x3, List, X, IndianRupee } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { erpApi, fmtMoney, fmtDate } from './erpApi';
 import { uploadToCloudinary } from '../../utils/cloudinary';
+import { CustomSelect } from './CustomSelect';
 
 interface Part {
   _id?: string;
@@ -19,11 +20,15 @@ interface Part {
   updatedAt?: string;
 }
 
+const lbl = 'mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500';
+const fld = 'w-full rounded-xl bg-white/60 px-3 py-2.5 text-sm text-slate-700 ring-1 ring-white/80 backdrop-blur-sm outline-none transition-all placeholder:text-slate-400 focus:bg-white/80 focus:ring-2 focus:ring-[#2b2b2b]';
+
 export default function PartsPage() {
   const [rows, setRows] = useState<Part[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [detailModal, setDetailModal] = useState<{ open: boolean; row?: Part }>({ open: false });
   const [formModal, setFormModal] = useState<{ open: boolean; initial?: Part }>({ open: false });
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -107,66 +112,82 @@ export default function PartsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-indigo-500" />
+        <Loader className="w-8 h-8 animate-spin text-[#2b2b2b]" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-400 via-indigo-300 to-purple-500 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-white rounded-lg">
-                <Package className="w-6 h-6 text-indigo-600" />
-              </div>
-              <div>
-                <h1 className="text-4xl font-black text-white">Parts Inventory</h1>
-                <p className="text-indigo-100 text-sm mt-1">{filtered.length} of {rows.length} items available</p>
-              </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-y-4 mb-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="shrink-0 p-2 bg-white/60 rounded-lg ring-1 ring-white/80">
+              <Package className="w-6 h-6 text-[#2b2b2b]" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1f1f1f]">Parts Inventory</h1>
+              <p className="text-slate-500 text-sm mt-1">{filtered.length} of {rows.length} items available</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex gap-1 bg-white/60 ring-1 ring-white/80 rounded-full p-1">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`p-2.5 rounded-full transition-all ${viewMode === 'grid' ? 'bg-[#2b2b2b] text-white' : 'text-slate-600 hover:text-[#2b2b2b]'}`}
+              >
+                <Grid3x3 className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                className={`p-2.5 rounded-full transition-all ${viewMode === 'table' ? 'bg-[#2b2b2b] text-white' : 'text-slate-600 hover:text-[#2b2b2b]'}`}
+              >
+                <List className="w-5 h-5" />
+              </button>
             </div>
             <button
               onClick={() => setFormModal({ open: true })}
-              className="bg-white hover:bg-gray-50 text-indigo-600 px-6 py-3 rounded-full flex items-center gap-2 font-bold transition shadow-lg hover:shadow-xl"
+              className="bg-[#2b2b2b] hover:bg-black text-white px-4 sm:px-5 py-2.5 rounded-full flex shrink-0 items-center gap-2 font-medium transition"
             >
-              <Plus className="w-5 h-5" />
-              Add Part
+              <Plus className="w-5 h-5 shrink-0" />
+              <span className="whitespace-nowrap">Add Part</span>
             </button>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-4 top-3.5 w-5 h-5 text-indigo-300" />
-            <input
-              type="text"
-              placeholder="Search parts..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-6 py-3 bg-white/95 backdrop-blur text-gray-800 placeholder-indigo-300 rounded-2xl focus:ring-2 focus:ring-white focus:outline-none shadow-lg"
-            />
           </div>
         </div>
 
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-red-100 border border-red-300 text-red-700 px-6 py-4 rounded-2xl mb-6 flex items-start gap-3"
-          >
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <p className="text-sm font-semibold">{error}</p>
-          </motion.div>
-        )}
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-4 top-3.5 w-5 h-5 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search parts..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-12 pr-6 py-3 bg-white/60 ring-1 ring-white/80 text-slate-900 placeholder-slate-400 rounded-2xl focus:ring-2 focus:ring-[#2b2b2b] focus:outline-none"
+          />
+        </div>
+      </div>
 
-        {/* Parts Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-red-100 border border-red-300 text-red-700 px-6 py-4 rounded-2xl flex items-start gap-3"
+        >
+          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <p className="text-sm font-semibold">{error}</p>
+        </motion.div>
+      )}
+
+      {/* Grid View */}
+      {viewMode === 'grid' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           <AnimatePresence>
             {filtered.length === 0 ? (
               <motion.div className="col-span-full text-center py-20">
-                <Package className="w-20 h-20 text-white/40 mx-auto mb-4" />
-                <p className="text-white/60 text-lg font-semibold">
+                <Package className="w-20 h-20 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-500 text-lg font-medium">
                   {rows.length === 0 ? 'No parts found' : 'No matches for your search'}
                 </p>
               </motion.div>
@@ -178,22 +199,21 @@ export default function PartsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
                   exit={{ opacity: 0, y: 20 }}
-                  className="bg-white rounded-3xl shadow-xl hover:shadow-2xl transition overflow-hidden group"
+                  className="bg-white/60 ring-1 ring-white/80 rounded-2xl overflow-hidden hover:ring-[#f6d55c]/50 transition group"
                 >
                   {/* Image Section */}
-                  <div className="relative aspect-square bg-gradient-to-br from-indigo-50 to-purple-50 overflow-hidden">
+                  <div className="relative aspect-square bg-slate-50 overflow-hidden">
                     {part.imageUrl ? (
                       <>
                         <img
                           src={part.imageUrl}
                           alt={part.partName}
-                          className="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
                         />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition" />
                       </>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
-                        <Package className="w-16 h-16 text-indigo-200" />
+                        <Package className="w-12 h-12 text-slate-300" />
                       </div>
                     )}
 
@@ -203,9 +223,9 @@ export default function PartsPage() {
                       whileHover={{ opacity: 1 }}
                       className="absolute inset-0 flex items-center justify-center bg-black/60 cursor-pointer"
                     >
-                      <div className="flex flex-col items-center gap-2">
-                        <Upload className="w-6 h-6 text-white" />
-                        <span className="text-xs text-white font-bold">Upload</span>
+                      <div className="flex flex-col items-center gap-1">
+                        <Upload className="w-5 h-5 text-white" />
+                        <span className="text-[10px] text-white font-medium">Upload</span>
                       </div>
                       <input
                         type="file"
@@ -222,17 +242,17 @@ export default function PartsPage() {
 
                     {uploadingId === part._id && (
                       <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                        <Loader className="w-6 h-6 text-indigo-600 animate-spin" />
+                        <Loader className="w-6 h-6 text-[#2b2b2b] animate-spin" />
                       </div>
                     )}
 
                     {/* Status Badge */}
                     {part.status && (
-                      <div className="absolute top-3 right-3">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
+                      <div className="absolute top-2 right-2">
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-medium ${
                           part.status === 'active'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-700'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200 text-slate-700'
                         }`}>
                           {part.status === 'active' ? '✓ Active' : 'Inactive'}
                         </span>
@@ -241,56 +261,44 @@ export default function PartsPage() {
                   </div>
 
                   {/* Content Section */}
-                  <div className="p-5 space-y-4">
-                    {/* Part Name */}
-                    <h3 className="font-black text-gray-900 text-base line-clamp-2 group-hover:text-indigo-600 transition">
+                  <div className="p-3.5 space-y-3">
+                    <h3 className="font-medium text-slate-900 text-sm line-clamp-2">
                       {part.partName}
                     </h3>
 
-                    {/* Price Section */}
                     {part.totalPrice && (
-                      <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-3 border-2 border-indigo-100">
-                        <div className="text-xs text-indigo-600 font-bold mb-1">PRICE</div>
-                        <div className="text-2xl font-black text-indigo-600">
+                      <div className="bg-[#f6d55c]/10 rounded-xl p-2.5 border border-[#f6d55c]/20">
+                        <div className="text-[10px] text-slate-600 font-semibold mb-0.5">PRICE</div>
+                        <div className="text-lg font-bold text-[#2b2b2b]">
                           {fmtMoney(part.totalPrice)}
                         </div>
                         {part.gst && (
-                          <div className="text-xs text-indigo-500 mt-1">
+                          <div className="text-[10px] text-slate-500 mt-0.5">
                             incl. {part.gst}% GST
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Description */}
-                    {part.description && (
-                      <p className="text-xs text-gray-600 line-clamp-2">
-                        {part.description}
-                      </p>
-                    )}
-
                     {/* Action Buttons */}
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t">
+                    <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-200">
                       <button
                         onClick={() => setDetailModal({ open: true, row: part })}
-                        className="p-2.5 hover:bg-blue-50 rounded-xl text-blue-600 transition font-bold text-xs flex items-center justify-center gap-1"
+                        className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition text-xs flex items-center justify-center gap-1"
                       >
-                        <Eye className="w-4 h-4" />
-                        View
+                        <Eye className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => setFormModal({ open: true, initial: part })}
-                        className="p-2.5 hover:bg-green-50 rounded-xl text-green-600 transition font-bold text-xs flex items-center justify-center gap-1"
+                        className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition text-xs flex items-center justify-center gap-1"
                       >
-                        <Edit2 className="w-4 h-4" />
-                        Edit
+                        <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => setDeleteConfirm(part._id || '')}
-                        className="p-2.5 hover:bg-red-50 rounded-xl text-red-600 transition font-bold text-xs flex items-center justify-center gap-1"
+                        className="p-2 hover:bg-red-50 rounded-lg text-red-600 transition text-xs flex items-center justify-center gap-1"
                       >
-                        <Trash2 className="w-4 h-4" />
-                        Delete
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -299,7 +307,103 @@ export default function PartsPage() {
             )}
           </AnimatePresence>
         </div>
-      </div>
+      )}
+
+      {/* Table View */}
+      {viewMode === 'table' && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="bg-white/60 ring-1 ring-white/80 rounded-2xl overflow-hidden"
+        >
+          <div className="overflow-x-auto">
+            {/* min-width keeps columns readable on phones — the wrapper scrolls instead of cramming */}
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/40">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Image</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Part Name</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Base Price</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Total Price</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">GST</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Status</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                      {rows.length === 0 ? 'No parts found' : 'No matches for your search'}
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((part) => (
+                    <motion.tr
+                      key={part._id}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="border-b border-slate-100 hover:bg-slate-50/40 transition"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden">
+                          {part.imageUrl ? (
+                            <img src={part.imageUrl} alt={part.partName} className="h-full w-full object-contain" />
+                          ) : (
+                            <Package className="w-5 h-5 text-slate-300" />
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div>
+                          <p className="font-medium text-slate-900">{part.partName}</p>
+                          {part.description && <p className="text-[11px] text-slate-500 line-clamp-1">{part.description}</p>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 font-medium">{fmtMoney(part.price || 0)}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-[#2b2b2b]">{fmtMoney(part.totalPrice || 0)}</div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">{part.gst || 0}%</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-medium ${
+                          part.status === 'active'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {part.status === 'active' ? '✓ Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => setDetailModal({ open: true, row: part })}
+                            className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setFormModal({ open: true, initial: part })}
+                            className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirm(part._id || '')}
+                            className="p-1.5 hover:bg-red-100 rounded-lg text-red-600 transition"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </motion.div>
+      )}
 
       {/* Detail Modal */}
       <AnimatePresence>
@@ -337,21 +441,21 @@ export default function PartsPage() {
               initial={{ scale: 0.9 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.9 }}
-              className="bg-white rounded-3xl p-8 max-w-sm shadow-2xl"
+              className="bg-white rounded-2xl p-8 max-w-sm shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-xl font-black text-gray-900 mb-2">Delete this part?</h3>
-              <p className="text-gray-600 mb-6 text-sm">This action cannot be undone.</p>
+              <h3 className="text-xl font-bold text-slate-900 mb-2">Delete this part?</h3>
+              <p className="text-slate-600 mb-6 text-sm">This action cannot be undone.</p>
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setDeleteConfirm(null)}
-                  className="px-6 py-2.5 border-2 border-gray-300 rounded-xl hover:bg-gray-50 transition font-bold text-sm"
+                  className="px-6 py-2.5 border-2 border-slate-300 rounded-lg hover:bg-slate-50 transition font-medium text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => handleDelete(deleteConfirm)}
-                  className="px-6 py-2.5 bg-red-500 text-white rounded-xl hover:bg-red-600 transition font-bold text-sm"
+                  className="px-6 py-2.5 bg-red-500 text-white rounded-lg hover:bg-red-600 transition font-medium text-sm"
                 >
                   Delete
                 </button>
@@ -377,33 +481,33 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
         initial={{ scale: 0.9 }}
         animate={{ scale: 1 }}
         exit={{ scale: 0.9 }}
-        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden"
+        className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image Section */}
-        <div className="h-80 bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center overflow-hidden">
+        <div className="h-80 bg-slate-50 flex items-center justify-center overflow-hidden">
           {part.imageUrl ? (
             <img
               src={part.imageUrl}
               alt={part.partName}
-              className="w-full h-full object-contain p-8"
+              className="w-full h-full object-contain p-6"
             />
           ) : (
-            <Package className="w-32 h-32 text-indigo-200" />
+            <Package className="w-32 h-32 text-slate-300" />
           )}
         </div>
 
         {/* Content */}
-        <div className="p-8 space-y-6">
+        <div className="p-6 space-y-6">
           <div>
-            <h2 className="text-3xl font-black text-gray-900">{part.partName}</h2>
+            <h2 className="text-3xl font-light text-slate-900">{part.partName}</h2>
           </div>
 
           {/* Pricing */}
           {part.totalPrice && (
-            <div className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-2xl p-6">
-              <div className="text-sm font-bold opacity-90">TOTAL PRICE</div>
-              <div className="text-4xl font-black mt-2">{fmtMoney(part.totalPrice)}</div>
+            <div className="bg-gradient-to-br from-[#2b2b2b] to-black text-white rounded-xl p-6">
+              <div className="text-sm font-semibold opacity-90">TOTAL PRICE</div>
+              <div className="text-4xl font-light mt-2">{fmtMoney(part.totalPrice)}</div>
               {part.price && (
                 <div className="text-sm opacity-80 mt-3">
                   Base: {fmtMoney(part.price)} {part.gst && `+ ${part.gst}% GST`}
@@ -414,32 +518,32 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
 
           {part.description && (
             <div>
-              <label className="block text-xs font-black text-gray-700 mb-2 uppercase">Description</label>
-              <p className="text-sm text-gray-700">{part.description}</p>
+              <label className="block text-xs font-semibold text-slate-700 mb-2 uppercase">Description</label>
+              <p className="text-sm text-slate-700">{part.description}</p>
             </div>
           )}
 
           {part.status && (
-            <span className={`inline-block px-4 py-2 rounded-full text-xs font-bold ${
+            <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
               part.status === 'active'
-                ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-700'
+                ? 'bg-emerald-100 text-emerald-700'
+                : 'bg-slate-200 text-slate-700'
             }`}>
               {part.status === 'active' ? '✓ Active' : 'Inactive'}
             </span>
           )}
 
           {part.createdAt && (
-            <div className="text-xs text-gray-500 pt-4 border-t">
+            <div className="text-xs text-slate-500 pt-4 border-t border-slate-200">
               Added: {fmtDate(part.createdAt)}
             </div>
           )}
         </div>
 
-        <div className="px-8 py-4 bg-gray-50 border-t text-right">
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-right">
           <button
             onClick={onClose}
-            className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-bold"
+            className="px-6 py-2.5 bg-[#2b2b2b] text-white rounded-lg hover:bg-black transition font-medium"
           >
             Close
           </button>
@@ -472,102 +576,133 @@ function PartFormModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-40 p-4"
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-40 p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.9 }}
-        animate={{ scale: 1 }}
-        exit={{ scale: 0.9 }}
-        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl"
+        initial={{ scale: 0.96, y: 16 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.96, y: 16 }}
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-8 py-6 text-white">
-          <h2 className="text-2xl font-black">{initial ? 'Edit Part' : 'Add New Part'}</h2>
-        </div>
-        <form onSubmit={handleSubmit} className="p-8 space-y-5">
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Part Name *</label>
-            <input
-              type="text"
-              value={form.partName || ''}
-              onChange={(e) => setForm({ ...form, partName: e.target.value })}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              required
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Price</label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.price || ''}
-                onChange={(e) => setForm({ ...form, price: e.target.value ? Number(e.target.value) : undefined })}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"
-              />
+        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+          <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#f6d55c]/20 blur-3xl" />
+          <div className="relative flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b] shadow-lg">
+              <Package className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold leading-tight">{initial ? 'Edit Part' : 'Add New Part'}</h2>
+              <p className="mt-0.5 text-xs text-white/60">Spare part details and pricing</p>
             </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">GST (%)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.gst || ''}
-                onChange={(e) => setForm({ ...form, gst: e.target.value ? Number(e.target.value) : undefined })}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Total Price</label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.totalPrice || ''}
-              onChange={(e) => setForm({ ...form, totalPrice: e.target.value ? Number(e.target.value) : undefined })}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Description</label>
-            <textarea
-              value={form.description || ''}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"
-              rows={3}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Status</label>
-            <select
-              value={form.status || 'active'}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500"
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-white/70 transition-colors hover:bg-white/15 hover:text-white"
             >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
+            <div>
+              <label className={lbl}>Part Name <span className="text-rose-500">*</span></label>
+              <input
+                type="text"
+                value={form.partName || ''}
+                onChange={(e) => setForm({ ...form, partName: e.target.value })}
+                placeholder="e.g. Volux Hall Sensor"
+                className={fld}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={lbl}>Price</label>
+                <div className="relative">
+                  <IndianRupee className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.price ?? ''}
+                    onChange={(e) => setForm({ ...form, price: e.target.value ? Number(e.target.value) : undefined })}
+                    placeholder="0.00"
+                    className={`${fld} pl-8`}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={lbl}>GST (%)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.gst ?? ''}
+                  onChange={(e) => setForm({ ...form, gst: e.target.value ? Number(e.target.value) : undefined })}
+                  placeholder="18"
+                  className={fld}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={lbl}>Total Price</label>
+              <div className="relative">
+                <IndianRupee className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.totalPrice ?? ''}
+                  onChange={(e) => setForm({ ...form, totalPrice: e.target.value ? Number(e.target.value) : undefined })}
+                  placeholder="0.00"
+                  className={`${fld} pl-8`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={lbl}>Description</label>
+              <textarea
+                value={form.description || ''}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Optional notes about this part…"
+                className={`${fld} resize-none`}
+                rows={3}
+              />
+            </div>
+
+            <div>
+              <label className={lbl}>Status</label>
+              <CustomSelect
+                value={form.status || 'active'}
+                onChange={(val) => setForm({ ...form, status: val })}
+                options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]}
+              />
+            </div>
+          </div>
+
+          <div className="flex shrink-0 justify-end gap-3 border-t border-white/80 bg-white/40 px-6 py-4 backdrop-blur-sm">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-white/60 px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white disabled:opacity-50"
+              disabled={loading}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 transition-all hover:bg-black disabled:opacity-50"
+              disabled={loading || !form.partName}
+            >
+              {loading && <Loader className="h-4 w-4 animate-spin" />}
+              {loading ? 'Saving…' : initial ? 'Update Part' : 'Save Part'}
+            </button>
           </div>
         </form>
-        <div className="px-8 py-4 bg-gray-50 rounded-b-3xl flex gap-3 justify-end border-t">
-          <button
-            onClick={onClose}
-            className="px-6 py-2.5 border-2 border-gray-300 rounded-xl hover:bg-gray-100 transition font-bold"
-            disabled={loading}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              handleSubmit(e as any);
-            }}
-            className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-bold disabled:opacity-50"
-            disabled={loading || !form.partName}
-          >
-            {loading ? 'Saving...' : 'Save'}
-          </button>
-        </div>
       </motion.div>
     </motion.div>
   );

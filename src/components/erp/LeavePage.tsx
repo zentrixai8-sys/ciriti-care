@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const LEAVE_TYPES = ['Casual', 'Sick', 'Earned', 'Unpaid', 'Other'];
@@ -61,15 +62,12 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void
           {admin && (
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Employee</label>
-              <select value={forEmp} onChange={(e) => setForEmp(e.target.value)} className={fld}>
-                <option value="">Select employee</option>
-                {employees.map((e) => <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` (${e.empCode})` : ''}</option>)}
-              </select>
+              <CustomSelect value={forEmp} onChange={setForEmp} options={[{ value: '', label: 'Select employee' }, ...employees.map((e) => ({ value: e._id, label: `${e.name}${e.empCode ? ` (${e.empCode})` : ''}` }))]} />
             </div>
           )}
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Leave type</label>
-            <select value={type} onChange={(e) => setType(e.target.value)} className={fld}>{LEAVE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            <CustomSelect value={type} onChange={setType} options={LEAVE_TYPES.map((t) => ({ value: t, label: t }))} />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Duration</label>
@@ -85,10 +83,7 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void
               <div><label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Date</label><input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={fld} /></div>
               <div>
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Session</label>
-                <select value={session} onChange={(e) => setSession(e.target.value)} className={fld}>
-                  <option>First Half</option>
-                  <option>Second Half</option>
-                </select>
+                <CustomSelect value={session} onChange={setSession} options={[{ value: 'First Half', label: 'First Half' }, { value: 'Second Half', label: 'Second Half' }]} />
               </div>
             </div>
           ) : (
@@ -136,7 +131,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
   };
 
   // ── admin: view toggle + filters ──
-  const [view, setView] = useState<'grid' | 'table'>('grid');
+  const [view, setView] = useState<'grid' | 'table'>('table');
   const [q, setQ] = useState('');
   const [fStatus, setFStatus] = useState('all');
   const [fType, setFType] = useState('all');
@@ -190,7 +185,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       {admin && (
         <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600"><Filter className="h-4 w-4" /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-50 text-[#2b2b2b]"><Filter className="h-4 w-4" /></span>
             <span className="text-sm font-bold text-slate-700">Filters</span>
             <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -198,24 +193,12 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white" />
             </div>
             <span className="ml-auto text-xs text-slate-500">{shown.length} of {rows.length}</span>
-            {filtersOn && <button onClick={clearFilters} className="text-xs font-semibold text-cyan-700 hover:text-cyan-600">Clear</button>}
+            {filtersOn && <button onClick={clearFilters} className="text-xs font-semibold text-cyan-700 hover:text-[#2b2b2b]">Clear</button>}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={sel}>
-              <option value="all">All status</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
-            <select value={fType} onChange={(e) => setFType(e.target.value)} className={sel}>
-              <option value="all">All types</option>
-              {LEAVE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <select value={fDuration} onChange={(e) => setFDuration(e.target.value)} className={sel}>
-              <option value="all">Full &amp; half day</option>
-              <option value="full">Full day</option>
-              <option value="half">Half day</option>
-            </select>
+            <CustomSelect value={fStatus} onChange={setFStatus} options={[{ value: 'all', label: 'All status' }, { value: 'pending', label: 'Pending' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }]} />
+            <CustomSelect value={fType} onChange={setFType} options={[{ value: 'all', label: 'All types' }, ...LEAVE_TYPES.map((t) => ({ value: t, label: t }))]} />
+            <CustomSelect value={fDuration} onChange={setFDuration} options={[{ value: 'all', label: 'Full & half day' }, { value: 'full', label: 'Full day' }, { value: 'half', label: 'Half day' }]} />
             <input type="date" value={fFrom} max={fTo || undefined} onChange={(e) => setFFrom(e.target.value)} title="From date" className={sel} />
             <input type="date" value={fTo} min={fFrom || undefined} onChange={(e) => setFTo(e.target.value)} title="To date" className={sel} />
           </div>

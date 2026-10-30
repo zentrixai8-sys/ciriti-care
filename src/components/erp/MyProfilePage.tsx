@@ -37,13 +37,17 @@ const StatTile: React.FC<Stat & { i: number }> = ({ label, value, hint, icon: Ic
   const still = useReducedMotion();
   return (
     <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 * i, ease: EASE }}
-      className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm text-slate-500">{label}</span>
-        <Icon className={`h-5 w-5 shrink-0 ${tone}`} />
+      className="group rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</span>
+          <div className={`mt-1.5 truncate text-4xl font-light tracking-tight ${valueTone === 'text-slate-900' ? 'text-[#1f1f1f]' : valueTone}`}>{value}</div>
+          <div className="mt-1 text-xs text-slate-500">{hint}</div>
+        </div>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110">
+          <Icon className="h-6 w-6" />
+        </span>
       </div>
-      <div className={`mt-2 text-2xl font-black tracking-tight sm:text-[26px] ${valueTone}`}>{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{hint}</div>
     </motion.div>
   );
 };
@@ -145,7 +149,7 @@ export const MyProfilePage: React.FC<{
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
         className="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-5 shadow-sm sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-200/50 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-indigo-100/70 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-slate-100/70 blur-3xl" />
 
         <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start">
           {/* photo */}

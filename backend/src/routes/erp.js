@@ -31,6 +31,10 @@ const COL = {
   visits: process.env.MONGODB_VISITS_COLLECTION || 'visits',
   // Broadcast notices for real-time notifications to sales reps.
   broadcasts: process.env.MONGODB_BROADCASTS_COLLECTION || 'broadcasts',
+  // Dedicated collection for tax invoices / bills. Created on first insert only.
+  billings: process.env.MONGODB_BILLINGS_COLLECTION || 'billings',
+  // Seller details printed on every tax invoice (single document).
+  companySettings: process.env.MONGODB_COMPANY_SETTINGS_COLLECTION || 'companysettings',
 };
 
 const MAX = 300;
@@ -187,7 +191,7 @@ router.get('/customers', async (req, res) => {
       : {};
     const rows = await db.collection(COL.customers).find(filter).limit(20).toArray();
     res.json({ ok: true, rows: rows.map((c) => ({
-      _id: c._id, name: c.hospitalName || c.fullName || 'Unnamed', city: c.city || '', mobile: c.mobile || '',
+      _id: c._id, name: c.hospitalName || c.fullName || 'Unnamed', city: c.city || '', mobile: c.mobile != null ? String(c.mobile) : '',
     })) });
   } catch (err) {
     console.error('[erp customers] error:', err);
@@ -225,6 +229,148 @@ router.post('/customers', async (req, res) => {
   } catch (err) {
     console.error('[erp create customer] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to add customer' });
+  }
+});
+
+// ───────────────────────── CUSTOMER DIRECTORY ─────────────────────────
+// Full CRUD for the Customers module. `GET /customers` above stays untouched —
+// it is the lightweight picker the quotation form depends on.
+
+const CUSTOMER_FIELDS = ['city', 'state', 'district', 'address', 'pincode', 'mobile', 'email', 'gstin', 'contactPerson'];
+
+const shapeCustomer = (c) => ({
+  _id: c._id,
+  name: c.hospitalName || c.fullName || 'Unnamed',
+  hospitalName: c.hospitalName || '',
+  fullName: c.fullName || '',
+  city: c.city || '',
+  state: c.state || '',
+  district: c.district || '',
+  address: c.address || '',
+  // Most rows store these as numbers in Mongo; the API contract says string.
+  pincode: c.pincode != null ? String(c.pincode) : '',
+  mobile: c.mobile != null ? String(c.mobile) : '',
+  email: c.email || '',
+  gstin: c.gstin || '',
+  contactPerson: c.contactPerson || '',
+  status: c.status || 'active',
+  isApproved: c.isApproved !== false,
+  createdAt: c.createdAt || null,
+});
+
+router.get('/customers-list', async (req, res) => {
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.customers);
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    const q = String(req.query.q || '').trim();
+    const city = String(req.query.city || '').trim();
+    const status = String(req.query.status || '').trim();
+
+    const filter = {};
+    if (status && status !== 'all') filter.status = status;
+    if (city && city !== 'all') filter.city = city;
+    if (q) {
+      const rx = { $regex: q, $options: 'i' };
+      filter.$or = [
+        { hospitalName: rx }, { fullName: rx }, { city: rx },
+        { mobile: rx }, { email: rx }, { district: rx },
+      ];
+    }
+
+    const [rows, total, cities] = await Promise.all([
+      coll.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+      coll.countDocuments(filter),
+      coll.distinct('city', { city: { $nin: [null, ''] } }),
+    ]);
+
+    const active = await coll.countDocuments({ ...filter, status: 'active' });
+
+    res.json({
+      ok: true,
+      rows: rows.map(shapeCustomer),
+      total,
+      page,
+      pages: Math.ceil(total / limit),
+      cities: cities.filter(Boolean).sort(),
+      stats: { total, active, inactive: total - active },
+    });
+  } catch (err) {
+    console.error('[erp customers-list] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load customers' });
+  }
+});
+
+router.patch('/customers/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid customer id' });
+
+  const b = req.body || {};
+  const $set = { updatedAt: new Date() };
+  // The directory shows one name; both legacy fields are kept in step.
+  if (typeof b.name === 'string' && b.name.trim()) {
+    $set.hospitalName = b.name.trim();
+    $set.fullName = b.name.trim();
+  }
+  for (const k of CUSTOMER_FIELDS) if (b[k] != null) $set[k] = String(b[k]).trim();
+  if (typeof b.status === 'string') $set.status = b.status.trim();
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const r = await db.collection(COL.customers).updateOne({ _id }, { $set });
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Customer not found' });
+    res.json({ ok: true, row: shapeCustomer(await db.collection(COL.customers).findOne({ _id })) });
+  } catch (err) {
+    console.error('[erp patch customer] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update customer' });
+  }
+});
+
+// Quotations and invoices reference customers by id, so a delete that would
+// orphan them is refused unless the caller explicitly confirms with ?force=true.
+router.delete('/customers/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid customer id' });
+
+  const force = String(req.query.force || '') === 'true';
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+
+    const existing = await db.collection(COL.customers).findOne({ _id });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Customer not found' });
+
+    const countLinked = async (name, field) =>
+      (await collectionExists(db, name))
+        ? db.collection(name).countDocuments({ $or: [{ [field]: _id }, { [field]: id }] })
+        : 0;
+
+    const [quotations, billings] = await Promise.all([
+      countLinked(COL.quotations, 'customer.customerId'),
+      countLinked(COL.billings, 'buyer.customerId'),
+    ]);
+    const linked = { quotations, billings };
+    const totalLinked = quotations + billings;
+
+    if (totalLinked > 0 && !force) {
+      return res.status(409).json({
+        ok: false,
+        error: 'Customer has linked records',
+        linked,
+        totalLinked,
+        hint: 'Retry with ?force=true to delete anyway, or set the customer to inactive instead.',
+      });
+    }
+
+    await db.collection(COL.customers).deleteOne({ _id });
+    res.json({ ok: true, deleted: 1, linked, totalLinked });
+  } catch (err) {
+    console.error('[erp delete customer] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete customer' });
   }
 });
 
@@ -358,6 +504,55 @@ router.patch('/team/:id', async (req, res) => {
   } catch (err) {
     console.error('[erp patch team] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to update employee' });
+  }
+});
+
+// Remove an employee. Attendance, leaves and field visits all reference the
+// employee by id, so a delete that would orphan them is refused unless the
+// caller explicitly confirms with ?force=true.
+router.delete('/team/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+
+  const force = String(req.query.force || '') === 'true';
+
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+
+    const employee = await db.collection(COL.employees).findOne({ _id });
+    if (!employee) return res.status(404).json({ ok: false, error: 'Employee not found' });
+
+    const countLinked = async (name, field) =>
+      (await collectionExists(db, name))
+        ? db.collection(name).countDocuments({ $or: [{ [field]: _id }, { [field]: id }] })
+        : 0;
+
+    const [attendance, leaves, visits, followUps, quotations] = await Promise.all([
+      countLinked(COL.attendances, 'employeeId'),
+      countLinked(COL.leaves, 'employeeId'),
+      countLinked(COL.salesVisits, 'employeeId'),
+      countLinked(COL.followUps, 'employeeId'),
+      countLinked(COL.quotations, 'employeeId'),
+    ]);
+    const linked = { attendance, leaves, visits, followUps, quotations };
+    const totalLinked = Object.values(linked).reduce((s, n) => s + n, 0);
+
+    if (totalLinked > 0 && !force) {
+      return res.status(409).json({
+        ok: false,
+        error: 'Employee has linked records',
+        linked,
+        totalLinked,
+        hint: 'Retry with ?force=true to delete anyway, or set the employee to inactive instead.',
+      });
+    }
+
+    await db.collection(COL.employees).deleteOne({ _id });
+    res.json({ ok: true, deleted: 1, linked, totalLinked });
+  } catch (err) {
+    console.error('[erp delete team] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete employee' });
   }
 });
 
@@ -1683,7 +1878,8 @@ router.get('/products-list', async (req, res) => {
           { hsnCode: { $regex: q, $options: 'i' } },
         ] }
       : {};
-    const rows = await db.collection(COL.products).find(filter).limit(20).toArray();
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    const rows = await db.collection(COL.products).find(filter).sort({ productName: 1 }).limit(limit).toArray();
     res.json({ ok: true, rows: rows.map((p) => ({
       _id: p._id, productName: p.productName || '', hsnCode: p.hsnCode || '',
       unitPrice: Number(p.unitPrice) || 0, gstRate: Number(p.gstRate) || 0,
@@ -1996,6 +2192,618 @@ router.delete('/parts/:id', async (req, res) => {
   }
 });
 
+// ───────────────────────── COMPANY SETTINGS (invoice letterhead) ─────────────────────────
+// Single document holding the seller details printed on every tax invoice.
+
+const COMPANY_DEFAULTS = {
+  companyName: 'CRITI CARE MEDICAL EQUIPMENTS',
+  financialYear: '26-27',
+  companyAddress: '05, SALASAR COMMERCIAL COMPLEX, SARONA, RAIPUR',
+  form20B: '',
+  form21B: '',
+  gstNumber: '',
+  stateName: 'Chhattisgarh',
+  stateCode: '22',
+  companyPhone: '',
+  companyEmail: '',
+  website: '',
+  bankAccountName: '',
+  bankName: '',
+  accountNumber: '',
+  branchName: '',
+  ifscCode: '',
+  swiftCode: '',
+  jurisdiction: 'RAIPUR',
+  declarations: [
+    'Invoice Shown is the actual price of the goods .',
+    'Goods once sold will not be taken back or altered .',
+    'Intrest @ 18% will be charged if the payment is not maid with in the stipulated time.',
+  ],
+};
+
+const COMPANY_FIELDS = Object.keys(COMPANY_DEFAULTS);
+
+router.get('/company-settings', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const doc = (await db.collection(COL.companySettings).findOne({})) || {};
+    const out = {};
+    for (const k of COMPANY_FIELDS) out[k] = doc[k] != null && doc[k] !== '' ? doc[k] : COMPANY_DEFAULTS[k];
+    out._id = doc._id ? String(doc._id) : null;
+    res.json({ ok: true, settings: out });
+  } catch (err) {
+    console.error('[erp company-settings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load company settings' });
+  }
+});
+
+router.patch('/company-settings', async (req, res) => {
+  const b = req.body || {};
+  const $set = { updatedAt: new Date() };
+  for (const k of COMPANY_FIELDS) {
+    if (b[k] == null) continue;
+    $set[k] = k === 'declarations'
+      ? (Array.isArray(b[k]) ? b[k].map((t) => String(t).trim()).filter(Boolean) : [])
+      : String(b[k]).trim();
+  }
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.companySettings);
+    const existing = await coll.findOne({});
+    if (existing) await coll.updateOne({ _id: existing._id }, { $set });
+    else await coll.insertOne({ ...COMPANY_DEFAULTS, ...$set, createdAt: new Date() });
+
+    const doc = (await coll.findOne({})) || {};
+    const out = {};
+    for (const k of COMPANY_FIELDS) out[k] = doc[k] != null && doc[k] !== '' ? doc[k] : COMPANY_DEFAULTS[k];
+    out._id = doc._id ? String(doc._id) : null;
+    res.json({ ok: true, settings: out });
+  } catch (err) {
+    console.error('[erp update company-settings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save company settings' });
+  }
+});
+
+// ───────────────────────── BILLING / TAX INVOICES ─────────────────────────
+// Stored in their own `billings` collection, shaped to match the printed
+// GST tax invoice (Tally layout) field-for-field.
+
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+  'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function twoDigitWords(n) {
+  if (n < 20) return ONES[n];
+  const t = TENS[Math.floor(n / 10)];
+  const o = ONES[n % 10];
+  return o ? `${t} ${o}` : t;
+}
+
+// Indian numbering: crore / lakh / thousand / hundred.
+function numberToWords(num) {
+  const n = Math.floor(Math.abs(Number(num) || 0));
+  if (n === 0) return 'Zero';
+  const parts = [];
+  const push = (value, label) => { if (value) parts.push(`${twoDigitWords(value)} ${label}`.trim()); };
+  push(Math.floor(n / 10000000), 'Crore');
+  push(Math.floor((n % 10000000) / 100000), 'Lakh');
+  push(Math.floor((n % 100000) / 1000), 'Thousand');
+  push(Math.floor((n % 1000) / 100), 'Hundred');
+  const rest = n % 100;
+  if (rest) parts.push(twoDigitWords(rest));
+  return parts.join(' ');
+}
+
+// "INR Two Thousand Nine Hundred Fifty Only" / with paise when present.
+function amountToWords(amount) {
+  const value = Math.round((Number(amount) || 0) * 100) / 100;
+  const rupees = Math.floor(value);
+  const paise = Math.round((value - rupees) * 100);
+  const head = `INR ${numberToWords(rupees)}`;
+  return paise > 0 ? `${head} and ${numberToWords(paise)} Paise Only` : `${head} Only`;
+}
+
+// Plain sequential invoice numbers (1, 2, 3 ...), independent of the legacy Tally series.
+async function nextInvoiceNo(coll) {
+  const top = await coll.find({}, { projection: { invoiceNo: 1 } }).sort({ invoiceNo: -1 }).limit(1).toArray();
+  const max = Number(top[0]?.invoiceNo) || 0;
+  return max + 1;
+}
+
+// Recompute every derived figure from raw input so a stored invoice is always
+// internally consistent. GST splits into CGST+SGST within the seller's state and
+// becomes IGST across state lines.
+function buildInvoice(body, company, existing = {}) {
+  const items = (Array.isArray(body.items) ? body.items : [])
+    .map((it, i) => {
+      const quantity = Number(it.quantity) || 0;
+      const rate = Number(it.rate) || 0;
+      return {
+        _id: asObjectId(it._id) || new ObjectId(),
+        slNo: i + 1,
+        productId: asObjectId(it.productId),
+        description: String(it.description || '').trim(),
+        subDescription: String(it.subDescription || '').trim(),
+        hsnSac: String(it.hsnSac || '').trim(),
+        batch: String(it.batch || '').trim(),
+        exp: String(it.exp || '').trim(),
+        quantity,
+        unit: String(it.unit || 'PCS').trim() || 'PCS',
+        rate,
+        ratePer: String(it.ratePer || it.unit || 'PCS').trim() || 'PCS',
+        amount: +(quantity * rate).toFixed(2),
+      };
+    })
+    .filter((it) => it.description && it.quantity > 0);
+
+  for (const it of items) if (!it.productId) delete it.productId;
+
+  const prev = existing.tax || {};
+  const gstRate = body.gstRate != null ? Number(body.gstRate) || 0 : Number(prev.gstRate) || 0;
+  const discount = body.discount != null ? Number(body.discount) || 0 : Number(prev.discount) || 0;
+
+  const buyerStateCode = String(body.buyer?.stateCode ?? existing.buyer?.stateCode ?? '').trim();
+  const sellerStateCode = String(company.stateCode || '').trim();
+  const interState = !!buyerStateCode && !!sellerStateCode && buyerStateCode !== sellerStateCode;
+
+  const taxableValue = +Math.max(0, items.reduce((s, it) => s + it.amount, 0) - discount).toFixed(2);
+
+  let cgstRate = 0, sgstRate = 0, igstRate = 0;
+  if (interState) igstRate = gstRate;
+  else { cgstRate = gstRate / 2; sgstRate = gstRate / 2; }
+
+  const cgstAmount = +((taxableValue * cgstRate) / 100).toFixed(2);
+  const sgstAmount = +((taxableValue * sgstRate) / 100).toFixed(2);
+  const igstAmount = +((taxableValue * igstRate) / 100).toFixed(2);
+  const totalTax = +(cgstAmount + sgstAmount + igstAmount).toFixed(2);
+
+  const beforeRound = +(taxableValue + totalTax).toFixed(2);
+  const grandTotal = Math.round(beforeRound);
+  const roundOff = +(grandTotal - beforeRound).toFixed(2);
+
+  const prevPay = existing.payment || {};
+  const paidAmount = body.paidAmount != null ? Math.max(0, Number(body.paidAmount) || 0) : Number(prevPay.paidAmount) || 0;
+  const balance = +Math.max(0, grandTotal - paidAmount).toFixed(2);
+  const status = paidAmount <= 0 ? 'unpaid' : balance <= 0 ? 'paid' : 'partial';
+
+  return {
+    items,
+    totalQuantity: +items.reduce((s, it) => s + it.quantity, 0).toFixed(2),
+    tax: {
+      gstRate, discount, taxableValue, interState,
+      cgstRate, cgstAmount, sgstRate, sgstAmount, igstRate, igstAmount,
+      totalTax, roundOff, grandTotal,
+    },
+    amountInWords: amountToWords(grandTotal),
+    taxAmountInWords: amountToWords(totalTax),
+    payment: {
+      status,
+      paidAmount: +paidAmount.toFixed(2),
+      balance,
+      mode: body.paymentMode != null ? String(body.paymentMode).trim() : String(prevPay.mode || ''),
+      paidAt: status === 'paid' ? new Date() : prevPay.paidAt || null,
+    },
+  };
+}
+
+const BUYER_FIELDS = ['name', 'address', 'city', 'stateName', 'stateCode', 'gstin', 'mobile', 'email'];
+const META_FIELDS = [
+  'deliveryNote', 'modeTermsOfPayment', 'referenceNoAndDate', 'otherReferences',
+  'buyersOrderNo', 'dispatchDocNo', 'deliveryNoteDate', 'dispatchedThrough',
+  'destination', 'termsOfDelivery',
+];
+
+async function loadCompany(db) {
+  const doc = (await db.collection(COL.companySettings).findOne({})) || {};
+  const out = {};
+  for (const k of COMPANY_FIELDS) out[k] = doc[k] != null && doc[k] !== '' ? doc[k] : COMPANY_DEFAULTS[k];
+  return out;
+}
+
+router.get('/billings', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.billings))) {
+      return res.json({ ok: true, rows: [], total: 0, page: 1, pages: 0, stats: { total: 0, totalValue: 0, paidValue: 0, dueValue: 0 } });
+    }
+    const coll = db.collection(COL.billings);
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const q = String(req.query.q || '').trim();
+    const status = String(req.query.status || '').trim();
+
+    const filter = {};
+    if (status && status !== 'all') filter['payment.status'] = status;
+    if (q) {
+      const rx = { $regex: q, $options: 'i' };
+      filter.$or = [
+        { 'buyer.name': rx },
+        { 'buyer.city': rx },
+        { 'buyer.gstin': rx },
+        { 'items.description': rx },
+      ];
+      const asNum = Number(q);
+      if (!Number.isNaN(asNum)) filter.$or.push({ invoiceNo: asNum });
+    }
+
+    const [rows, agg] = await Promise.all([
+      coll.find(filter).sort({ invoiceNo: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+      coll.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            totalValue: { $sum: { $ifNull: ['$tax.grandTotal', 0] } },
+            paidValue: { $sum: { $ifNull: ['$payment.paidAmount', 0] } },
+            dueValue: { $sum: { $ifNull: ['$payment.balance', 0] } },
+          },
+        },
+      ]).toArray(),
+    ]);
+
+    const s = agg[0] || {};
+    const total = s.total || 0;
+    res.json({
+      ok: true,
+      rows: rows.map(clean),
+      total,
+      page,
+      pages: Math.ceil(total / limit),
+      stats: {
+        total,
+        totalValue: +(s.totalValue || 0).toFixed(2),
+        paidValue: +(s.paidValue || 0).toFixed(2),
+        dueValue: +(s.dueValue || 0).toFixed(2),
+      },
+    });
+  } catch (err) {
+    console.error('[erp billings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load bills' });
+  }
+});
+
+router.get('/billings/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  try {
+    const db = await getDb();
+    const row = await db.collection(COL.billings).findOne({ _id: new ObjectId(id) });
+    if (!row) return res.status(404).json({ ok: false, error: 'Bill not found' });
+    res.json({ ok: true, row: clean(row), company: await loadCompany(db) });
+  } catch (err) {
+    console.error('[erp billing detail] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load bill' });
+  }
+});
+
+router.post('/billings', async (req, res) => {
+  const b = req.body || {};
+  const buyerName = String(b.buyer?.name || '').trim();
+  if (!buyerName) return res.status(400).json({ ok: false, error: 'Buyer name is required' });
+
+  try {
+    const db = await getDb();
+    const company = await loadCompany(db);
+    const { items, totalQuantity, tax, amountInWords, taxAmountInWords, payment } = buildInvoice(b, company);
+    if (items.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one line item' });
+
+    const now = new Date();
+    const buyer = { customerId: asObjectId(b.buyer?.customerId) };
+    for (const k of BUYER_FIELDS) buyer[k] = String(b.buyer?.[k] || '').trim();
+    buyer.name = buyerName;
+    if (!buyer.customerId) delete buyer.customerId;
+
+    const doc = {
+      invoiceDate: b.invoiceDate ? new Date(b.invoiceDate) : now,
+      buyersOrderDate: b.buyersOrderDate ? new Date(b.buyersOrderDate) : null,
+      financialYear: String(b.financialYear || company.financialYear || '').trim(),
+      buyer,
+      items,
+      totalQuantity,
+      tax,
+      amountInWords,
+      taxAmountInWords,
+      payment,
+      notes: String(b.notes || '').trim(),
+      // Snapshot of the letterhead as it was when the invoice was raised, so a
+      // later settings change never rewrites history on an issued invoice.
+      sellerSnapshot: company,
+      createdAt: now,
+      updatedAt: now,
+    };
+    for (const k of META_FIELDS) doc[k] = String(b[k] || '').trim();
+
+    const coll = db.collection(COL.billings);
+    doc.invoiceNo = await nextInvoiceNo(coll);
+    const result = await coll.insertOne(doc);
+    res.status(201).json({ ok: true, row: clean(await coll.findOne({ _id: result.insertedId })) });
+  } catch (err) {
+    console.error('[erp create billing] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create bill' });
+  }
+});
+
+router.patch('/billings/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  const b = req.body || {};
+
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.billings);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Bill not found' });
+
+    const company = existing.sellerSnapshot || (await loadCompany(db));
+    const $set = { updatedAt: new Date() };
+
+    // Line items are only recomputed when the client actually sends them, so a
+    // payment-only PATCH never rewrites the invoice.
+    const touchesTotals = b.items != null || b.gstRate != null || b.discount != null
+      || b.paidAmount != null || b.paymentMode != null || b.buyer?.stateCode != null;
+
+    if (touchesTotals) {
+      const source = { ...b, items: b.items != null ? b.items : existing.items };
+      const built = buildInvoice(source, company, existing);
+      if (b.items != null) {
+        if (built.items.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one line item' });
+        $set.items = built.items;
+        $set.totalQuantity = built.totalQuantity;
+      }
+      $set.tax = built.tax;
+      $set.amountInWords = built.amountInWords;
+      $set.taxAmountInWords = built.taxAmountInWords;
+      $set.payment = built.payment;
+    }
+
+    if (b.buyer) {
+      const buyer = { ...existing.buyer };
+      for (const k of BUYER_FIELDS) if (b.buyer[k] != null) buyer[k] = String(b.buyer[k]).trim();
+      $set.buyer = buyer;
+    }
+    for (const k of META_FIELDS) if (b[k] != null) $set[k] = String(b[k]).trim();
+    if (b.notes != null) $set.notes = String(b.notes).trim();
+    if (b.invoiceDate) $set.invoiceDate = new Date(b.invoiceDate);
+    if (b.buyersOrderDate) $set.buyersOrderDate = new Date(b.buyersOrderDate);
+
+    await coll.updateOne({ _id: new ObjectId(id) }, { $set });
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp update billing] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update bill' });
+  }
+});
+
+router.delete('/billings/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.billings).deleteOne({ _id: new ObjectId(id) });
+    if (!r.deletedCount) return res.status(404).json({ ok: false, error: 'Bill not found' });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp delete billing] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete bill' });
+  }
+});
+
+// ───────────────────────── PAYMENT FOLLOW-UP ─────────────────────────
+// `payment.paidAmount` stays the authoritative total so invoices raised before
+// this module keep working untouched; `payments[]` is the itemised log layered
+// on top. Anything paid before the log existed shows up as an opening balance.
+
+function paymentStateFor(grandTotal, paidAmount) {
+  const paid = +Math.max(0, Number(paidAmount) || 0).toFixed(2);
+  const balance = +Math.max(0, (Number(grandTotal) || 0) - paid).toFixed(2);
+  return {
+    paidAmount: paid,
+    balance,
+    status: paid <= 0 ? 'unpaid' : balance <= 0 ? 'paid' : 'partial',
+  };
+}
+
+router.get('/payment-followups', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.billings))) {
+      return res.json({ ok: true, rows: [], stats: { outstanding: 0, overdue: 0, dueToday: 0, billsPending: 0, collected: 0 } });
+    }
+
+    const q = String(req.query.q || '').trim();
+    const scope = String(req.query.scope || 'pending').trim();
+
+    const filter = {};
+    if (scope === 'pending') filter['payment.balance'] = { $gt: 0 };
+    else if (scope === 'overdue') filter['payment.balance'] = { $gt: 0 };
+    if (q) {
+      const rx = { $regex: q, $options: 'i' };
+      filter.$or = [{ 'buyer.name': rx }, { 'buyer.city': rx }, { 'buyer.mobile': rx }];
+      const asNum = Number(q);
+      if (!Number.isNaN(asNum)) filter.$or.push({ invoiceNo: asNum });
+    }
+
+    const docs = await db.collection(COL.billings).find(filter).sort({ invoiceDate: 1 }).limit(500).toArray();
+
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    let outstanding = 0, overdue = 0, dueToday = 0, collected = 0;
+
+    const rows = docs.map((d) => {
+      const grandTotal = d.tax?.grandTotal ?? 0;
+      const paidAmount = d.payment?.paidAmount ?? 0;
+      const balance = d.payment?.balance ?? Math.max(0, grandTotal - paidAmount);
+      const logged = (d.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+      const invoiceDate = d.invoiceDate ? new Date(d.invoiceDate) : null;
+      const ageDays = invoiceDate ? Math.max(0, Math.floor((startOfToday - invoiceDate) / 86400000)) : 0;
+
+      const nextDate = d.followUp?.nextDate ? new Date(d.followUp.nextDate) : null;
+      const followUpState = !nextDate ? 'none'
+        : nextDate < startOfToday ? 'overdue'
+          : nextDate.getTime() === startOfToday.getTime() ? 'today' : 'upcoming';
+
+      if (balance > 0) {
+        outstanding += balance;
+        if (followUpState === 'overdue') overdue += 1;
+        if (followUpState === 'today') dueToday += 1;
+      }
+      for (const p of d.payments || []) {
+        if (p.date && new Date(p.date) >= startOfMonth) collected += Number(p.amount) || 0;
+      }
+
+      return {
+        _id: String(d._id),
+        invoiceNo: d.invoiceNo,
+        invoiceDate: d.invoiceDate,
+        buyer: d.buyer,
+        grandTotal,
+        paidAmount,
+        balance,
+        status: d.payment?.status || 'unpaid',
+        ageDays,
+        // Money received before the itemised log existed.
+        openingPaid: +Math.max(0, paidAmount - logged).toFixed(2),
+        payments: (d.payments || []).map((p) => ({ ...p, _id: String(p._id) })),
+        followUp: d.followUp || null,
+        followUpState,
+      };
+    });
+
+    const filtered = scope === 'overdue' ? rows.filter((r) => r.followUpState === 'overdue') : rows;
+
+    // Chase the most urgent first: overdue follow-ups, then today, then by age.
+    const rank = { overdue: 0, today: 1, upcoming: 2, none: 3 };
+    filtered.sort((a, b) => (rank[a.followUpState] - rank[b.followUpState]) || (b.ageDays - a.ageDays));
+
+    res.json({
+      ok: true,
+      rows: filtered,
+      stats: {
+        outstanding: +outstanding.toFixed(2),
+        overdue,
+        dueToday,
+        billsPending: rows.filter((r) => r.balance > 0).length,
+        collected: +collected.toFixed(2),
+      },
+    });
+  } catch (err) {
+    console.error('[erp payment-followups] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load payment follow-ups' });
+  }
+});
+
+router.post('/billings/:id/payments', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+
+  const amount = Number(req.body?.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ ok: false, error: 'Enter a payment amount greater than zero' });
+  }
+
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.billings);
+    const bill = await coll.findOne({ _id: new ObjectId(id) });
+    if (!bill) return res.status(404).json({ ok: false, error: 'Bill not found' });
+
+    const grandTotal = bill.tax?.grandTotal ?? 0;
+    const alreadyPaid = bill.payment?.paidAmount ?? 0;
+    if (amount > +(grandTotal - alreadyPaid).toFixed(2)) {
+      return res.status(400).json({ ok: false, error: 'Payment exceeds the outstanding balance' });
+    }
+
+    const entry = {
+      _id: new ObjectId(),
+      amount: +amount.toFixed(2),
+      date: req.body?.date ? new Date(req.body.date) : new Date(),
+      mode: String(req.body?.mode || '').trim(),
+      reference: String(req.body?.reference || '').trim(),
+      note: String(req.body?.note || '').trim(),
+      createdAt: new Date(),
+    };
+
+    const next = paymentStateFor(grandTotal, alreadyPaid + amount);
+    await coll.updateOne({ _id: new ObjectId(id) }, {
+      $push: { payments: entry },
+      $set: {
+        'payment.paidAmount': next.paidAmount,
+        'payment.balance': next.balance,
+        'payment.status': next.status,
+        'payment.mode': entry.mode || bill.payment?.mode || '',
+        'payment.paidAt': next.status === 'paid' ? entry.date : bill.payment?.paidAt || null,
+        updatedAt: new Date(),
+      },
+    });
+
+    res.status(201).json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp add payment] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to record payment' });
+  }
+});
+
+router.delete('/billings/:id/payments/:paymentId', async (req, res) => {
+  const { id, paymentId } = req.params;
+  if (!ObjectId.isValid(id) || !ObjectId.isValid(paymentId)) {
+    return res.status(400).json({ ok: false, error: 'Invalid id' });
+  }
+
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.billings);
+    const bill = await coll.findOne({ _id: new ObjectId(id) });
+    if (!bill) return res.status(404).json({ ok: false, error: 'Bill not found' });
+
+    const entry = (bill.payments || []).find((p) => String(p._id) === paymentId);
+    if (!entry) return res.status(404).json({ ok: false, error: 'Payment entry not found' });
+
+    const next = paymentStateFor(bill.tax?.grandTotal ?? 0, (bill.payment?.paidAmount ?? 0) - (Number(entry.amount) || 0));
+    await coll.updateOne({ _id: new ObjectId(id) }, {
+      $pull: { payments: { _id: new ObjectId(paymentId) } },
+      $set: {
+        'payment.paidAmount': next.paidAmount,
+        'payment.balance': next.balance,
+        'payment.status': next.status,
+        updatedAt: new Date(),
+      },
+    });
+
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp delete payment] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to remove payment' });
+  }
+});
+
+router.patch('/billings/:id/followup', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.billings);
+    const followUp = {
+      nextDate: req.body?.nextDate ? new Date(req.body.nextDate) : null,
+      remark: String(req.body?.remark || '').trim(),
+      updatedAt: new Date(),
+    };
+    const r = await coll.updateOne({ _id: new ObjectId(id) }, { $set: { followUp, updatedAt: new Date() } });
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Bill not found' });
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp set followup] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save follow-up' });
+  }
+});
+
 // Dashboard — counts and a few recent enquiries.
 router.get('/dashboard', async (_req, res) => {
   try {
@@ -2019,10 +2827,102 @@ router.get('/dashboard', async (_req, res) => {
       ).map(clean);
     }
 
+    const hasQuotations = await collectionExists(db, COL.quotations);
+    // Quotations store the date as `quotationDate`, but older rows only have `createdAt`.
+    const dateField = { $ifNull: ['$quotationDate', '$createdAt'] };
+
+    let topProducts = [];
+    if (hasQuotations) {
+      topProducts = await db.collection(COL.quotations).aggregate([
+        { $unwind: '$products' },
+        {
+          $group: {
+            _id: '$products.productName',
+            qty: { $sum: '$products.quantity' },
+            revenue: { $sum: '$products.total' },
+            deals: { $sum: 1 },
+          },
+        },
+        { $sort: { revenue: -1 } },
+        { $limit: 6 },
+        { $project: { _id: 0, name: '$_id', qty: 1, revenue: 1, deals: 1 } },
+      ]).toArray();
+    }
+
+    // Share of quotation value per product: the five biggest, everything else bucketed.
+    // (Deliberately not grouped by catalog `category` — no product row carries one.)
+    let productMix = [];
+    if (hasQuotations) {
+      const byProduct = await db.collection(COL.quotations).aggregate([
+        { $unwind: '$products' },
+        { $group: { _id: '$products.productName', value: { $sum: '$products.total' } } },
+        { $match: { value: { $gt: 0 } } },
+        { $sort: { value: -1 } },
+      ]).toArray();
+
+      productMix = byProduct.slice(0, 5).map((r) => ({ name: r._id, value: +r.value.toFixed(2) }));
+      const rest = byProduct.slice(5).reduce((s, r) => s + r.value, 0);
+      if (rest > 0) productMix.push({ name: 'Others', value: +rest.toFixed(2) });
+    }
+
+    // Daily quotation value. Prefer the trailing week; if nothing was quoted then,
+    // fall back to the last seven days that actually have quotations so the card isn't flat.
+    const dayKey = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    since.setDate(since.getDate() - 6);
+
+    let revenueWeek = [];
+    let revenueWindow = 'last7';
+
+    if (hasQuotations) {
+      const groupByDay = [
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: dateField } },
+            revenue: { $sum: { $ifNull: ['$taxSummary.grandTotal', 0] } },
+            count: { $sum: 1 },
+          },
+        },
+      ];
+
+      const inWindow = await db.collection(COL.quotations).aggregate([
+        { $match: { $expr: { $gte: [dateField, since] } } },
+        ...groupByDay,
+      ]).toArray();
+
+      if (inWindow.length > 0) {
+        const byDay = new Map(inWindow.map((r) => [r._id, r]));
+        revenueWeek = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(since);
+          d.setDate(since.getDate() + i);
+          const hit = byDay.get(dayKey(d));
+          return { date: dayKey(d), revenue: hit ? +hit.revenue.toFixed(2) : 0, count: hit ? hit.count : 0 };
+        });
+      } else {
+        const recentDays = await db.collection(COL.quotations).aggregate([
+          ...groupByDay,
+          { $sort: { _id: -1 } },
+          { $limit: 7 },
+        ]).toArray();
+
+        revenueWindow = 'recent';
+        revenueWeek = recentDays
+          .reverse()
+          .map((r) => ({ date: r._id, revenue: +r.revenue.toFixed(2), count: r.count }));
+      }
+    }
+
     res.json({
       ok: true,
       counts: { enquiries, quotations, purchaseOrders, salesOrders, products, customers },
       recentEnquiries,
+      topProducts,
+      productMix,
+      revenueWeek,
+      revenueWindow,
     });
   } catch (err) {
     console.error('[erp dashboard] error:', err);

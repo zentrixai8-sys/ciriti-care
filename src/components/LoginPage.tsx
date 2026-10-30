@@ -103,7 +103,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
   };
 
   const inputBase =
-    'w-full rounded-xl border bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-4';
+    'w-full rounded-2xl border bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none shadow-sm transition-all placeholder:text-slate-400 focus:bg-white focus:shadow-md focus:ring-4';
 
   // Once logged in, replace the whole page with the ERP admin app.
   if (authUser) {
@@ -143,7 +143,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
 
           <motion.span
             {...fadeUp(0.1)}
-            className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300"
+            className="relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300 shadow-[0_0_20px_-4px_rgba(34,211,238,0.5)]"
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             Client Portal
@@ -156,17 +156,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
           >
             Welcome back to
             <br />
-            <span className="text-red-500">Criti Care</span>
+            <span className="bg-gradient-to-r from-amber-400 via-red-400 to-red-500 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(239,68,68,0.25)]">
+              Criti Care
+            </span>
           </motion.h1>
 
           <motion.p {...fadeUp(0.26)} className="mt-4 max-w-md text-base leading-relaxed text-slate-300">
             One login for hospitals and clinicians to manage everything they buy and service with us.
           </motion.p>
 
-          <ul className="mt-8 space-y-4">
+          <motion.span
+            {...fadeUp(0.3)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            Trusted across Chhattisgarh &amp; Central India
+          </motion.span>
+
+          <ul className="mt-8 space-y-3">
             {PERKS.map(({ icon: Icon, title, text }, i) => (
-              <motion.li key={title} {...fadeUp(0.34 + i * 0.08)} className="flex items-start gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-cyan-300">
+              <motion.li
+                key={title}
+                {...fadeUp(0.36 + i * 0.08)}
+                whileHover={still ? undefined : { y: -3 }}
+                transition={{ duration: 0.25, ease: EASE }}
+                className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-sm transition-colors hover:border-cyan-400/30 hover:bg-white/[0.07]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/20 to-sky-500/10 text-cyan-300 ring-1 ring-cyan-400/20">
                   <Icon className="h-5 w-5" />
                 </span>
                 <span>
@@ -183,12 +199,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
           initial={still ? false : { opacity: 0, y: 40, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.9, ease: EASE, delay: 0.2 }}
-          className="rounded-3xl bg-white p-7 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] sm:p-9"
+          className="relative"
         >
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
-            Log in
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">Use the email address registered with Criti Care.</p>
+          {/* ambient glow behind the card */}
+          <div aria-hidden className="pointer-events-none absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-cyan-500/20 via-transparent to-amber-500/20 blur-2xl" />
+
+          {/* gradient ring */}
+          <div className="rounded-[2rem] bg-gradient-to-br from-cyan-400/40 via-white/10 to-amber-400/40 p-px shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
+            <div className="rounded-[calc(2rem-1px)] bg-white p-7 sm:p-9">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/30">
+                <Lock className="h-5 w-5" />
+              </span>
+              <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
+                Log in
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">Use the email address registered with Criti Care.</p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
             <div>
@@ -266,10 +291,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
             <motion.button
               type="submit"
               disabled={loading}
+              whileHover={still || loading ? undefined : { scale: 1.015 }}
               whileTap={still || loading ? undefined : { scale: 0.98 }}
-              className="w-full cursor-pointer rounded-xl bg-amber-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="group relative w-full cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/30 transition-shadow hover:shadow-xl hover:shadow-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Logging in…' : 'Log in'}
+              <span aria-hidden className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+              <span className="relative">{loading ? 'Logging in…' : 'Log in'}</span>
             </motion.button>
           </form>
 
@@ -320,12 +347,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
             </motion.div>
           )}
 
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Don&rsquo;t have an account?{' '}
-            <button type="button" onClick={onRequestAccess} className="cursor-pointer font-semibold text-cyan-700 hover:text-cyan-600">
-              Request access
-            </button>
-          </p>
+              <p className="mt-6 text-center text-sm text-slate-500">
+                Don&rsquo;t have an account?{' '}
+                <button type="button" onClick={onRequestAccess} className="cursor-pointer font-semibold text-cyan-700 hover:text-cyan-600">
+                  Request access
+                </button>
+              </p>
+            </div>
+          </div>
         </motion.div>
       </div>
     </section>

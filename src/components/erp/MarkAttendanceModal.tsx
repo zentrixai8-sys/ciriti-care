@@ -158,7 +158,7 @@ export const MarkAttendanceModal: React.FC<{
             </div>
 
             {/* content */}
-            <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 space-y-4">
+            <div data-lenis-prevent className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 space-y-4">
 
               {/* Location Guard Card */}
               <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4">

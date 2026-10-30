@@ -392,7 +392,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
               />
             </div>
             {prodOpen && prodResults.length > 0 && (
-              <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+              <div data-lenis-prevent className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                 {prodResults.map((p) => (
                   <button key={p._id} onClick={() => addProduct(p)} className="flex w-full items-center justify-between gap-2 border-b border-slate-50 px-3 py-2 text-left last:border-0 hover:bg-violet-50">
                     <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{p.productName}</span><span className="block truncate text-xs text-slate-400">{p.hsnCode ? `HSN ${p.hsnCode}` : ''}</span></span>

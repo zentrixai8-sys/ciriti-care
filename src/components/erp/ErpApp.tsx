@@ -2,55 +2,104 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
-  LogOut, Menu, X, Users, ChevronRight, ArrowUpRight, Sparkles, Camera, Loader2,
+  LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, Bell, BellRing, CheckCheck, CircleUser,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
+import { BrandLogo } from '../BrandLogo';
 import { erpApi, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
 import { QuotationPage } from './QuotationPage';
 import { CatalogPage } from './CatalogPage';
+import { BillingPage } from './BillingPage';
+import { PaymentFollowUpPage } from './PaymentFollowUpPage';
+import { EmployeePage } from './EmployeePage';
+import { CustomerPage } from './CustomerPage';
 import PartsPage from './PartsPage';
-import { HrPage } from './HrPage';
+import { HrPage, type HrTab } from './HrPage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
 import { SalesPage } from './SalesPage';
 import { GpsTrackingPage } from './GpsTrackingPage';
 import { MyProfilePage } from './MyProfilePage';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
+type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
-type NavItem = { key: PageKey; label: string; icon: React.ComponentType<{ className?: string }> };
+type IconC = React.ComponentType<{ className?: string }>;
+type NavItem = { key: PageKey; label: string; icon: IconC; children?: { key: HrTab; label: string; icon: IconC }[] };
+type NavSection = { title?: string; items: NavItem[] };
 
-const ADMIN_NAV: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
-  { key: 'quotation', label: 'Quotation', icon: FileText },
-  { key: 'catalog', label: 'Catalog', icon: Package },
-  { key: 'parts', label: 'Parts', icon: Package },
-  { key: 'so', label: 'Sales Orders', icon: Truck },
-  { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
-  { key: 'gps', label: 'GPS Tracking', icon: MapPin },
-  { key: 'hr', label: 'HR', icon: Users },
-  { key: 'profile', label: 'My Profile', icon: CircleUser },
+const ADMIN_NAV: NavSection[] = [
+  { items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
+  {
+    title: 'Sales',
+    items: [
+      { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
+      { key: 'customers', label: 'Customers', icon: Building2 },
+      { key: 'quotation', label: 'Quotation', icon: FileText },
+      { key: 'so', label: 'Sales Orders', icon: Truck },
+      { key: 'billing', label: 'Billing', icon: Receipt },
+      { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
+      { key: 'followup', label: 'Follow-up', icon: Navigation },
+    ],
+  },
+  {
+    title: 'Inventory',
+    items: [
+      { key: 'catalog', label: 'Catalog', icon: Package },
+      { key: 'parts', label: 'Parts', icon: Layers },
+    ],
+  },
+  {
+    title: 'Team',
+    items: [
+      { key: 'employees', label: 'Employees', icon: UsersRound },
+      { key: 'gps', label: 'GPS Tracking', icon: MapPin },
+      {
+        key: 'hr',
+        label: 'HR',
+        icon: Users,
+        children: [
+          { key: 'directory', label: 'Employee Directory', icon: Users },
+          { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+          { key: 'leaves', label: 'Leaves', icon: CalendarRange },
+        ],
+      },
+    ],
+  },
 ];
 
-const EMPLOYEE_NAV: NavItem[] = [
-  { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
-  { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
-  { key: 'gps', label: 'GPS Tracking', icon: MapPin },
-  { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
-  { key: 'profile', label: 'My Profile', icon: CircleUser },
+const EMPLOYEE_NAV: NavSection[] = [
+  {
+    title: 'My work',
+    items: [
+      { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+      { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
+      { key: 'gps', label: 'GPS Tracking', icon: MapPin },
+    ],
+  },
+  { title: 'Time off', items: [{ key: 'leaves', label: 'My Leaves', icon: CalendarRange }] },
 ];
+
+// Primary items surfaced on the mobile floating tab bar; everything else stays reachable via "More".
+const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
+  admin: ['dashboard', 'enquiry', 'quotation', 'profile'],
+  employee: ['attendance', 'followup', 'gps', 'profile'],
+};
 
 const PAGE_TITLE: Record<PageKey, string> = {
   dashboard: 'Dashboard',
   enquiry: 'Website Enquiries',
   quotation: 'Quotations',
+  billing: 'Billing',
+  payments: 'Payment Follow-up',
+  employees: 'Employees',
+  customers: 'Customers',
   catalog: 'Product Catalog',
   parts: 'Product Parts',
   hr: 'Human Resources',
@@ -68,6 +117,10 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   dashboard: 'Overview of everything happening across Criti Care.',
   enquiry: 'Live enquiries submitted through the website.',
   catalog: 'Manage product inventory with images and details.',
+  billing: 'Tax invoices, payments and outstanding balances.',
+  payments: 'Pending amounts, payment history and collection reminders.',
+  employees: 'Staff directory — add, edit and remove team members.',
+  customers: 'Hospital and customer directory with full contact details.',
   parts: 'Manage spare parts and components with pricing.',
   so: 'Sales orders and their fulfilment status.',
   followup: 'Morning / evening customer follow-ups, GPS-tracked.',
@@ -129,49 +182,308 @@ const item = {
 };
 
 // ───────────────────────── Dashboard ─────────────────────────
+// Theme: warm cream→yellow canvas, frosted white cards, charcoal (#2b2b2b) + yellow (#f6d55c) accents.
+const GLASS = 'rounded-[2rem] bg-white/55 ring-1 ring-white/70 backdrop-blur-xl';
+
 const STAT_CARDS: {
   key: keyof DashboardResponse['counts'];
   label: string;
+  short: string;
   icon: React.ComponentType<{ className?: string }>;
-  tone: string;
-  glow: string;
 }[] = [
-  { key: 'enquiries', label: 'Website Enquiries', icon: MessageSquare, tone: 'from-cyan-500 to-sky-600', glow: 'shadow-cyan-500/25' },
-  { key: 'quotations', label: 'Quotations', icon: FileText, tone: 'from-violet-500 to-purple-600', glow: 'shadow-violet-500/25' },
-  { key: 'salesOrders', label: 'Sales Orders', icon: Truck, tone: 'from-emerald-500 to-green-600', glow: 'shadow-emerald-500/25' },
-  { key: 'purchaseOrders', label: 'Purchase Orders', icon: ShoppingCart, tone: 'from-amber-500 to-orange-600', glow: 'shadow-amber-500/25' },
-  { key: 'products', label: 'Products', icon: Package, tone: 'from-rose-500 to-pink-600', glow: 'shadow-rose-500/25' },
-  { key: 'customers', label: 'Customers', icon: Users, tone: 'from-slate-600 to-slate-800', glow: 'shadow-slate-500/25' },
+  { key: 'enquiries', label: 'Website Enquiries', short: 'Enq', icon: MessageSquare },
+  { key: 'quotations', label: 'Quotations', short: 'Quo', icon: FileText },
+  { key: 'salesOrders', label: 'Sales Orders', short: 'SO', icon: Truck },
+  { key: 'purchaseOrders', label: 'Purchase Orders', short: 'PO', icon: ShoppingCart },
+  { key: 'products', label: 'Products', short: 'Prod', icon: Package },
+  { key: 'customers', label: 'Customers', short: 'Cust', icon: Users },
 ];
 
-const StatCard: React.FC<{
-  label: string;
-  value: number | null;
-  icon: React.ComponentType<{ className?: string }>;
-  tone: string;
-  glow: string;
-}> = ({ label, value, icon: Icon, tone, glow }) => {
+const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+
+// Oversized thin number with a small icon + caption
+const BigStat: React.FC<{ value: number | null; label: string; icon: React.ComponentType<{ className?: string }> }> = ({ value, label, icon: Icon }) => {
   const display = useCountUp(value ?? 0, value != null);
   return (
-    <motion.div
-      variants={item}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.25, ease: EASE }}
-      className="group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm transition-shadow hover:shadow-xl"
-    >
-      {/* subtle gradient wash on hover */}
-      <div className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-br ${tone} opacity-[0.07] blur-2xl transition-opacity group-hover:opacity-20`} />
-      <div className="flex items-start justify-between">
-        <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-lg ${glow}`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <ArrowUpRight className="h-4 w-4 text-slate-300 transition-colors group-hover:text-slate-500" />
+    <div className="flex items-end gap-2">
+      <span className="mb-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/70 text-slate-600">
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <div>
+        <p className="text-5xl font-extralight leading-none tracking-tight text-[#1f1f1f] xl:text-6xl">
+          {value == null ? '—' : display.toLocaleString('en-IN')}
+        </p>
+        <p className="mt-1 text-xs text-slate-600">{label}</p>
       </div>
-      <p className="mt-4 text-3xl font-black tracking-tight text-slate-900">
-        {value == null ? <span className="text-slate-300">—</span> : display.toLocaleString('en-IN')}
-      </p>
-      <p className="mt-0.5 text-xs font-semibold text-slate-500">{label}</p>
-    </motion.div>
+    </div>
+  );
+};
+
+// Proportional pill bar (dark / yellow / hatched / outline), widths follow each record type's share
+const HATCH = { backgroundImage: 'repeating-linear-gradient(135deg, rgba(255,255,255,0.95) 0 6px, rgba(255,255,255,0.35) 6px 11px)' };
+const MIX_STYLES = ['bg-[#2b2b2b] text-white', 'bg-[#f6d55c] text-[#2b2b2b]', 'text-slate-600', 'text-slate-700 ring-1 ring-slate-500/50'];
+
+const MixBar: React.FC<{ items: { label: string; value: number }[] }> = ({ items }) => {
+  const total = items.reduce((s, i) => s + i.value, 0);
+  return (
+    <div className="flex w-full gap-1.5">
+      {items.map((it, i) => {
+        const share = pctOf(it.value, total);
+        return (
+          <div key={it.label} className="min-w-[84px]" style={{ flexGrow: Math.max(share, 8), flexBasis: 0 }}>
+            <p className="mb-2 truncate px-1 text-sm text-slate-700">{it.label}</p>
+            <motion.div
+              initial={{ scaleX: 0.6, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: 1 }}
+              transition={{ duration: 0.6, ease: EASE, delay: 0.02 * i }}
+              style={{ originX: 0, ...(i === 2 ? HATCH : {}) }}
+              className={`flex h-11 items-center rounded-full px-4 text-xs ${MIX_STYLES[i % MIX_STYLES.length]}`}
+            >
+              {share}%
+            </motion.div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// Round "↗" button used in card corners
+const CornerLink: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label }) => (
+  <button onClick={onClick} title={label} aria-label={label}
+    className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition-colors hover:bg-[#2b2b2b] hover:text-white">
+    <ArrowUpRight className="h-4 w-4" />
+  </button>
+);
+
+// Thin vertical bar chart of all record counts; tallest bar is highlighted yellow with a value tag
+const RecordsChart: React.FC<{ counts: DashboardResponse['counts'] | undefined }> = ({ counts }) => {
+  const values = STAT_CARDS.map((c) => (counts ? counts[c.key] : 0) ?? 0);
+  const max = Math.max(...values, 1);
+  const top = values.indexOf(Math.max(...values));
+  return (
+    <div className="mt-4 flex h-40 items-end justify-between px-1">
+      {STAT_CARDS.map((c, i) => {
+        const v = values[i];
+        const hl = counts != null && i === top && v > 0;
+        return (
+          <div key={c.key} className="flex h-full flex-col items-center justify-end gap-2" title={`${c.label}: ${v}`}>
+            {hl && <span className="whitespace-nowrap rounded-full bg-[#f6d55c] px-2 py-0.5 text-[10px] text-[#2b2b2b]">{v.toLocaleString('en-IN')}</span>}
+            <motion.span
+              initial={{ height: 0 }}
+              animate={{ height: `${Math.max(8, Math.round((v / max) * 72))}%` }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.01 * i }}
+              className={`w-2 rounded-full ${hl ? 'bg-[#f6d55c]' : 'bg-[#2b2b2b]'}`}
+            />
+            <span className={`h-1.5 w-1.5 rounded-full ${hl ? 'bg-[#f6d55c]' : 'bg-[#2b2b2b]'}`} />
+            <span className="text-[10px] text-slate-500">{c.short}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ── Dashboard analytics widgets ──
+const CHART_COLORS = ['#2b2b2b', '#f6d55c', '#8a8a8a', '#ffc700', '#bfb8a8', '#5a5a5a'];
+
+const compactINR = (n: number) => {
+  if (n >= 1e7) return `₹${(n / 1e7).toFixed(1)}Cr`;
+  if (n >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
+  if (n >= 1e3) return `₹${(n / 1e3).toFixed(1)}K`;
+  return `₹${Math.round(n)}`;
+};
+
+const EmptyChart: React.FC<{ label: string }> = ({ label }) => (
+  <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-slate-400">
+    <Layers className="h-7 w-7" />
+    <p className="text-xs">{label}</p>
+  </div>
+);
+
+// 7-day quotation value as a filled area chart
+const RevenueTrend: React.FC<{
+  rows: { date: string; revenue: number; count: number }[];
+  /** 'recent' days are not consecutive, so they need a full date rather than a weekday. */
+  mode: 'last7' | 'recent';
+}> = ({ rows, mode }) => {
+  const max = Math.max(...rows.map((r) => r.revenue), 1);
+  const W = 300;
+  const H = 90;
+  const pts = rows.map((r, i) => {
+    const x = rows.length === 1 ? W / 2 : (i / (rows.length - 1)) * W;
+    const y = H - 4 - (r.revenue / max) * (H - 12);
+    return [x, y] as const;
+  });
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${W},${H} L0,${H} Z`;
+
+  return (
+    <div>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-32 w-full overflow-visible">
+          <defs>
+            <linearGradient id="erp-rev-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f6d55c" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#f6d55c" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <motion.path
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: EASE }}
+            d={area} fill="url(#erp-rev-fill)"
+          />
+          <motion.path
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: EASE }}
+            d={line} fill="none" stroke="#2b2b2b" strokeWidth={2}
+            strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"
+          />
+          {pts.map(([x, y], i) => (
+            <circle key={rows[i].date} cx={x} cy={y} r={3} fill="#2b2b2b" stroke="#fff" strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke">
+              <title>{`${rows[i].date} · ${compactINR(rows[i].revenue)} · ${rows[i].count} quotation(s)`}</title>
+            </circle>
+          ))}
+        </svg>
+      </div>
+      <div className="mt-2 flex justify-between">
+        {rows.map((r) => (
+          <span key={r.date} className="flex-1 text-center text-[10px] text-slate-500">
+            {new Date(`${r.date}T00:00:00`).toLocaleDateString('en-IN',
+              mode === 'recent' ? { day: 'numeric', month: 'short' } : { weekday: 'short' })}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// Donut breakdown of quotation value by product
+const ProductMixDonut: React.FC<{ rows: { name: string; value: number }[] }> = ({ rows }) => {
+  const total = rows.reduce((s, r) => s + r.value, 0);
+  const R = 52;
+  const RI = 33;
+  const polar = (r: number, deg: number) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return [70 + r * Math.cos(a), 70 + r * Math.sin(a)] as const;
+  };
+
+  let cursor = 0;
+  const slices = rows.map((row, i) => {
+    const start = cursor;
+    const end = start + (row.value / total) * 360;
+    cursor = end;
+    const [x1, y1] = polar(R, end);
+    const [x2, y2] = polar(R, start);
+    const [x3, y3] = polar(RI, start);
+    const [x4, y4] = polar(RI, end);
+    const large = end - start <= 180 ? 0 : 1;
+    return {
+      ...row,
+      color: CHART_COLORS[i % CHART_COLORS.length],
+      pct: Math.round((row.value / total) * 100),
+      d: `M${x1},${y1} A${R},${R} 0 ${large} 0 ${x2},${y2} L${x3},${y3} A${RI},${RI} 0 ${large} 1 ${x4},${y4} Z`,
+    };
+  });
+
+  return (
+    <div className="flex items-center gap-5">
+      <div className="relative shrink-0">
+        <svg viewBox="0 0 140 140" className="h-[140px] w-[140px]">
+          {/* A single category spans a full turn, where an arc path collapses — draw a ring instead. */}
+          {slices.length === 1 ? (
+            <circle cx={70} cy={70} r={(R + RI) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - RI} />
+          ) : (
+            slices.map((s) => (
+              <motion.path key={s.name} d={s.d} fill={s.color}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }}>
+                <title>{`${s.name}: ${compactINR(s.value)} (${s.pct}%)`}</title>
+              </motion.path>
+            ))
+          )}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xl font-extralight leading-none text-[#1f1f1f]">{compactINR(total)}</span>
+          <span className="text-[10px] text-slate-500">quoted</span>
+        </div>
+      </div>
+      <ul className="min-w-0 flex-1 space-y-2">
+        {slices.map((s) => (
+          <li key={s.name} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
+            <span className="min-w-0 flex-1 truncate text-xs text-slate-700" title={s.name}>{s.name}</span>
+            <span className="shrink-0 text-xs font-semibold text-slate-900">{s.pct}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+// Ranked best sellers by quotation value
+const TopProducts: React.FC<{ rows: { name: string; qty: number; revenue: number; deals: number }[] }> = ({ rows }) => {
+  const max = Math.max(...rows.map((r) => r.revenue), 1);
+  return (
+    <ol className="space-y-3">
+      {rows.map((r, i) => (
+        <li key={r.name}>
+          <div className="flex items-center gap-3">
+            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+              i === 0 ? 'bg-[#f6d55c] text-[#2b2b2b]' : 'bg-white/70 text-slate-500'
+            }`}>
+              {i + 1}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm text-slate-800" title={r.name}>{r.name}</span>
+            <span className="shrink-0 text-sm font-semibold text-[#1f1f1f]">{compactINR(r.revenue)}</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2 pl-9">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/70">
+              <motion.div
+                initial={{ width: 0 }} animate={{ width: `${(r.revenue / max) * 100}%` }}
+                transition={{ duration: 0.7, ease: EASE, delay: 0.05 * i }}
+                className={`h-full rounded-full ${i === 0 ? 'bg-[#f6d55c]' : 'bg-[#2b2b2b]'}`}
+              />
+            </div>
+            <span className="shrink-0 text-[10px] text-slate-500">{r.qty} units · {r.deals} deals</span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+// Yellow progress arc with tick marks on the unfilled part
+const ConversionRing: React.FC<{ pct: number; label: string }> = ({ pct, label }) => {
+  const p = Math.max(0, Math.min(100, pct));
+  const r = 62;
+  const c = 2 * Math.PI * r;
+  const ticks = 60;
+  return (
+    <div className="relative mx-auto h-48 w-48">
+      <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90">
+        {Array.from({ length: ticks }, (_, i) => {
+          if (i / ticks < p / 100) return null;
+          const a = (i / ticks) * 2 * Math.PI;
+          return (
+            <line key={i}
+              x1={100 + Math.cos(a) * 74} y1={100 + Math.sin(a) * 74}
+              x2={100 + Math.cos(a) * 80} y2={100 + Math.sin(a) * 80}
+              stroke="#3a3a3a" strokeWidth="1.2" strokeLinecap="round" opacity={0.55}
+            />
+          );
+        })}
+        <motion.circle
+          cx="100" cy="100" r={r} fill="none" stroke="#f6d55c" strokeWidth="16" strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c - (p / 100) * c }}
+          transition={{ duration: 1, ease: EASE }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-4xl font-extralight tracking-tight text-[#1f1f1f]">{pct}%</span>
+        <span className="text-[11px] text-slate-500">{label}</span>
+      </div>
+    </div>
   );
 };
 
@@ -272,7 +584,7 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
   return (
     <div ref={boxRef} className="relative">
       <button onClick={() => setOpen((o) => !o)} title="Notifications"
-        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${open ? 'border-cyan-200 bg-cyan-50 text-cyan-700' : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700'}`}>
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${open ? 'bg-[#2b2b2b] text-white' : 'bg-white/80 text-slate-700 hover:bg-white'}`}>
         {unread > 0 ? <BellRing className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
         {unread > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-red-600 px-1 text-[10px] font-bold text-white shadow ring-2 ring-white">
@@ -292,12 +604,12 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
               </div>
               {unread > 0 && (
                 <button onClick={() => saveSeen([...new Set([...seen, ...items.map((n) => n.id)])])}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-cyan-700 hover:bg-cyan-50">
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100">
                   <CheckCheck className="h-3.5 w-3.5" /> Mark all read
                 </button>
               )}
             </div>
-            <div className="max-h-[420px] overflow-y-auto">
+            <div data-lenis-prevent className="erp-slim-scroll max-h-[420px] overflow-y-auto">
               {items.length === 0 ? (
                 <div className="px-4 py-10 text-center">
                   <Bell className="mx-auto mb-2 h-7 w-7 text-slate-300" />
@@ -308,14 +620,14 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
                 const Icon = n.icon;
                 return (
                   <button key={n.id} onClick={() => { if (isNew) saveSeen([...seen, n.id]); setOpen(false); onGo(n.page); }}
-                    className={`flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3 text-left transition-colors last:border-0 hover:bg-slate-50 ${isNew ? 'bg-cyan-50/30' : ''}`}>
+                    className={`flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3 text-left transition-colors last:border-0 hover:bg-slate-50 ${isNew ? 'bg-amber-50/60' : ''}`}>
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${n.tone}`}><Icon className="h-4 w-4" /></span>
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-sm ${isNew ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{n.title}</span>
                       {n.sub && <span className="block truncate text-xs text-slate-500">{n.sub}</span>}
                       <span className="mt-0.5 block text-[10px] text-slate-400">{n.at ? ago(n.at) : ''}</span>
                     </span>
-                    {isNew && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-cyan-500" />}
+                    {isNew && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-400" />}
                   </button>
                 );
               })}
@@ -365,15 +677,15 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
           Live meetings
           {rows && rows.length > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{rows.length}</span>}
         </h3>
-        <button onClick={() => onGo('followup')} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 transition-colors hover:text-cyan-600">
+        <button onClick={() => onGo('followup')} className="inline-flex items-center gap-1 text-xs text-slate-500 transition-colors hover:text-slate-900">
           View all <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {rows === null ? (
-        <div className="h-20 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />
+        <div className="h-20 animate-pulse rounded-2xl bg-white/60" />
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white px-4 py-6 text-center text-sm text-slate-400 shadow-sm">
+        <div className="rounded-2xl bg-white/60 px-4 py-6 text-center text-sm text-slate-500">
           No one is in a live meeting right now.
         </div>
       ) : (
@@ -382,8 +694,8 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
             const name = String(v.employeeName || v.salesPersonName || 'Unknown');
             return (
               <button key={String(v._id)} onClick={() => onGo('followup')}
-                className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 text-left shadow-sm transition-shadow hover:shadow-md">
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-xs font-bold text-white">
+                className="flex items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-white/80 transition-colors hover:bg-white">
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2b2b2b] text-xs font-medium text-white">
                   {initials(name)}
                   <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />
                 </span>
@@ -407,6 +719,14 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
   );
 };
 
+const ADMIN_SHORTCUTS: { key: PageKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { key: 'quotation', label: 'Quotations', icon: FileText },
+  { key: 'catalog', label: 'Product Catalog', icon: Package },
+  { key: 'parts', label: 'Product Parts', icon: Layers },
+  { key: 'so', label: 'Sales Orders', icon: Truck },
+  { key: 'hr', label: 'Human Resources', icon: Users },
+];
+
 const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = ({ user, onGo }) => {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState('');
@@ -420,60 +740,374 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const firstName = (user.name || user.email).split(' ')[0];
 
+  const enq = counts?.enquiries ?? 0;
+  const quo = counts?.quotations ?? 0;
+  const so = counts?.salesOrders ?? 0;
+  const po = counts?.purchaseOrders ?? 0;
+  const orderRate = pctOf(so, enq);
+  const quoteRate = pctOf(quo, enq);
+
+  // Follow-up status of the latest enquiries (what the API returns: the 5 most recent)
+  const recent = data?.recentEnquiries ?? [];
+  const topProducts = data?.topProducts ?? [];
+  const productMix = data?.productMix ?? [];
+  const revenueWeek = data?.revenueWeek ?? [];
+  const weekRevenue = revenueWeek.reduce((s, r) => s + r.revenue, 0);
+  const weekDeals = revenueWeek.reduce((s, r) => s + r.count, 0);
+  const statusOf = (e: Record<string, unknown>) => String(e.followUpStatus || 'new');
+  const doneCount = recent.filter((e) => statusOf(e) === 'done').length;
+  const progCount = recent.filter((e) => statusOf(e) === 'in_progress').length;
+  const newCount = recent.length - doneCount - progCount;
+
+  // Current week strip (Mon–Sat) for the activity card
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const week = Array.from({ length: 6 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
+  const monthName = (offset: number) => new Date(today.getFullYear(), today.getMonth() + offset, 1).toLocaleDateString('en-IN', { month: 'long' });
+
+  const photo = user.profilePicture;
+  const initial = (user.name || user.email || '?').trim().slice(0, 1).toUpperCase();
+
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
-      {/* Hero greeting */}
-      <motion.div
-        variants={item}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0a1324] via-[#0d1b33] to-[#102347] p-6 text-white shadow-xl sm:p-8"
-      >
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-20 right-24 h-48 w-48 rounded-full bg-amber-500/10 blur-3xl" />
-        <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-            <Sparkles className="h-3.5 w-3.5" /> Criti Care ERP
-          </span>
-          <h2 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
-            {greeting}, {firstName} 👋
-          </h2>
-          <p className="mt-1.5 max-w-lg text-sm text-slate-300">
-            Here&rsquo;s what&rsquo;s happening today — {fmtDate(new Date().toISOString())}.
-          </p>
+    <>
+      {/* ───────── Mobile-only dashboard ───────── */}
+      <div className="space-y-5 lg:hidden">
+        <div>
+          <p className="text-sm text-slate-500">{greeting},</p>
+          <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName} 👋</h2>
+        </div>
+
+        {/* "Today" highlight card */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EASE }}
+          className="relative overflow-hidden rounded-[1.75rem] bg-[#2b2b2b] p-5 text-white shadow-xl"
+        >
+          <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#f6d55c]/25 blur-3xl" />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+              <span className="text-2xl font-light leading-none">{today.getDate()}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#f6d55c]">
+                {today.toLocaleDateString('en-IN', { month: 'short' })}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f6d55c]">Today</p>
+              <p className="truncate text-base">{today.toLocaleDateString('en-IN', { weekday: 'long' })}</p>
+              <p className="mt-0.5 truncate text-xs text-white/60">
+                {counts ? `${enq} enquiries in the system` : 'Loading today’s activity…'}
+              </p>
+            </div>
+          </div>
           <button
             onClick={() => onGo('enquiry')}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/15 backdrop-blur transition-colors hover:bg-white/20"
+            className="relative mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#f6d55c] px-4 py-2 text-xs font-medium text-[#2b2b2b]"
           >
-            <MessageSquare className="h-4 w-4" /> View website enquiries <ChevronRight className="h-4 w-4" />
+            View website enquiries <ChevronRight className="h-3.5 w-3.5" />
           </button>
-        </div>
-      </motion.div>
+        </motion.div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        {STAT_CARDS.map((c) => (
-          <StatCard key={c.key} label={c.label} value={counts ? counts[c.key] : null} icon={c.icon} tone={c.tone} glow={c.glow} />
-        ))}
+        {/* Overview strip */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EASE, delay: 0.05 }}
+          className={`${GLASS} p-4`}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-base font-light text-slate-900">Overview</h3>
+            <span className="text-[11px] text-slate-400">All time</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              { label: 'Enquiries', value: counts?.enquiries, icon: MessageSquare },
+              { label: 'Quotations', value: counts?.quotations, icon: FileText },
+              { label: 'Orders', value: counts?.salesOrders, icon: Truck },
+            ].map(({ label, value, icon: Icon }) => (
+              <div key={label} className="rounded-2xl bg-white/70 px-2 py-3">
+                <Icon className="mx-auto h-4 w-4 text-slate-700" />
+                <p className="mt-1.5 text-2xl font-extralight text-slate-900">{value ?? '—'}</p>
+                <p className="text-[10px] text-slate-500">{label}</p>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Quick access */}
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE, delay: 0.1 }}>
+          <h3 className="mb-3 text-base font-light text-slate-900">Quick access</h3>
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { key: 'enquiry' as PageKey, label: 'Enquiry', icon: MessageSquare },
+              { key: 'quotation' as PageKey, label: 'Quotation', icon: FileText },
+              { key: 'catalog' as PageKey, label: 'Catalog', icon: Package },
+              { key: 'gps' as PageKey, label: 'GPS', icon: MapPin },
+            ].map(({ key, label, icon: Icon }, i) => (
+              <button key={key} onClick={() => onGo(key)} className="flex flex-col items-center gap-1.5">
+                <span className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg ${i % 2 ? 'bg-[#f6d55c] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <span className="text-[11px] text-slate-600">{label}</span>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        <LiveMeetings onGo={onGo} />
+
+        {error && (
+          <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
+        )}
       </div>
 
-      <LiveMeetings onGo={onGo} />
+      {/* ───────── Desktop / tablet dashboard (greeting lives in the topbar) ───────── */}
+      <motion.div variants={container} initial="hidden" animate="show" className="hidden space-y-6 lg:block">
+        {/* KPI band: record mix pills + oversized numbers */}
+        <motion.div variants={item} className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+          <div className="min-w-[320px] max-w-5xl flex-1">
+            <MixBar items={[
+              { label: 'Enquiries', value: enq },
+              { label: 'Quotations', value: quo },
+              { label: 'Sales orders', value: so },
+              { label: 'Purchase orders', value: po },
+            ]} />
+          </div>
+          <div className="flex items-end gap-8 xl:gap-10">
+            <BigStat value={counts ? counts.customers : null} label="Customers" icon={Users} />
+            <BigStat value={counts ? counts.products : null} label="Products" icon={Package} />
+            <BigStat value={counts ? enq + quo + so + po : null} label="Transactions" icon={Layers} />
+          </div>
+        </motion.div>
 
-      {error && (
-        <motion.p variants={item} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-          {error}
-        </motion.p>
-      )}
+        {error && (
+          <motion.p variants={item} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</motion.p>
+        )}
 
-      {/* Recent enquiries */}
-      <motion.div variants={item}>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800">Recent website enquiries</h3>
-          <button onClick={() => onGo('enquiry')} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 transition-colors hover:text-cyan-600">
-            View all <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <DataTable columns={ENQUIRY_COLUMNS} rows={data?.recentEnquiries ?? []} loading={!data && !error} emptyText="No enquiries have come in yet." />
+        <motion.div variants={item} className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
+          {/* Profile card */}
+          <div className="relative min-h-[300px] overflow-hidden rounded-[2rem] bg-[#2b2b2b]">
+            {photo ? (
+              <>
+                <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+                <img src={photo} alt={user.name || 'Profile'} className="absolute inset-0 h-full w-full object-contain p-8 pb-24" />
+              </>
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] pb-16">
+                <span className="flex h-28 w-28 items-center justify-center rounded-full bg-[#f6d55c] text-5xl font-light text-[#2b2b2b]">{initial}</span>
+              </div>
+            )}
+            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 to-transparent" />
+            <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-xl font-light text-white">{user.name || user.email}</p>
+                <p className="text-xs capitalize text-white/70">{user.role}</p>
+              </div>
+              <button onClick={() => onGo('profile')}
+                className="shrink-0 rounded-full border border-white/60 px-4 py-2 text-sm text-white backdrop-blur transition-colors hover:bg-white/15">
+                Profile
+              </button>
+            </div>
+          </div>
+
+          {/* Records chart */}
+          <div className={`${GLASS} p-6`}>
+            <div className="flex items-start justify-between">
+              <h3 className="text-2xl font-light text-[#1f1f1f]">Records</h3>
+              <CornerLink onClick={() => onGo('enquiry')} label="Open enquiries" />
+            </div>
+            <div className="mt-1 flex items-end gap-3">
+              <span className="text-5xl font-extralight leading-none text-[#1f1f1f]">
+                {counts ? STAT_CARDS.reduce((s, c) => s + (counts[c.key] ?? 0), 0).toLocaleString('en-IN') : '—'}
+              </span>
+              <span className="pb-1 text-xs leading-tight text-slate-500">records<br />in the system</span>
+            </div>
+            <RecordsChart counts={counts} />
+          </div>
+
+          {/* Conversion ring */}
+          <div className={`${GLASS} flex flex-col p-6`}>
+            <div className="flex items-start justify-between">
+              <h3 className="text-2xl font-light text-[#1f1f1f]">Conversion</h3>
+              <CornerLink onClick={() => onGo('so')} label="Open sales orders" />
+            </div>
+            <div className="flex-1 py-2">
+              <ConversionRing pct={orderRate} label="enquiry → order" />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-white px-3 py-1.5 text-xs text-slate-600 shadow-sm">Quote rate · {quoteRate}%</span>
+              <button onClick={() => onGo('quotation')} title="Open quotations"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2b2b2b] text-white transition-colors hover:bg-black">
+                <FileText className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Follow-up (tall) */}
+          <div className={`${GLASS} flex flex-col p-5 xl:row-span-2`}>
+            <div className="flex items-start justify-between px-1">
+              <h3 className="text-2xl font-light text-[#1f1f1f]">Follow-up</h3>
+              <span className="text-4xl font-extralight leading-none text-[#1f1f1f]">{pctOf(doneCount, recent.length)}%</span>
+            </div>
+            <div className="mt-4 flex gap-1 px-1">
+              {[
+                { label: 'New', n: newCount, cls: 'bg-[#f6d55c] text-[#2b2b2b]' },
+                { label: 'In progress', n: progCount, cls: 'bg-[#2b2b2b] text-white' },
+                { label: 'Done', n: doneCount, cls: 'bg-slate-500 text-white' },
+              ].map((s) => (
+                <div key={s.label} className="min-w-[44px]" style={{ flexGrow: Math.max(s.n, 0.6), flexBasis: 0 }}>
+                  <p className="mb-1.5 border-l border-slate-400/60 pl-1.5 text-[10px] text-slate-600">{pctOf(s.n, recent.length)}%</p>
+                  <div className={`flex h-11 items-center rounded-2xl px-3 text-xs ${s.cls}`}>{s.label === 'New' ? s.label : ''}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-1 flex-col rounded-[1.75rem] bg-[#2b2b2b] p-5 text-white">
+              <div className="flex items-start justify-between">
+                <h4 className="text-lg font-light">Latest Enquiries</h4>
+                <span className="text-3xl font-extralight leading-none">{doneCount}/{recent.length}</span>
+              </div>
+              <div className="mt-4 flex-1 space-y-3.5">
+                {!data && !error && Array.from({ length: 4 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-white/5" />)}
+                {data && recent.length === 0 && <p className="py-6 text-center text-sm text-white/40">No enquiries yet.</p>}
+                {recent.map((e) => {
+                  const done = statusOf(e) === 'done';
+                  return (
+                    <button key={String(e._id)} onClick={() => onGo('enquiry')} className="flex w-full items-center gap-3 text-left">
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${done ? 'bg-white/10 text-white/50' : 'bg-white text-[#2b2b2b]'}`}>
+                        <MessageSquare className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-sm ${done ? 'text-white/40 line-through' : 'text-white'}`}>{String(e.name || 'Website visitor')}</span>
+                        <span className="block truncate text-[11px] text-white/40">{String(e.product || e.phone || '—')} · {fmtDate(e.createdAt)}</span>
+                      </span>
+                      {done ? (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f6d55c] text-[#2b2b2b]"><Check className="h-3 w-3" /></span>
+                      ) : (
+                        <span className={`h-4 w-4 shrink-0 rounded-full ${statusOf(e) === 'in_progress' ? 'bg-[#f6d55c]/40' : 'bg-white/15'}`} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <button onClick={() => onGo('enquiry')} className="mt-4 inline-flex items-center gap-1 self-start text-xs text-white/60 transition-colors hover:text-white">
+                View all enquiries <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Shortcuts */}
+          <div className={`${GLASS} p-6`}>
+            <h3 className="mb-2 text-lg font-light text-[#1f1f1f]">Shortcuts</h3>
+            {ADMIN_SHORTCUTS.map(({ key, label, icon: Icon }) => (
+              <button key={key} onClick={() => onGo(key)}
+                className="group flex w-full items-center gap-3 border-b border-dashed border-slate-400/40 py-3.5 text-left last:border-0">
+                <Icon className="h-4 w-4 text-slate-500 transition-colors group-hover:text-[#2b2b2b]" />
+                <span className="flex-1 text-[15px] text-slate-800">{label}</span>
+                <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#2b2b2b]" />
+              </button>
+            ))}
+          </div>
+
+          {/* Week + live meetings */}
+          <div className={`${GLASS} p-6 lg:col-span-2`}>
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-white px-3 py-1 text-xs text-slate-600 shadow-sm">{monthName(-1)}</span>
+              <span className="text-lg font-light text-[#1f1f1f]">{today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
+              <span className="rounded-full bg-white px-3 py-1 text-xs text-slate-600 shadow-sm">{monthName(1)}</span>
+            </div>
+            <div className="mt-4 grid grid-cols-6 border-b border-dashed border-slate-400/40 pb-4">
+              {week.map((d) => {
+                const isToday = d.toDateString() === today.toDateString();
+                return (
+                  <div key={d.toISOString()} className="text-center">
+                    <p className={`text-sm ${isToday ? 'text-[#1f1f1f]' : 'text-slate-400'}`}>{d.toLocaleDateString('en-IN', { weekday: 'short' })}</p>
+                    <p className={`mx-auto mt-1 flex h-8 w-8 items-center justify-center rounded-full text-sm ${isToday ? 'bg-[#2b2b2b] text-white' : 'text-slate-400'}`}>{d.getDate()}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4">
+              <LiveMeetings onGo={onGo} />
+            </div>
+          </div>
+        </motion.div>
+
+        {/* ───────── Analytics ───────── */}
+        <motion.div variants={item} className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {/* Revenue trend — last 7 days */}
+          <div className={`${GLASS} p-6 lg:col-span-2`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-2xl font-light text-[#1f1f1f]">Revenue</h3>
+                <p className="text-xs text-slate-500">
+                  Quotation value · {data?.revenueWindow === 'recent' ? 'last 7 active days' : 'last 7 days'}
+                </p>
+              </div>
+              <div className="flex items-center gap-5">
+                <div className="text-right">
+                  <p className="text-3xl font-extralight leading-none text-[#1f1f1f]">{compactINR(weekRevenue)}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{weekDeals} quotation{weekDeals === 1 ? '' : 's'}</p>
+                </div>
+                <CornerLink onClick={() => onGo('quotation')} label="Open quotations" />
+              </div>
+            </div>
+            <div className="mt-5">
+              {!data && !error ? (
+                <div className="h-32 animate-pulse rounded-2xl bg-white/50" />
+              ) : revenueWeek.length === 0 ? (
+                <EmptyChart label="No quotations in the last 7 days" />
+              ) : (
+                <RevenueTrend rows={revenueWeek} mode={data?.revenueWindow ?? 'last7'} />
+              )}
+            </div>
+          </div>
+
+          {/* Top selling products */}
+          <div className={`${GLASS} p-6`}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-2xl font-light text-[#1f1f1f]">Top products</h3>
+                <p className="text-xs text-slate-500">By quotation value</p>
+              </div>
+              <CornerLink onClick={() => onGo('catalog')} label="Open catalog" />
+            </div>
+            <div className="mt-5">
+              {!data && !error ? (
+                <div className="space-y-4">
+                  {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-9 animate-pulse rounded-xl bg-white/50" />)}
+                </div>
+              ) : topProducts.length === 0 ? (
+                <EmptyChart label="No products quoted yet" />
+              ) : (
+                <TopProducts rows={topProducts} />
+              )}
+            </div>
+          </div>
+
+          {/* Product mix */}
+          <div className={`${GLASS} p-6`}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-2xl font-light text-[#1f1f1f]">Product mix</h3>
+                <p className="text-xs text-slate-500">Share of quotation value</p>
+              </div>
+              <CornerLink onClick={() => onGo('quotation')} label="Open quotations" />
+            </div>
+            <div className="mt-5">
+              {!data && !error ? (
+                <div className="h-[140px] animate-pulse rounded-full bg-white/50" />
+              ) : productMix.length === 0 ? (
+                <EmptyChart label="Nothing quoted yet" />
+              ) : (
+                <ProductMixDonut rows={productMix} />
+              )}
+            </div>
+          </div>
+        </motion.div>
       </motion.div>
-    </motion.div>
+    </>
   );
 };
 
@@ -560,10 +1194,14 @@ interface ErpAppProps {
 export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
   const still = useReducedMotion();
   const isEmployee = user.role === 'employee';
-  const nav = isEmployee ? EMPLOYEE_NAV : ADMIN_NAV;
+  const navSections = isEmployee ? EMPLOYEE_NAV : ADMIN_NAV;
+  const nav = navSections.flatMap((s) => s.items);
+  const mobilePrimary = isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const [page, setPage] = useState<PageKey>(isEmployee ? 'attendance' : 'dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [hrTab, setHrTab] = useState<HrTab>('directory');
+  const [openGroup, setOpenGroup] = useState<PageKey | null>(null);
 
   // Live copy of the account so a new profile photo reflects immediately.
   const [profile, setProfile] = useState<ErpUser>(user);
@@ -572,19 +1210,26 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
   const [uploadErr, setUploadErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const go = (p: PageKey) => { setPage(p); setMobileOpen(false); };
+  const go = (p: PageKey) => {
+    setPage(p);
+    setMobileOpen(false);
+    // Landing on a grouped page (HR) from anywhere should reveal its sub-items.
+    if (nav.some((n) => n.key === p && n.children)) setOpenGroup(p);
+  };
   const initials = (profile.name || profile.email || '?').trim().slice(0, 1).toUpperCase();
+  const isHome = page === 'dashboard';
+  const firstName = (profile.name || profile.email || '').split(' ')[0];
 
-  // Avatar: uploaded photo if present, else gradient initials.
-  const Avatar = ({ sizes, text = 'text-sm', ring = '' }: { sizes: string; text?: string; ring?: string }) =>
+  // Avatar: uploaded photo if present, else charcoal gradient initials.
+  const Avatar = ({ sizes, text = 'text-sm', ring = 'ring-2 ring-white' }: { sizes: string; text?: string; ring?: string }) =>
     profile.profilePicture ? (
       // Whole image fits inside the circle (logos aren't cropped); a blurred copy fills the gaps.
-      <span className={`${sizes} ${ring} relative block shrink-0 overflow-hidden rounded-full bg-slate-900`}>
-        <img src={profile.profilePicture} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-md" />
-        <img src={profile.profilePicture} alt={profile.name || 'Profile'} className="relative h-full w-full object-contain p-[10%]" />
+      <span className={`${sizes} ${ring} relative block shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-[#2b2b2b] to-black shadow-lg`}>
+        <img src={profile.profilePicture} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-lg" />
+        <img src={profile.profilePicture} alt={profile.name || 'Profile'} className="relative h-full w-full object-contain p-[8%]" />
       </span>
     ) : (
-      <span className={`${sizes} ${text} ${ring} flex items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 font-bold text-white`}>
+      <span className={`${sizes} ${text} ${ring} flex items-center justify-center rounded-full bg-gradient-to-br from-[#f6d55c] to-[#ffc700] font-semibold text-[#2b2b2b] shadow-lg`}>
         {initials}
       </span>
     );
@@ -616,14 +1261,14 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
 
   const renderSidebar = (mini: boolean) =>
     mini ? (
-      // Collapsed light rail
-      <div className="relative flex h-full w-full flex-col items-center border-r border-slate-200 bg-white">
+      // Collapsed rail
+      <div className="relative flex h-full w-full flex-col items-center bg-transparent">
         {/* expand (hamburger) */}
-        <div className="flex h-16 w-full items-center justify-center">
+        <div className="flex h-20 w-full items-center justify-center">
           <button
             onClick={() => setCollapsed(false)}
             aria-label="Expand sidebar"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-white/60"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -638,17 +1283,17 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 key={key}
                 onClick={() => go(key)}
                 title={label}
-                className={`group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-colors ${active ? '' : 'hover:bg-slate-100'}`}
+                className={`group relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${active ? '' : 'hover:bg-white/60'}`}
               >
                 {active && (
                   <motion.span
                     layoutId={still ? undefined : 'erp-rail-active'}
-                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 shadow-lg shadow-cyan-500/30"
+                    className="absolute inset-0 rounded-full bg-[#2b2b2b]"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
-                <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-white' : 'text-slate-400 group-hover:text-slate-700'}`} />
-                <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
+                <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-white' : 'text-slate-700'}`} />
+                <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-[#2b2b2b] px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
                   {label}
                 </span>
               </button>
@@ -657,112 +1302,122 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
         </nav>
 
         {/* footer: avatar + logout */}
-        <div className="flex flex-col items-center gap-2 border-t border-slate-100 py-3">
-          <button onClick={() => setProfileOpen(true)} title={profile.name || profile.email} className="rounded-full">
-            <Avatar sizes="h-10 w-10" ring="shadow ring-2 ring-white" />
+        <div className="flex flex-col items-center gap-3 py-4">
+          <button onClick={() => go('profile')} title={profile.name || profile.email} className="relative rounded-full hover:ring-2 hover:ring-[#f6d55c] transition-all">
+            <Avatar sizes="h-10 w-10" />
+            <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-white" />
           </button>
           <button
             onClick={onLogout}
             title="Log out"
-            className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+            className="group relative flex h-10 w-10 items-center justify-center rounded-full bg-[#2b2b2b] text-white transition-colors hover:bg-red-500"
           >
-            <LogOut className="h-5 w-5" />
-            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
+            <LogOut className="h-4 w-4" />
+            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-[#2b2b2b] px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
               Log out
             </span>
           </button>
         </div>
       </div>
     ) : (
-    <div className="relative flex h-full w-full flex-col bg-gradient-to-b from-[#0c1736] via-[#0a1324] to-[#070e1f] text-slate-300">
-      {/* ambient glows (contained so nav tooltips can still overflow) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute bottom-24 -right-10 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
-      </div>
-
+    // Full sidebar — flat white panel, soft-purple active pill (modern SaaS, not a dark ERP rail)
+    <div className="relative flex h-full w-full flex-col bg-transparent text-slate-700">
       {/* header / brand */}
-      <div className={`relative flex h-16 items-center border-b border-white/10 ${mini ? 'justify-center px-2' : 'gap-2.5 px-5'}`}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-black text-white shadow-lg shadow-cyan-500/30">
-          Cc
-        </span>
-        {!mini && (
-          <div className="leading-tight">
-            <div className="text-sm font-bold text-white">Criti Care</div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">ERP Portal</div>
-          </div>
-        )}
+      <div className="flex h-20 items-center gap-2.5 px-6">
+        <BrandLogo variant="light" eager className="h-12 w-auto" />
         <button onClick={() => setMobileOpen(false)} className="ml-auto text-slate-400 lg:hidden">
           <X className="h-5 w-5" />
         </button>
       </div>
 
       {/* nav */}
-      <nav className={`relative flex-1 space-y-1 p-3 ${mini ? 'overflow-visible' : 'overflow-y-auto'}`}>
-        {!mini && <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">Menu</p>}
-        {nav.map(({ key, label, icon: Icon }) => {
-          const active = page === key;
-          return (
-            <button
-              key={key}
-              onClick={() => go(key)}
-              title={mini ? label : undefined}
-              className={`group relative flex w-full items-center rounded-xl text-sm font-medium transition-colors ${
-                mini ? 'justify-center px-0 py-3' : 'gap-3 px-3 py-2.5'
-              } ${active ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
-            >
-              {active && (
-                <motion.span
-                  layoutId={still ? undefined : 'erp-nav-active'}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-cyan-500/25 to-sky-500/5 ring-1 ring-cyan-400/40"
-                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                />
-              )}
-              {active && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-cyan-400" />}
-              <Icon className="relative z-10 h-5 w-5 shrink-0" />
-              {!mini && <span className="relative z-10">{label}</span>}
-              {/* tooltip when collapsed */}
-              {mini && (
-                <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100 lg:block">
-                  {label}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav data-lenis-prevent className="erp-slim-scroll relative flex-1 overflow-y-auto px-4 py-2">
+        {navSections.map((section, si) => (
+          <div key={section.title ?? `s${si}`} className={si ? 'mt-5' : ''}>
+            {section.title && (
+              <p className="mb-1.5 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{section.title}</p>
+            )}
+            <div className="space-y-1.5">
+              {section.items.map(({ key, label, icon: Icon, children }) => {
+                const active = page === key;
+                const expanded = children ? openGroup === key : false;
+                return (
+                  <div key={key}>
+                    <button
+                      onClick={() => (children ? setOpenGroup(expanded ? null : key) : go(key))}
+                      aria-expanded={children ? expanded : undefined}
+                      className={`group relative flex w-full items-center gap-3 rounded-full px-4 py-3 text-[15px] transition-colors ${
+                        active ? 'text-white' : 'text-slate-700 hover:bg-white/60'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId={still ? undefined : 'erp-nav-active'}
+                          className="absolute inset-0 rounded-full bg-[#2b2b2b]"
+                          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                        />
+                      )}
+                      <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
+                      <span className="relative z-10 truncate">{label}</span>
+                      {children ? (
+                        <ChevronRight className={`relative z-10 ml-auto h-4 w-4 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                      ) : (
+                        active && <ChevronRight className="relative z-10 ml-auto h-4 w-4" />
+                      )}
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {children && expanded && (
+                        <motion.div
+                          initial={still ? false : { height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: EASE }}
+                          className="overflow-hidden"
+                        >
+                          <div className="ml-6 mt-1.5 space-y-1 border-l border-slate-300/70 pl-3">
+                            {children.map((c) => {
+                              const subActive = page === key && hrTab === c.key;
+                              return (
+                                <button
+                                  key={c.key}
+                                  onClick={() => { setHrTab(c.key); go(key); }}
+                                  className={`flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] transition-colors ${
+                                    subActive ? 'bg-[#f6d55c] font-semibold text-[#2b2b2b]' : 'text-slate-600 hover:bg-white/60'
+                                  }`}
+                                >
+                                  <c.icon className="h-4 w-4 shrink-0" />
+                                  <span className="truncate">{c.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       {/* footer: user + logout */}
-      <div className="relative border-t border-white/10 p-3">
-        {mini ? (
-          <span className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-xs font-bold text-white" title={user.name || user.email}>
-            {initials}
-          </span>
-        ) : (
-          <button onClick={() => setProfileOpen(true)} className="mb-2 flex w-full items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 text-left ring-1 ring-white/5 transition-colors hover:bg-white/10">
-            <span className="shrink-0"><Avatar sizes="h-8 w-8" text="text-xs" /></span>
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-xs font-semibold text-white">{profile.name || profile.email}</div>
-              <div className="truncate text-[10px] capitalize text-slate-400">{profile.role}</div>
-            </div>
-          </button>
-        )}
+      <div className="px-5 pb-6 pt-3">
         <button
           onClick={onLogout}
-          title={mini ? 'Log out' : undefined}
-          className={`group flex w-full items-center rounded-xl text-sm font-medium text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-300 ${
-            mini ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
-          }`}
+          className="w-full flex items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500"
         >
-          <LogOut className="h-5 w-5 shrink-0" />
-          {!mini && 'Log out'}
+          <LogOut className="h-4 w-4" /> Log out
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex bg-slate-100 text-slate-900">
+    <div className="erp-shell fixed inset-0 z-[60] bg-[#a7acb6] text-slate-900">
+      <div className="flex h-full w-full overflow-hidden bg-gradient-to-br from-[#ededed] via-[#f4f1e6] to-[#f8e8a6]">
       {/* Desktop sidebar (collapsible) */}
       <motion.aside
         animate={{ width: collapsed ? 76 : 256 }}
@@ -776,95 +1431,89 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
           <button
             onClick={() => setCollapsed(true)}
             aria-label="Collapse sidebar"
-            className="absolute -right-3 top-[70px] z-40 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:text-cyan-700"
+            className="absolute -right-3 top-7 z-40 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:text-[#2b2b2b]"
           >
             <ChevronRight className="h-3.5 w-3.5 rotate-180" />
           </button>
         )}
       </motion.aside>
 
-      {/* Mobile sidebar */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-20 bg-black/50 lg:hidden"
-            />
-            <motion.aside
-              initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-              className="fixed inset-y-0 left-0 z-30 w-64 lg:hidden"
-            >
-              {renderSidebar(false)}
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
       {/* Main */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl sm:h-[72px] sm:px-6">
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
-          <button onClick={() => setMobileOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 lg:hidden">
+        {/* Topbar — on the desktop dashboard it carries the greeting, like the reference */}
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-transparent px-4 sm:px-6 lg:h-24 lg:px-7">
+          <button onClick={() => setMobileOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 lg:hidden">
             <Menu className="h-5 w-5" />
           </button>
           {(() => {
             const PageIcon = nav.find((n) => n.key === page)?.icon || LayoutDashboard;
             return (
-              <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/25 sm:flex">
+              <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2b2b2b] text-white sm:flex lg:hidden">
                 <PageIcon className="h-5 w-5" />
               </span>
             );
           })()}
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-black tracking-tight text-slate-900 sm:text-xl">{PAGE_TITLE[page]}</h1>
-            {PAGE_SUBTITLE[page] && <p className="hidden truncate text-xs text-slate-500 sm:block">{PAGE_SUBTITLE[page]}</p>}
+            <h1 className="truncate text-lg font-extrabold tracking-tight text-[#1f1f1f] sm:text-2xl lg:text-[2.5rem] lg:leading-tight">
+              <span className={isHome ? 'lg:hidden' : ''}>{PAGE_TITLE[page]}</span>
+              {isHome && <span className="hidden lg:inline">Welcome back, {firstName}!</span>}
+            </h1>
+            {isHome ? (
+              <p className="hidden truncate text-xs text-slate-400 lg:block">
+                Here&rsquo;s what&rsquo;s happening today — {fmtDate(new Date().toISOString())}.
+              </p>
+            ) : (
+              PAGE_SUBTITLE[page] && <p className="hidden truncate text-xs text-slate-400 sm:block">{PAGE_SUBTITLE[page]}</p>
+            )}
           </div>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 md:inline-flex">
-              <CalendarCheck className="h-4 w-4 text-cyan-600" />
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/60 px-4 py-2.5 text-xs text-slate-600 xl:inline-flex">
+              <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
             <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} onGo={go} />
-            <span aria-hidden className="hidden h-8 w-px bg-slate-200 sm:block" />
             <button
-              onClick={() => setProfileOpen(true)}
-              title="Profile photo"
-              className="flex items-center gap-2.5 rounded-full border border-transparent p-0.5 transition-colors hover:border-cyan-200 hover:bg-cyan-50/50 sm:border-slate-200 sm:bg-white sm:py-1 sm:pl-1 sm:pr-3.5"
+              onClick={() => go('profile')}
+              title="My Profile"
+              className="rounded-full ring-2 ring-transparent transition-shadow hover:ring-[#f6d55c]"
             >
-              <Avatar sizes="h-9 w-9" ring="shadow-lg shadow-cyan-500/25" />
-              <span className="hidden text-left sm:block">
-                <span className="block max-w-[140px] truncate text-sm font-bold leading-tight text-slate-800">{profile.name || profile.email}</span>
-                <span className="flex items-center gap-1 text-[11px] capitalize text-slate-500">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {profile.role}
-                </span>
-              </span>
+              <Avatar sizes="h-10 w-10" />
+            </button>
+            {/* Quick logout — always one tap away on mobile, where the sidebar's logout is tucked inside the drawer */}
+            <button
+              onClick={onLogout}
+              title="Log out"
+              aria-label="Log out"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 lg:hidden"
+            >
+              <LogOut className="h-5 w-5" />
             </button>
           </div>
         </header>
 
         {/* Content */}
-        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-gradient-to-b from-slate-50 to-slate-100 p-4 sm:p-6">
-          {/* soft background accents */}
-          <div aria-hidden className="pointer-events-none fixed right-0 top-16 -z-0 h-72 w-72 rounded-full bg-cyan-400/5 blur-3xl" />
-          <div className="relative z-[1]">
+        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 lg:px-7 lg:pb-7 lg:pt-1">
+          {/* No z-index here: it would open a stacking context that traps page
+              modals below the sticky topbar (z-20), stealing their clicks. */}
+          <div className="relative">
             <AnimatePresence mode="wait">
               <motion.div
                 key={page}
                 initial={still ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.12 }}
               >
-                {page === 'dashboard' && <DashboardPage user={user} onGo={go} />}
+                {page === 'dashboard' && <DashboardPage user={profile} onGo={go} />}
                 {page === 'enquiry' && <EnquiryPage />}
                 {page === 'quotation' && <QuotationPage user={profile} />}
+                {page === 'billing' && <BillingPage />}
+                {page === 'payments' && <PaymentFollowUpPage />}
+                {page === 'employees' && <EmployeePage />}
+                {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
                 {page === 'parts' && <PartsPage />}
-                {page === 'hr' && <HrPage user={profile} />}
+                {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
@@ -893,7 +1542,76 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
             </AnimatePresence>
           </div>
         </main>
+
+        {/* Thin credit strip — desktop only; the mobile bottom nav occupies this space */}
+        <footer className="hidden shrink-0 items-center justify-center gap-1.5 border-t border-white/60 bg-white/30 px-7 py-2 backdrop-blur-sm lg:flex">
+          <span className="text-[11px] tracking-wide text-slate-500">Powered by</span>
+          <a
+            href="https://zentrixs.in"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="group relative text-[11px] font-bold uppercase tracking-[0.18em] text-[#2b2b2b] transition-colors hover:text-black"
+          >
+            Zentrixs
+            <span className="absolute -bottom-0.5 left-0 h-[1.5px] w-0 rounded-full bg-[#f6d55c] transition-all duration-300 group-hover:w-full" />
+          </a>
+        </footer>
       </div>
+      </div>
+
+      {/* Mobile sidebar */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+            />
+            <motion.aside
+              initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+              className="fixed inset-y-0 left-0 z-30 w-64 bg-gradient-to-b from-[#efefef] to-[#f7e9b0] lg:hidden"
+            >
+              {renderSidebar(false)}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile floating bottom nav (health-app style tab bar) */}
+      <nav className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-[28px] bg-[#2b2b2b]/95 px-2 py-2 shadow-2xl shadow-slate-900/30 ring-1 ring-white/10 backdrop-blur-xl lg:hidden">
+        {mobilePrimary.map((key) => {
+          const navItem = nav.find((n) => n.key === key);
+          if (!navItem) return null;
+          const Icon = navItem.icon;
+          const active = page === key;
+          return (
+            <button
+              key={key}
+              onClick={() => go(key)}
+              className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-semibold"
+            >
+              {active && (
+                <motion.span
+                  layoutId={still ? undefined : 'erp-mobile-nav-active'}
+                  className="absolute inset-x-2 inset-y-0.5 rounded-2xl bg-[#f6d55c]"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                />
+              )}
+              <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-400'}`} />
+              <span className={`relative z-10 ${active ? 'text-[#2b2b2b]' : 'text-slate-500'}`}>{navItem.label}</span>
+            </button>
+          );
+        })}
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-semibold text-slate-400"
+        >
+          <Menu className="h-5 w-5" />
+          <span>More</span>
+        </button>
+      </nav>
 
       {/* hidden file input for profile photo */}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
@@ -902,7 +1620,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
       <AnimatePresence>
         {profileOpen && (
           <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}
             onClick={() => !uploading && setProfileOpen(false)}
             className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
           >
@@ -923,7 +1641,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                   {profile.profilePicture ? (
                     <Avatar sizes="h-28 w-28" ring="ring-4 ring-slate-100" />
                   ) : (
-                    <span className="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-4xl font-bold text-white ring-4 ring-slate-100">{initials}</span>
+                    <span className="flex h-28 w-28 items-center justify-center rounded-full bg-[#f6d55c] text-4xl font-light text-[#2b2b2b] ring-4 ring-slate-100">{initials}</span>
                   )}
                   {uploading && (
                     <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white">
@@ -939,7 +1657,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#2b2b2b] px-5 py-2.5 text-sm font-medium text-white shadow-lg transition-colors hover:bg-black disabled:opacity-60"
                 >
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                   {uploading ? 'Uploading…' : profile.profilePicture ? 'Change photo' : 'Upload photo'}

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { erpApi, type ErpUser } from './erpApi';
 import { TrackMap, type MapPoint } from './TrackMap';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -222,18 +223,15 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Smartphone className="h-3 w-3" /> Mobile Number</label>
-            <select value={mobile} onChange={(e) => setMobile(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-400">
-              <option value="all">All Mobile Numbers</option>
-              {mobiles.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <CustomSelect value={mobile} onChange={setMobile} options={[{ value: 'all', label: 'All Mobile Numbers' }, ...mobiles.map((m) => ({ value: m, label: m }))]} />
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Calendar className="h-3 w-3" /> From Date</label>
-            <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-400" />
+            <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Calendar className="h-3 w-3" /> To Date</label>
-            <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-400" />
+            <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
           </div>
         </div>
       </div>

@@ -72,14 +72,16 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: EASE }}
       whileHover={still ? undefined : { y: -4 }}
-      className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-slate-200/50 bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm transition-shadow hover:shadow-lg hover:shadow-slate-200/50"
+      className="group overflow-hidden rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50"
     >
-      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/20 transition-transform group-hover:scale-110`}>
-        <Icon className="h-6 w-6" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-3xl font-black tracking-tight text-slate-900">{value}</div>
-        <div className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</div>
+          <div className="truncate text-4xl font-light tracking-tight text-[#1f1f1f]">{value}</div>
+        </div>
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
+          <Icon className="h-6 w-6" />
+        </span>
       </div>
     </motion.div>
   );
@@ -357,10 +359,10 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
 
       {/* Detailed Stats Cards */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3, ease: EASE }} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile icon={FileText} label="Total quotations" value={stats.total.toLocaleString('en-IN')} tone="from-violet-500 to-purple-600" />
+        <StatTile icon={FileText} label="Total quotations" value={stats.total.toLocaleString('en-IN')} tone="from-[#2b2b2b] to-black" />
         <StatTile icon={IndianRupee} label="Total value" value={fmtCompact(stats.totalValue)} tone="from-emerald-500 to-green-600" />
-        <StatTile icon={CalendarRange} label="This month" value={stats.month.toLocaleString('en-IN')} tone="from-cyan-500 to-sky-600" />
-        <StatTile icon={ReceiptText} label="Avg value" value={fmtCompact(stats.avg)} tone="from-amber-500 to-orange-600" />
+        <StatTile icon={CalendarRange} label="This month" value={stats.month.toLocaleString('en-IN')} tone="from-[#2b2b2b] to-black" />
+        <StatTile icon={ReceiptText} label="Avg value" value={fmtCompact(stats.avg)} tone="from-[#f6d55c] to-[#ffc700]" />
       </motion.div>
 
       {/* Toolbar */}

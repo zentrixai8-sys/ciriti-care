@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, RefreshCw, Inbox, LayoutGrid, List, MapPin, Phone, Mail, CalendarDays,
-  Download, Eye, X, UsersRound, ShieldCheck, Sparkles, Pencil, Briefcase, Loader2, Check, UserPlus,
+  Download, Eye, X, UsersRound, ShieldCheck, Sparkles, Pencil, Trash2, Briefcase, Loader2, Check, UserPlus,
   Clock, IndianRupee, CalendarX,
 } from 'lucide-react';
-import { erpApi, fmtDate } from './erpApi';
+import { erpApi, fmtDate, type EmployeeLinkedCounts } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -36,8 +37,8 @@ const fmtSalary = (v: unknown) => {
 };
 
 const PALETTE = [
-  'from-cyan-500 to-sky-600', 'from-violet-500 to-purple-600', 'from-emerald-500 to-green-600',
-  'from-amber-500 to-orange-600', 'from-rose-500 to-pink-600', 'from-blue-500 to-indigo-600',
+  'from-[#2b2b2b] to-black', 'from-[#2b2b2b] to-black', 'from-emerald-500 to-green-600',
+  'from-[#f6d55c] to-[#ffc700]', 'from-[#f6d55c] to-[#ffc700]', 'from-blue-500 to-indigo-600',
 ];
 const initials = (s = '') => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const toneFor = (s = '') => PALETTE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
@@ -77,10 +78,10 @@ const EmployeeModal: React.FC<{ e: Employee; onClose: () => void }> = ({ e, onCl
         className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
         {/* header with avatar + identity */}
-        <div className="relative flex flex-col items-center bg-gradient-to-br from-cyan-500 to-sky-600 px-5 pb-6 pt-5 text-center">
+        <div className="relative flex flex-col items-center bg-gradient-to-br from-[#2b2b2b] to-black px-5 pb-6 pt-5 text-center">
           <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
           <div className="relative flex w-full items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-100">Employee</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-white/60">Employee</span>
             <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/20 hover:text-white"><X className="h-5 w-5" /></button>
           </div>
           <div className="mt-2 rounded-full p-1 ring-4 ring-white/30">
@@ -88,7 +89,7 @@ const EmployeeModal: React.FC<{ e: Employee; onClose: () => void }> = ({ e, onCl
           </div>
           <h3 className="mt-3 text-xl font-bold text-white">{e.name}</h3>
           {(e.designation || e.department) && (
-            <p className="mt-0.5 text-sm font-medium text-cyan-100">{[e.designation, e.department].filter(Boolean).join(' · ')}</p>
+            <p className="mt-0.5 text-sm font-medium text-white/60">{[e.designation, e.department].filter(Boolean).join(' · ')}</p>
           )}
           <div className="mt-2.5 flex items-center gap-2">
             <span className="rounded-md bg-white/20 px-2 py-0.5 font-mono text-xs font-bold text-white">{e.empCode || '—'}</span>
@@ -113,7 +114,7 @@ const EmployeeModal: React.FC<{ e: Employee; onClose: () => void }> = ({ e, onCl
             <div className="border-t border-slate-100 pt-4">
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500"><ShieldCheck className="h-3.5 w-3.5" /> Access</p>
               <div className="flex flex-wrap gap-1.5">
-                {e.permissions.map((p) => <span key={p} className="rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-1 text-[11px] font-semibold capitalize text-cyan-800">{p}</span>)}
+                {e.permissions.map((p) => <span key={p} className="rounded-lg border border-[#f6d55c] bg-[#f6d55c]/20 px-2 py-1 text-[11px] font-semibold capitalize text-[#2b2b2b]">{p}</span>)}
               </div>
             </div>
           )}
@@ -139,7 +140,7 @@ const EmployeeCard: React.FC<{ e: Employee; index: number; onView: (e: Employee)
         <span className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-white bg-emerald-500" />
       </div>
       <h3 className="mt-3 truncate font-bold text-slate-900">{e.name}</h3>
-      {e.designation && <p className="truncate text-xs font-medium text-cyan-700">{e.designation}</p>}
+      {e.designation && <p className="truncate text-xs font-medium text-[#2b2b2b]">{e.designation}</p>}
       <span className="mt-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{e.empCode || '—'}</span>
       {e.locationName && <p className="mt-2 flex items-center gap-1 truncate text-xs text-slate-500"><MapPin className="h-3 w-3 shrink-0" /> {shortLoc(e.locationName)}</p>}
       {e.phone && <p className="mt-0.5 font-mono text-xs text-slate-400">{e.phone}</p>}
@@ -184,7 +185,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
     } finally { setSaving(false); }
   };
 
-  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-2 focus:ring-cyan-100';
+  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
   const lbl = 'mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500';
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
@@ -231,10 +232,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
             </div>
             <div>
               <label className={lbl}>Status</label>
-              <select value={form.status} onChange={(ev) => set('status', ev.target.value)} className={fld}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+              <CustomSelect value={form.status} onChange={(val) => set('status', val)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -248,10 +246,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label className={lbl}>Week off</label>
-              <select value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}>
-                <option value="">None</option>
-                {WEEKDAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
+              <CustomSelect value={form.weekOff} onChange={(val) => set('weekOff', val)} options={[{ value: '', label: 'None' }, ...WEEKDAYS.map((d) => ({ value: d, label: d }))]} />
             </div>
           </div>
           <div>
@@ -262,7 +257,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
         </div>
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 hover:bg-cyan-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Save changes
           </button>
         </div>
@@ -272,6 +267,100 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
 };
 
 // ── add employee modal ──
+// Two-step delete: the first attempt reports what the employee is still linked
+// to (attendance, leaves, visits…), and only a second, explicit confirm forces it.
+const RemoveEmployeeModal: React.FC<{ e: Employee; onClose: () => void; onRemoved: (id: string) => void }> = ({ e, onClose, onRemoved }) => {
+  const still = useReducedMotion();
+  const [linked, setLinked] = useState<EmployeeLinkedCounts | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const run = async (force: boolean) => {
+    setErr('');
+    setBusy(true);
+    try {
+      const res = await erpApi.deleteEmployee(e._id as string, force);
+      if (res.ok) return onRemoved(e._id as string);
+      if (res.linked) setLinked(res.linked);
+      else setErr(res.error || 'Could not remove this employee');
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Could not remove this employee');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const LINK_LABELS: (readonly [keyof EmployeeLinkedCounts & string, string])[] = [
+    ['attendance', 'Attendance records'],
+    ['leaves', 'Leave requests'],
+    ['visits', 'Field visits'],
+    ['followUps', 'Follow-ups'],
+    ['quotations', 'Quotations'],
+  ];
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <motion.div
+        initial={still ? false : { opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.97 }}
+        transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
+        className="w-full max-w-md overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl">
+
+        <div className="flex items-start gap-3 bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500/90 shadow-lg">
+            <Trash2 className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold leading-tight">Remove employee</h2>
+            <p className="mt-0.5 truncate text-xs text-white/60">{e.name}{e.empCode ? ` · ${e.empCode}` : ''}</p>
+          </div>
+          <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-xl text-white/70 transition-colors hover:bg-white/15 hover:text-white">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4 p-6">
+          {!linked ? (
+            <p className="text-sm text-slate-600">
+              This permanently deletes <span className="font-semibold text-slate-900">{e.name}</span> from the employee directory. This cannot be undone.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">
+                <span className="font-semibold text-slate-900">{e.name}</span> still has linked records. Deleting now leaves these orphaned:
+              </p>
+              <ul className="space-y-1.5 rounded-xl bg-white/60 p-3 ring-1 ring-white/80">
+                {LINK_LABELS.filter(([k]) => linked[k] > 0).map(([k, label]) => (
+                  <li key={k} className="flex items-center justify-between text-sm">
+                    <span className="text-slate-600">{label}</span>
+                    <span className="font-bold text-slate-900">{linked[k]}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="rounded-xl bg-[#f6d55c]/25 px-3 py-2 text-xs text-[#2b2b2b]">
+                Setting the employee to <span className="font-bold">inactive</span> instead keeps their history intact.
+              </p>
+            </>
+          )}
+          {err && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{err}</p>}
+        </div>
+
+        <div className="flex justify-end gap-3 border-t border-white/80 bg-white/40 px-6 py-4 backdrop-blur-sm">
+          <button onClick={onClose} disabled={busy}
+            className="rounded-xl bg-white/60 px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 transition-all hover:bg-white disabled:opacity-50">
+            Cancel
+          </button>
+          <button onClick={() => run(!!linked)} disabled={busy}
+            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-rose-600/25 transition-all hover:bg-rose-700 disabled:opacity-50">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {linked ? 'Delete anyway' : 'Delete'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
 const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employee) => void }> = ({ onClose, onCreated }) => {
   const still = useReducedMotion();
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', designation: '', department: '', shiftStart: '', shiftEnd: '', weekOff: '', salary: '' });
@@ -296,7 +385,7 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
     } finally { setSaving(false); }
   };
 
-  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-2 focus:ring-cyan-100';
+  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
   const lbl = 'mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500';
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
@@ -304,7 +393,7 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
         className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-cyan-50 to-white p-5">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-[#faf8f3] to-white p-5">
           <div><h3 className="text-lg font-bold text-slate-900">Add employee</h3><p className="text-sm text-slate-500">Employee code is assigned automatically.</p></div>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
@@ -328,13 +417,13 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div><label className={lbl}>Shift start</label><input type="time" value={form.shiftStart} onChange={(ev) => set('shiftStart', ev.target.value)} className={fld} /></div>
             <div><label className={lbl}>Shift end</label><input type="time" value={form.shiftEnd} onChange={(ev) => set('shiftEnd', ev.target.value)} className={fld} /></div>
-            <div className="col-span-2 sm:col-span-1"><label className={lbl}>Week off</label><select value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}><option value="">None</option>{WEEKDAYS.map((d) => <option key={d} value={d}>{d}</option>)}</select></div>
+            <div className="col-span-2 sm:col-span-1"><label className={lbl}>Week off</label><CustomSelect value={form.weekOff} onChange={(val) => set('weekOff', val)} options={[{ value: '', label: 'None' }, ...WEEKDAYS.map((d) => ({ value: d, label: d }))]} /></div>
           </div>
           {err && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{err}</p>}
         </div>
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 hover:bg-cyan-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Add employee
           </button>
         </div>
@@ -354,6 +443,7 @@ export const EmployeePage: React.FC = () => {
   const [viewing, setViewing] = useState<Employee | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Employee | null>(null);
 
   const onSaved = (row: Employee) => {
     setRows((prev) => prev.map((r) => (r._id === row._id ? { ...r, ...row } : r)));
@@ -399,7 +489,7 @@ export const EmployeePage: React.FC = () => {
         </div>
       );
     } },
-    { key: 'empCode', label: 'Employee ID', render: (v) => <span className="rounded-md bg-cyan-50 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-700">{String(v || '—')}</span> },
+    { key: 'empCode', label: 'Employee ID', render: (v) => <span className="rounded-md bg-[#f6d55c]/20 px-2 py-0.5 font-mono text-xs font-semibold text-[#2b2b2b]">{String(v || '—')}</span> },
     { key: 'designation', label: 'Designation & Dept', render: (v, r) => {
       const e = r as Employee;
       if (!e.designation && !e.department) return <span className="text-slate-300">—</span>;
@@ -426,8 +516,9 @@ export const EmployeePage: React.FC = () => {
     { key: 'status', label: 'Status', render: (v) => <StatusPill value={v} /> },
     { key: '_id', label: 'Action', align: 'right', render: (_v, r) => (
       <div className="flex items-center justify-end gap-1.5">
-        <button onClick={() => setViewing(r as Employee)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-700"><Eye className="h-3.5 w-3.5" /> View</button>
-        <button onClick={() => setEditing(r as Employee)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-cyan-700 transition-colors hover:border-cyan-300 hover:bg-cyan-50"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+        <button onClick={() => setViewing(r as Employee)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-[#2b2b2b] hover:text-[#2b2b2b]"><Eye className="h-3.5 w-3.5" /> View</button>
+        <button onClick={() => setEditing(r as Employee)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#2b2b2b] transition-colors hover:border-[#2b2b2b] hover:bg-[#f6d55c]/20"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+        <button onClick={() => setRemoving(r as Employee)} title="Remove employee" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
     ) },
   ];
@@ -437,7 +528,7 @@ export const EmployeePage: React.FC = () => {
       {/* Header */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
         className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/25"><UsersRound className="h-5 w-5" /></span>
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b2b2b] to-black text-white shadow-lg shadow-black/20"><UsersRound className="h-5 w-5" /></span>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold text-slate-900">Employee Directory</h2>
@@ -450,9 +541,9 @@ export const EmployeePage: React.FC = () => {
             <button onClick={() => setView('table')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'table' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><List className="h-3.5 w-3.5" /> Table</button>
             <button onClick={() => setView('cards')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><LayoutGrid className="h-3.5 w-3.5" /> Cards</button>
           </div>
-          <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-cyan-300 hover:text-cyan-700"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</button>
+          <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-[#2b2b2b] hover:text-[#2b2b2b]"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</button>
           <button onClick={() => exportCsv(filtered)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"><Download className="h-3.5 w-3.5" /> Export</button>
-          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500"><UserPlus className="h-3.5 w-3.5" /> Add Employee</button>
+          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b2b2b] px-3 py-2 text-xs font-bold text-white shadow-lg shadow-black/20 transition-colors hover:bg-black"><UserPlus className="h-3.5 w-3.5" /> Add Employee</button>
         </div>
       </motion.div>
 
@@ -461,15 +552,15 @@ export const EmployeePage: React.FC = () => {
         <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05, ease: EASE }}
           className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
           <div className="mb-3 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-cyan-500" />
+            <Sparkles className="h-4 w-4 text-[#2b2b2b]" />
             <h3 className="text-sm font-bold text-slate-800">Team &amp; Quick Profiles</h3>
-            <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-cyan-700">{rows.length}</span>
+            <span className="rounded-full bg-[#f6d55c] px-2 py-0.5 text-[10px] font-bold text-[#2b2b2b]">{rows.length}</span>
             <span className="ml-auto text-[11px] text-slate-400">Click a profile to view details</span>
           </div>
           <div data-lenis-prevent className="flex gap-4 overflow-x-auto pb-2">
             {rows.map((e) => (
               <button key={e._id} onClick={() => setViewing(e)} className="group flex w-16 shrink-0 flex-col items-center gap-1.5">
-                <span className="rounded-full bg-gradient-to-tr from-cyan-500 to-sky-500 p-[2px] transition-transform group-hover:scale-105">
+                <span className="rounded-full bg-gradient-to-tr from-[#f6d55c] to-[#ffc700] p-[2px] transition-transform group-hover:scale-105">
                   <span className="block rounded-full bg-white p-[2px]"><Avatar e={e} size="h-12 w-12" text="text-sm" /></span>
                 </span>
                 <span className="w-full truncate text-center text-[11px] font-semibold text-slate-700">{(e.name || '').split(' ')[0]}</span>
@@ -485,13 +576,11 @@ export const EmployeePage: React.FC = () => {
         <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, ID, email, phone…"
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" />
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
         </div>
-        <select value={locFilter} onChange={(e) => setLocFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400">
-          <option value="all">All locations</option>
-          {locations.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
+        <CustomSelect value={locFilter} onChange={setLocFilter}
+          options={[{ value: 'all', label: 'All locations' }, ...locations.map((l) => ({ value: l, label: l }))]}
+          className="w-44 shrink-0" />
         <span className="ml-auto text-xs text-slate-500">Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of {rows.length}</span>
       </div>
 
@@ -523,6 +612,13 @@ export const EmployeePage: React.FC = () => {
       </AnimatePresence>
       <AnimatePresence>
         {adding && <AddEmployeeModal onClose={() => setAdding(false)} onCreated={onCreated} />}
+        {removing && (
+          <RemoveEmployeeModal
+            e={removing}
+            onClose={() => setRemoving(null)}
+            onRemoved={(id) => { setRows((prev) => prev.filter((r) => r._id !== id)); setRemoving(null); }}
+          />
+        )}
       </AnimatePresence>
     </div>
   );

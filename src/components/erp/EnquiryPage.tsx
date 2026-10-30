@@ -38,8 +38,8 @@ const STATUS_ORDER: FollowStatus[] = ['new', 'in_progress', 'done'];
 const statusOf = (e: Enquiry): FollowStatus => (e.followUpStatus && STATUS[e.followUpStatus] ? e.followUpStatus : 'new');
 
 const PALETTE = [
-  'from-cyan-500 to-sky-600', 'from-violet-500 to-purple-600', 'from-emerald-500 to-green-600',
-  'from-amber-500 to-orange-600', 'from-rose-500 to-pink-600', 'from-blue-500 to-indigo-600',
+  'from-[#2b2b2b] to-black', 'from-[#2b2b2b] to-black', 'from-emerald-500 to-green-600',
+  'from-[#f6d55c] to-[#ffc700]', 'from-[#f6d55c] to-[#ffc700]', 'from-blue-500 to-indigo-600',
 ];
 const initials = (s = '') => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const toneFor = (s = '') => PALETTE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
@@ -70,17 +70,27 @@ const StatusBadge: React.FC<{ status: FollowStatus }> = ({ status }) => {
   );
 };
 
-// ── stat tile ──
+// ── stat tile (modern glassmorphism) ──
 const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; label: string; value: number; tone: string }> = ({ icon: Icon, label, value, tone }) => (
-  <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-lg`}>
-      <Icon className="h-5 w-5" />
-    </span>
-    <div className="leading-tight">
-      <div className="text-2xl font-black tracking-tight text-slate-900">{value.toLocaleString('en-IN')}</div>
-      <div className="text-xs font-semibold text-slate-500">{label}</div>
+  <motion.div
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+    whileHover={{ y: -4 }}
+    transition={{ duration: 0.3 }}
+    className="group rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm p-5 transition-all hover:ring-[#f6d55c]/50 hover:bg-white/70"
+  >
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">{label}</div>
+        <div className="text-4xl font-light tracking-tight text-[#1f1f1f]">
+          {value.toLocaleString('en-IN')}
+        </div>
+      </div>
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
+        <Icon className="h-6 w-6" />
+      </span>
     </div>
-  </div>
+  </motion.div>
 );
 
 // ── enquiry card ──
@@ -276,7 +286,7 @@ export const EnquiryPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'cards' | 'list'>('cards');
+  const [view, setView] = useState<'cards' | 'list'>('list');
   const [statusFilter, setStatusFilter] = useState<'all' | FollowStatus>('all');
   const [editing, setEditing] = useState<Enquiry | null>(null);
 
@@ -352,10 +362,10 @@ export const EnquiryPage: React.FC = () => {
     <div className="space-y-5">
       {/* Stats */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile icon={Mailbox} label="Total enquiries" value={stats.total} tone="from-cyan-500 to-sky-600" />
-        <StatTile icon={CircleDashed} label="Needs follow-up" value={stats.pending} tone="from-amber-500 to-orange-600" />
+        <StatTile icon={Mailbox} label="Total enquiries" value={stats.total} tone="from-[#2b2b2b] to-black" />
+        <StatTile icon={CircleDashed} label="Needs follow-up" value={stats.pending} tone="from-[#f6d55c] to-[#ffc700]" />
         <StatTile icon={CalendarDays} label="Today" value={stats.today} tone="from-emerald-500 to-green-600" />
-        <StatTile icon={CalendarRange} label="This week" value={stats.week} tone="from-violet-500 to-purple-600" />
+        <StatTile icon={CalendarRange} label="This week" value={stats.week} tone="from-[#2b2b2b] to-black" />
       </motion.div>
 
       {/* Toolbar */}

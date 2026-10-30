@@ -30,6 +30,11 @@ export interface DashboardResponse {
     customers: number;
   };
   recentEnquiries: Record<string, unknown>[];
+  topProducts?: { name: string; qty: number; revenue: number; deals: number }[];
+  productMix?: { name: string; value: number }[];
+  revenueWeek?: { date: string; revenue: number; count: number }[];
+  /** 'last7' = trailing week; 'recent' = the last 7 days that actually have quotations. */
+  revenueWindow?: 'last7' | 'recent';
   error?: string;
 }
 
@@ -115,6 +120,219 @@ export interface NewQuotation {
   termsAndConditions?: string;
 }
 
+export type BillPaymentStatus = 'unpaid' | 'partial' | 'paid';
+
+export interface CompanySettings {
+  _id?: string | null;
+  companyName: string;
+  financialYear: string;
+  companyAddress: string;
+  form20B: string;
+  form21B: string;
+  gstNumber: string;
+  stateName: string;
+  stateCode: string;
+  companyPhone: string;
+  companyEmail: string;
+  website: string;
+  bankAccountName: string;
+  bankName: string;
+  accountNumber: string;
+  branchName: string;
+  ifscCode: string;
+  swiftCode: string;
+  jurisdiction: string;
+  declarations: string[];
+}
+
+export interface InvoiceItem {
+  _id?: string;
+  slNo?: number;
+  productId?: string;
+  description: string;
+  subDescription?: string;
+  hsnSac?: string;
+  batch?: string;
+  exp?: string;
+  quantity: number;
+  unit?: string;
+  rate: number;
+  ratePer?: string;
+  amount?: number;
+}
+
+export interface InvoiceTax {
+  gstRate: number;
+  discount: number;
+  taxableValue: number;
+  interState: boolean;
+  cgstRate: number; cgstAmount: number;
+  sgstRate: number; sgstAmount: number;
+  igstRate: number; igstAmount: number;
+  totalTax: number;
+  roundOff: number;
+  grandTotal: number;
+}
+
+export interface Billing {
+  _id: string;
+  invoiceNo: number;
+  invoiceDate?: string;
+  buyersOrderDate?: string | null;
+  financialYear?: string;
+  buyer: {
+    customerId?: string;
+    name: string;
+    address?: string;
+    city?: string;
+    stateName?: string;
+    stateCode?: string;
+    gstin?: string;
+    mobile?: string;
+    email?: string;
+  };
+  items: InvoiceItem[];
+  totalQuantity?: number;
+  tax: InvoiceTax;
+  amountInWords?: string;
+  taxAmountInWords?: string;
+  payment: { status: BillPaymentStatus; paidAmount: number; balance: number; mode?: string; paidAt?: string | null };
+  notes?: string;
+  sellerSnapshot?: CompanySettings;
+  deliveryNote?: string;
+  modeTermsOfPayment?: string;
+  referenceNoAndDate?: string;
+  otherReferences?: string;
+  buyersOrderNo?: string;
+  dispatchDocNo?: string;
+  deliveryNoteDate?: string;
+  dispatchedThrough?: string;
+  destination?: string;
+  termsOfDelivery?: string;
+  createdAt?: string;
+}
+
+export interface BillingListResponse {
+  ok: boolean;
+  rows: Billing[];
+  total: number;
+  page: number;
+  pages: number;
+  stats: { total: number; totalValue: number; paidValue: number; dueValue: number };
+  error?: string;
+}
+
+export interface NewBilling {
+  buyer: Billing['buyer'];
+  items: InvoiceItem[];
+  gstRate?: number;
+  discount?: number;
+  paidAmount?: number;
+  paymentMode?: string;
+  invoiceDate?: string;
+  buyersOrderDate?: string;
+  notes?: string;
+  deliveryNote?: string;
+  modeTermsOfPayment?: string;
+  referenceNoAndDate?: string;
+  otherReferences?: string;
+  buyersOrderNo?: string;
+  dispatchDocNo?: string;
+  deliveryNoteDate?: string;
+  dispatchedThrough?: string;
+  destination?: string;
+  termsOfDelivery?: string;
+}
+
+export interface PaymentEntry {
+  _id: string;
+  amount: number;
+  date: string;
+  mode?: string;
+  reference?: string;
+  note?: string;
+}
+
+export type FollowUpState = 'overdue' | 'today' | 'upcoming' | 'none';
+
+export interface PaymentFollowUp {
+  _id: string;
+  invoiceNo: number;
+  invoiceDate?: string;
+  buyer: Billing['buyer'];
+  grandTotal: number;
+  paidAmount: number;
+  balance: number;
+  status: BillPaymentStatus;
+  ageDays: number;
+  /** Paid before the itemised log existed, so it has no individual entry. */
+  openingPaid: number;
+  payments: PaymentEntry[];
+  followUp?: { nextDate?: string | null; remark?: string } | null;
+  followUpState: FollowUpState;
+}
+
+export interface PaymentFollowUpResponse {
+  ok: boolean;
+  rows: PaymentFollowUp[];
+  stats: { outstanding: number; overdue: number; dueToday: number; billsPending: number; collected: number };
+  error?: string;
+}
+
+export interface EmployeeLinkedCounts {
+  attendance: number;
+  leaves: number;
+  visits: number;
+  followUps: number;
+  quotations: number;
+}
+
+export interface EmployeeDeleteResponse {
+  ok: boolean;
+  deleted?: number;
+  linked?: EmployeeLinkedCounts;
+  totalLinked?: number;
+  error?: string;
+  hint?: string;
+}
+
+export interface Customer {
+  _id: string;
+  name: string;
+  city?: string;
+  state?: string;
+  district?: string;
+  address?: string;
+  pincode?: string;
+  mobile?: string;
+  email?: string;
+  gstin?: string;
+  contactPerson?: string;
+  status?: string;
+  isApproved?: boolean;
+  createdAt?: string;
+}
+
+export interface CustomerListResponse {
+  ok: boolean;
+  rows: Customer[];
+  total: number;
+  page: number;
+  pages: number;
+  cities: string[];
+  stats: { total: number; active: number; inactive: number };
+  error?: string;
+}
+
+export interface CustomerDeleteResponse {
+  ok: boolean;
+  deleted?: number;
+  linked?: { quotations: number; billings: number };
+  totalLinked?: number;
+  error?: string;
+  hint?: string;
+}
+
 export async function updateAccountPhoto(email: string, profilePicture: string): Promise<{ ok: boolean; user?: ErpUser; error?: string }> {
   const res = await fetch(`${API_URL}/api/account/photo`, {
     method: 'PATCH',
@@ -142,6 +360,29 @@ export const erpApi = {
   createQuotation: (data: NewQuotation) => postJson<UpdateResponse>('/quotations', data),
   saveQuotationPdf: (id: string, quotationPdf: string) =>
     patchJson<{ ok: boolean; quotationPdf?: string }>(`/quotations/${id}/pdf`, { quotationPdf }),
+  customersList: (params: { page?: number; limit?: number; q?: string; city?: string; status?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.q) qs.set('q', params.q);
+    if (params.city && params.city !== 'all') qs.set('city', params.city);
+    if (params.status && params.status !== 'all') qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return getJson<CustomerListResponse>(`/customers-list${suffix}`);
+  },
+  updateCustomer: (id: string, data: Partial<Omit<Customer, '_id'>>) =>
+    patchJson<{ ok: boolean; row?: Customer }>(`/customers/${id}`, data),
+  // Resolves on 409 so the caller can show what the customer is still linked to.
+  deleteCustomer: async (id: string, force = false): Promise<CustomerDeleteResponse> => {
+    const res = await fetch(`${API_URL}/api/erp/customers/${id}${force ? '?force=true' : ''}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = (await res.json().catch(() => ({}))) as CustomerDeleteResponse;
+    if (res.status === 409) return data;
+    if (!res.ok || !data?.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+    return data;
+  },
   searchCustomers: (q: string) => getJson<{ rows: CustomerOption[] }>(`/customers?q=${encodeURIComponent(q)}`),
   createCustomer: (data: { name: string; city?: string; mobile?: string; email?: string }) =>
     postJson<{ ok: boolean; customer: CustomerOption }>('/customers', data),
@@ -184,12 +425,54 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/team/${id}`, data),
   createEmployee: (data: { name: string; email: string; password: string; phone?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data),
+  // Resolves (rather than throwing) on 409 so the caller can show what the
+  // employee is still linked to and offer a forced delete.
+  deleteEmployee: async (id: string, force = false): Promise<EmployeeDeleteResponse> => {
+    const res = await fetch(`${API_URL}/api/erp/team/${id}${force ? '?force=true' : ''}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = (await res.json().catch(() => ({}))) as EmployeeDeleteResponse;
+    if (res.status === 409) return data;
+    if (!res.ok || !data?.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+    return data;
+  },
   createProduct: (data: { productName: string; productCode?: string; companyName?: string; category?: string; description?: string; imageUrl?: string; hsnCode?: string; unitPrice?: number; gstRate?: number; stock?: number; status?: string }) =>
     postJson<{ ok: boolean; row?: Record<string, unknown> }>('/products', data),
   updateProduct: (id: string, data: Partial<{ productName: string; productCode: string; companyName: string; category: string; description: string; imageUrl: string; hsnCode: string; unitPrice: number; gstRate: number; stock: number; status: string }>) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/products/${id}`, data),
   deleteProduct: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/products/${id}`),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
+
+  billings: (params: { page?: number; limit?: number; q?: string; status?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.q) qs.set('q', params.q);
+    if (params.status && params.status !== 'all') qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return getJson<BillingListResponse>(`/billings${suffix}`);
+  },
+  billing: (id: string) => getJson<{ ok: boolean; row: Billing; company: CompanySettings }>(`/billings/${id}`),
+  createBilling: (data: NewBilling) => postJson<{ ok: boolean; row?: Billing }>('/billings', data),
+  updateBilling: (id: string, data: Partial<NewBilling>) => patchJson<{ ok: boolean; row?: Billing }>(`/billings/${id}`, data),
+  deleteBilling: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/billings/${id}`),
+  paymentFollowUps: (params: { q?: string; scope?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.scope) qs.set('scope', params.scope);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return getJson<PaymentFollowUpResponse>(`/payment-followups${suffix}`);
+  },
+  addPayment: (id: string, data: { amount: number; date?: string; mode?: string; reference?: string; note?: string }) =>
+    postJson<{ ok: boolean; row?: Billing }>(`/billings/${id}/payments`, data),
+  deletePayment: (id: string, paymentId: string) =>
+    deleteJson<{ ok: boolean; row?: Billing }>(`/billings/${id}/payments/${paymentId}`),
+  saveFollowUp: (id: string, data: { nextDate?: string | null; remark?: string }) =>
+    patchJson<{ ok: boolean; row?: Billing }>(`/billings/${id}/followup`, data),
+  companySettings: () => getJson<{ ok: boolean; settings: CompanySettings }>('/company-settings'),
+  saveCompanySettings: (data: Partial<CompanySettings>) =>
+    patchJson<{ ok: boolean; settings: CompanySettings }>('/company-settings', data),
   // ── Sales field visits & follow-ups (GPS-tracked; new `salesvisits` collection) ──
   salesVisits: (date?: string, employeeId?: string) => {
     const qs = new URLSearchParams();
@@ -296,13 +579,18 @@ export const erpApi = {
 export const fmtDate = (v: unknown): string => {
   if (!v) return '—';
   const d = new Date(v as string);
-  return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  // All-numeric dd/mm/yyyy so dates read as figures and line up under each
+  // other in tables (paired with the ERP's tabular digits).
+  return isNaN(d.getTime())
+    ? String(v)
+    : d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 export const fmtMoney = (v: unknown): string => {
   const n = Number(v);
   if (!isFinite(n)) return '—';
-  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  // Always two decimals, so a column of amounts has a consistent width.
+  return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 // Safely read a nested value like get(row, 'customer.customerName')

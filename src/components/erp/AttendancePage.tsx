@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Search, Calendar, MapPin, LayoutGrid, Download, RefreshCw, X, ChevronLeft, ChevronRight,
+  Search, Calendar, Download, RefreshCw, X, ChevronLeft, ChevronRight,
   TrendingUp, CheckCircle, XCircle, Clock, AlertTriangle, ExternalLink, Plus, Edit3, Trash2,
-  List, Calendar as CalendarIcon, User, Filter, Check, Loader2, Navigation, FileSpreadsheet
+  List, Filter, Check, Loader2, Navigation, FileSpreadsheet
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { MarkAttendanceModal } from './MarkAttendanceModal';
 import { MarkAttendanceCard } from './MarkAttendanceCard';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -269,15 +270,12 @@ const MarkModal: React.FC<{
         <form onSubmit={handleSave} className="space-y-3.5 text-sm">
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">Employee</label>
-            <select
+            <CustomSelect
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 font-semibold"
-            >
-              {employees.map((emp) => (
-                <option key={emp._id} value={emp._id}>{emp.name} {emp.empCode ? `(${emp.empCode})` : ''}</option>
-              ))}
-            </select>
+              onChange={setEmployeeId}
+              options={employees.map((emp) => ({ value: emp._id, label: `${emp.name} ${emp.empCode ? `(${emp.empCode})` : ''}` }))}
+              placeholder="Select employee"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -292,16 +290,16 @@ const MarkModal: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">Status</label>
-              <select
+              <CustomSelect
                 value={status}
-                onChange={(e) => handleStatusChange(e.target.value as any)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 font-semibold"
-              >
-                <option value="present">Present (Full Day ≥ 8h)</option>
-                <option value="half_day">Half Day (4h - 8h)</option>
-                <option value="absent">Absent (0h)</option>
-                <option value="punch_miss">Punch Miss (In only)</option>
-              </select>
+                onChange={(val) => handleStatusChange(val as any)}
+                options={[
+                  { value: 'present', label: 'Present (Full Day ≥ 8h)' },
+                  { value: 'half_day', label: 'Half Day (4h - 8h)' },
+                  { value: 'absent', label: 'Absent (0h)' },
+                  { value: 'punch_miss', label: 'Punch Miss (In only)' }
+                ]}
+              />
             </div>
           </div>
 
@@ -697,7 +695,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50 text-indigo-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50 text-[#2b2b2b]">
               <Filter className="h-4 w-4" />
             </span>
             <div>
@@ -706,7 +704,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
             </div>
           </div>
 
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-600">
+          <span className="rounded-full border border-slate-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-[#2b2b2b]">
             {activeFiltersCount} active
           </span>
         </div>
@@ -731,98 +729,62 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           {/* EMPLOYEE */}
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee</label>
-            <div className="relative">
-              <User className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal-600" />
-              <select
-                value={selectedEmpId}
-                onChange={(e) => setSelectedEmpId(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-bold text-slate-800 outline-none focus:border-teal-500"
-              >
-                <option value="all">All Employees</option>
-                {employees.map((emp) => (
-                  <option key={emp._id} value={emp._id}>{emp.name}</option>
-                ))}
-              </select>
-              {selectedEmpId && selectedEmpId !== 'all' && (
-                <button
-                  onClick={() => setSelectedEmpId('all')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
+            <CustomSelect
+              value={selectedEmpId}
+              onChange={setSelectedEmpId}
+              options={[{ value: 'all', label: 'All Employees' }, ...employees.map((emp) => ({ value: emp._id, label: emp.name }))]}
+            />
           </div>
 
           {/* MONTH */}
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Month</label>
-            <div className="relative">
-              <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal-600" />
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-bold text-slate-800 outline-none focus:border-teal-500"
-              >
-                {MONTHS.map((m, idx) => (
-                  <option key={m} value={idx + 1}>{m}</option>
-                ))}
-              </select>
-            </div>
+            <CustomSelect
+              value={String(selectedMonth)}
+              onChange={(val) => setSelectedMonth(Number(val))}
+              options={MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))}
+            />
           </div>
 
           {/* YEAR */}
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Year</label>
-            <div className="relative">
-              <CalendarIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal-600" />
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-bold text-slate-800 outline-none focus:border-teal-500"
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={Number(y)}>{y}</option>
-                ))}
-              </select>
-            </div>
+            <CustomSelect
+              value={String(selectedYear)}
+              onChange={(val) => setSelectedYear(Number(val))}
+              options={YEARS.map((y) => ({ value: y, label: y }))}
+            />
           </div>
 
           {/* LAT / LONG */}
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Lat / Long</label>
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <select
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500"
-              >
-                <option value="All Locations">All Locations</option>
-                <option value="Raipur">Raipur</option>
-                <option value="Tilda">Tilda Neora</option>
-                <option value="Office">Main Office</option>
-              </select>
-            </div>
+            <CustomSelect
+              value={selectedLocation}
+              onChange={setSelectedLocation}
+              options={[
+                { value: 'All Locations', label: 'All Locations' },
+                { value: 'Raipur', label: 'Raipur' },
+                { value: 'Tilda', label: 'Tilda Neora' },
+                { value: 'Office', label: 'Main Office' },
+              ]}
+            />
           </div>
 
           {/* CATEGORY */}
           <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Category</label>
-            <div className="relative">
-              <LayoutGrid className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500"
-              >
-                <option value="All Categories">All Categories</option>
-                <option value="Present">Present</option>
-                <option value="Half Day">Half Day</option>
-                <option value="Absent">Absent</option>
-                <option value="Punch Miss">Punch Miss</option>
-              </select>
-            </div>
+            <CustomSelect
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+              options={[
+                { value: 'All Categories', label: 'All Categories' },
+                { value: 'Present', label: 'Present' },
+                { value: 'Half Day', label: 'Half Day' },
+                { value: 'Absent', label: 'Absent' },
+                { value: 'Punch Miss', label: 'Punch Miss' },
+              ]}
+            />
           </div>
         </div>
       </motion.div>

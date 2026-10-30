@@ -5,16 +5,19 @@ import { EmployeePage } from './EmployeePage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
 
-type Tab = 'directory' | 'attendance' | 'leaves';
-const TABS: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+export type HrTab = 'directory' | 'attendance' | 'leaves';
+const TABS: { key: HrTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'directory', label: 'Employee Directory', icon: UsersRound },
   { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { key: 'leaves', label: 'Leaves', icon: CalendarRange },
 ];
 
 // Admin/HR view — tabbed: directory, attendance overview, leave management.
-export const HrPage: React.FC<{ user: ErpUser }> = ({ user }) => {
-  const [tab, setTab] = useState<Tab>('directory');
+// The tab is controlled when the sidebar drives it, and self-managed otherwise.
+export const HrPage: React.FC<{ user: ErpUser; tab?: HrTab; onTabChange?: (t: HrTab) => void }> = ({ user, tab: tabProp, onTabChange }) => {
+  const [ownTab, setOwnTab] = useState<HrTab>('directory');
+  const tab = tabProp ?? ownTab;
+  const setTab = (t: HrTab) => (onTabChange ? onTabChange(t) : setOwnTab(t));
   return (
     <div className="space-y-5">
       <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">

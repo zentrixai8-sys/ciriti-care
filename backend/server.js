@@ -50,32 +50,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// Rate limiting — prevent brute-force attacks
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  message: 'Too many requests from this IP, please try again later.',
-  skip: (req) => req.path === '/api/health', // Skip rate limit on health check
-});
-
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // limit login attempts to 5 per 15 minutes
-  skipSuccessfulRequests: true, // don't count successful requests
-  message: 'Too many login attempts, please try again later.',
-});
-
-// Apply general rate limiter to all API routes
-app.use('/api', limiter);
-
-// Export login limiter for use in auth routes
-export { loginLimiter };
-
 // ───────────────────────── CORS CONFIGURATION ─────────────────────────
 // Allowed frontend origins. CORS_ORIGIN is a comma-separated list; each entry may
 // use "*" as a wildcard (e.g. "https://*.vercel.app"), and a lone "*" allows all.
+// This must run BEFORE the rate limiter below — otherwise a rate-limited (429)
+// response has no CORS headers, the browser treats it as a CORS failure, and
+// fetch() throws instead of returning the 429 JSON body.
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
   .split(',')
   .map((o) => o.trim())
@@ -101,6 +81,32 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
+
+// Rate limiting — prevent brute-force / scraping abuse. The ERP dashboard polls several
+// endpoints in the background (live meetings every 30s, notifications every 60s across
+// 3 parallel calls, etc.), so this is sized for that authenticated, logged-in traffic
+// rather than anonymous public endpoints — the login route has its own tighter limiter below.
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 2000, // generous ceiling for normal authenticated/polling use; still blocks real abuse
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  message: 'Too many requests from this IP, please try again later.',
+  skip: (req) => req.path === '/api/health', // Skip rate limit on health check
+});
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // limit login attempts to 5 per 15 minutes
+  skipSuccessfulRequests: true, // don't count successful requests
+  message: 'Too many login attempts, please try again later.',
+});
+
+// Apply general rate limiter to all API routes
+app.use('/api', limiter);
+
+// Export login limiter for use in auth routes
+export { loginLimiter };
 
 // ───────────────────────── BODY PARSING ─────────────────────────
 app.use(express.json({ limit: '10mb' }));

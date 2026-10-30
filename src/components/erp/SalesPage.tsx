@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { TrackMap, type MapPoint } from './TrackMap';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -138,7 +139,7 @@ const NewPlanModal: React.FC<{
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* shift */}
           <div className="flex gap-2">
             {(['morning'] as const).map((s) => (
@@ -156,11 +157,11 @@ const NewPlanModal: React.FC<{
                 <label className="text-xs font-semibold text-slate-600">Sales Person</label>
                 <span className="text-[11px] text-slate-500">Auto: <b className="text-slate-800">{user.name || user.email || 'You'}</b></span>
               </div>
-              <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}
-                className="w-full rounded-xl border-2 border-slate-300 bg-white px-3 py-2.5 text-base outline-none sm:text-sm shadow-sm focus:border-2 focus:border-cyan-400 focus:shadow-md">
-                <option value={user.id || 'self'}>{user.name || user.email || 'Admin'} (Self)</option>
-                {employees.filter((e) => e._id !== user.id).map((e) => <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` (${e.empCode})` : ''}</option>)}
-              </select>
+              <CustomSelect value={employeeId} onChange={setEmployeeId}
+                options={[
+                  { value: user.id || 'self', label: `${user.name || user.email || 'Admin'} (Self)` },
+                  ...employees.filter((e) => e._id !== user.id).map((e) => ({ value: e._id, label: `${e.name}${e.empCode ? ` (${e.empCode})` : ''}` })),
+                ]} />
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">Sales person: <b className="text-slate-900">{user.name || user.email}</b></div>
@@ -309,7 +310,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
         className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
         <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white">{initialsOf(person.name)}</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-sm font-bold text-white">{initialsOf(person.name)}</span>
             <div>
               <h3 className="text-lg font-bold text-slate-900">{person.name}</h3>
               <p className="text-xs text-slate-500">{person.visits.length} planned {shift} visit{person.visits.length > 1 ? 's' : ''}</p>
@@ -318,7 +319,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+        <div data-lenis-prevent className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
           {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
 
           <div className="mb-4">
@@ -387,7 +388,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                   const outMap = v.outMapLink || gmap(v.outLatitude, v.outLongitude);
                   const pin = (href: string) => href ? (
                     <a href={href} target="_blank" rel="noreferrer" title="Open in Maps"
-                      className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-cyan-50 hover:text-cyan-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-cyan-50 hover:text-[#2b2b2b] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
                       <MapPin className="h-3 w-3" />
                     </a>
                   ) : null;
@@ -420,7 +421,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 
                       {/* meeting details */}
                       <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-100">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-[11px] font-bold text-white">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-[11px] font-bold text-white">
                           {initialsOf(v.personName || '?')}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -455,7 +456,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                 <h3 className="text-lg font-bold text-slate-900">Checkout Visit</h3>
                 <button onClick={() => setCheckoutId(null)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
               </div>
-              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+              <div data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Person Name *</label>
                   <input value={checkoutData.personName} onChange={(e) => setCheckoutData((p) => ({ ...p, personName: e.target.value }))} placeholder="Name of person met"
@@ -468,13 +469,14 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Meeting Purpose *</label>
-                  <select value={checkoutData.purpose} onChange={(e) => setCheckoutData((p) => ({ ...p, purpose: e.target.value }))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm">
-                    <option value="">Select purpose</option>
-                    <option value="Collection">Collection</option>
-                    <option value="New Lead">New Lead</option>
-                    <option value="Follow Up">Follow Up</option>
-                  </select>
+                  <CustomSelect value={checkoutData.purpose} onChange={(val) => setCheckoutData((p) => ({ ...p, purpose: val }))}
+                    placeholder="Select purpose"
+                    options={[
+                      { value: 'Collection', label: 'Collection' },
+                      { value: 'New Lead', label: 'New Lead' },
+                      { value: 'Follow Up', label: 'Follow Up' },
+                    ]}
+                    className="mt-1 w-full" />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Discussion Point</label>
@@ -499,14 +501,15 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 
 // ───────────────────────── Stat card ─────────────────────────
 const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; accent: string; tint: string; className?: string }> = ({ label, value, icon: Icon, accent, tint, className = '' }) => (
-  <div className={`relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
-    <span className={`absolute left-0 top-0 h-full w-1.5 ${accent}`} />
-    <div className="flex items-start justify-between">
-      <div>
-        <p className="text-xs font-semibold text-slate-500">{label}</p>
-        <p className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{value}</p>
+  <div className={`group overflow-hidden rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50 ${className}`}>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</p>
+        <p className="truncate text-4xl font-light tracking-tight text-[#1f1f1f]">{value}</p>
       </div>
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${tint}`}><Icon className="h-5 w-5" /></span>
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${tint} shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
+        <Icon className="h-6 w-6" />
+      </span>
     </div>
   </div>
 );
@@ -733,7 +736,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                     <tr key={p.key} onClick={() => setDetailKey(p.key)} className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-[11px] font-bold text-white">{initialsOf(p.name)}</span>
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-[11px] font-bold text-white">{initialsOf(p.name)}</span>
                           <span className="font-semibold text-slate-800">{p.name}</span>
                         </div>
                       </td>
@@ -800,7 +803,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
               <motion.button key={p.key} onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
                 className="group block rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 text-sm font-bold text-white">{initialsOf(p.name)}</span>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-sm font-bold text-white">{initialsOf(p.name)}</span>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900">{p.name}</div>
                     <div className="flex items-center gap-1 text-xs text-slate-400"><Calendar className="h-3 w-3" /> {date.split('-').reverse().join('-')}</div>

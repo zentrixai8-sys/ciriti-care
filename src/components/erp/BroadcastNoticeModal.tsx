@@ -75,7 +75,7 @@ export const BroadcastNoticeModal: React.FC<{
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <div data-lenis-prevent className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
               {/* Title Input */}
               <div>
                 <label className="block text-sm font-bold text-slate-900 mb-2">Notice Title / Headline *</label>

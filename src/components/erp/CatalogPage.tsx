@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, RefreshCw, Inbox, Package, Download, Eye, X, Pencil, Loader2, Check, Plus,
-  Trash2, IndianRupee,
+  Trash2, IndianRupee, Grid3x3, List,
 } from 'lucide-react';
 import { erpApi, fmtMoney, fmtDate } from './erpApi';
 import { uploadToCloudinary } from '../../utils/cloudinary';
+import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -96,7 +97,7 @@ const ProductModal: React.FC<{ p: CatalogProduct; onClose: () => void }> = ({ p,
           {p.productCode && <span className="mt-2 inline-block rounded-md bg-white/20 px-2 py-0.5 font-mono text-xs font-bold text-white">{p.productCode}</span>}
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+        <div data-lenis-prevent className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
           {p.category && <div><span className="text-[10px] font-bold uppercase text-slate-500">Category</span><div className="text-sm font-semibold text-slate-800">{p.category}</div></div>}
           {p.description && <div><span className="text-[10px] font-bold uppercase text-slate-500">Description</span><div className="text-sm text-slate-700 whitespace-pre-wrap">{p.description}</div></div>}
           {p.hsnCode && <div><span className="text-[10px] font-bold uppercase text-slate-500">HSN Code</span><div className="text-sm font-mono text-slate-800">{p.hsnCode}</div></div>}
@@ -228,7 +229,7 @@ const ProductFormModal: React.FC<{ initial?: CatalogProduct | null; onClose: () 
             <div><label className={lbl}>Stock</label><input type="number" min="0" value={form.stock} onChange={(ev) => set('stock', ev.target.value)} placeholder="0" className={fld} /></div>
           </div>
 
-          <div><label className={lbl}>Status</label><select value={form.status} onChange={(ev) => set('status', ev.target.value)} className={fld}><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+          <div><label className={lbl}>Status</label><CustomSelect value={form.status} onChange={(val) => set('status', val)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} /></div>
 
           {err && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{err}</p>}
         </div>
@@ -250,6 +251,7 @@ export const CatalogPage: React.FC = () => {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [viewing, setViewing] = useState<CatalogProduct | null>(null);
   const [editing, setEditing] = useState<CatalogProduct | null>(null);
   const [adding, setAdding] = useState(false);
@@ -264,7 +266,7 @@ export const CatalogPage: React.FC = () => {
   };
   useEffect(load, []);
 
-  const categories = useMemo(() => Array.from(new Set(rows.map((p) => p.category).filter(Boolean))).sort(), [rows]);
+  const categories = useMemo(() => Array.from(new Set(rows.map((p) => p.category).filter((c): c is string => !!c))).sort(), [rows]);
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -314,10 +316,24 @@ export const CatalogPage: React.FC = () => {
           </div>
           <p className="text-xs text-slate-500">Manage product inventory with images and details.</p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex gap-1 bg-white/60 ring-1 ring-white/80 rounded-full p-1">
+            <button
+              onClick={() => setViewMode('grid')}
+              className={`p-2.5 rounded-full transition-all ${viewMode === 'grid' ? 'bg-[#2b2b2b] text-white' : 'text-slate-600 hover:text-[#2b2b2b]'}`}
+            >
+              <Grid3x3 className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => setViewMode('table')}
+              className={`p-2.5 rounded-full transition-all ${viewMode === 'table' ? 'bg-[#2b2b2b] text-white' : 'text-slate-600 hover:text-[#2b2b2b]'}`}
+            >
+              <List className="w-5 h-5" />
+            </button>
+          </div>
           <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-sky-300 hover:text-sky-700"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</button>
           <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"><Download className="h-3.5 w-3.5" /> Export</button>
-          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-sky-600/25 transition-colors hover:bg-sky-500"><Plus className="h-3.5 w-3.5" /> Add Product</button>
+          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b2b2b] px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors hover:bg-black"><Plus className="h-3.5 w-3.5" /> Add Product</button>
         </div>
       </motion.div>
 
@@ -327,29 +343,106 @@ export const CatalogPage: React.FC = () => {
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, code, company…"
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:border-sky-400 focus:ring-4 focus:ring-sky-100" />
         </div>
-        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none focus:border-sky-400">
-          <option value="all">All categories</option>
-          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <CustomSelect value={categoryFilter} onChange={setCategoryFilter}
+          options={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}
+          className="w-44 shrink-0" />
         <span className="ml-auto text-xs text-slate-500">Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of {rows.length}</span>
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, i) => <div key={i} className="h-80 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
-        </div>
-      ) : error ? (
+      {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-12 text-center text-sm text-red-600">{error}</div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
-          <p className="text-sm text-slate-400">No products match this filter.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((p, i) => <ProductCard key={p._id ?? i} p={p} onView={setViewing} onEdit={setEditing} onDelete={handleDelete} />)}
-        </div>
+      )}
+
+      {/* Grid View */}
+      {viewMode === 'grid' && (
+        loading ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {Array.from({ length: 10 }).map((_, i) => <div key={i} className="h-80 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
+            <p className="text-sm text-slate-400">No products match this filter.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {filtered.map((p, i) => <ProductCard key={p._id ?? i} p={p} onView={setViewing} onEdit={setEditing} onDelete={handleDelete} />)}
+          </div>
+        )
+      )}
+
+      {/* Table View */}
+      {viewMode === 'table' && (
+        loading ? (
+          <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm h-80 animate-pulse" />
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
+            <p className="text-sm text-slate-400">No products match this filter.</p>
+          </div>
+        ) : (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="bg-white/60 ring-1 ring-white/80 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/40">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Image</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Product Name</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Code</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Category</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Unit Price</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">GST %</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Stock</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Status</th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((p) => (
+                    <motion.tr key={p._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 hover:bg-slate-50/40 transition">
+                      <td className="px-4 py-3">
+                        <div className="h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden">
+                          {p.imageUrl ? (
+                            <img src={p.imageUrl} alt={p.productName} className="h-full w-full object-contain" />
+                          ) : (
+                            <Package className="w-5 h-5 text-slate-300" />
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div>
+                          <p className="font-medium text-slate-900">{p.productName}</p>
+                          {p.companyName && <p className="text-[11px] text-slate-500">{p.companyName}</p>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 font-medium text-sm">{p.productCode || '—'}</td>
+                      <td className="px-4 py-3 text-slate-700 text-sm">{p.category || '—'}</td>
+                      <td className="px-4 py-3 text-slate-700 font-medium text-sm">₹{p.unitPrice?.toLocaleString('en-IN') || '—'}</td>
+                      <td className="px-4 py-3 text-slate-700 text-sm">{p.gstRate || '—'}%</td>
+                      <td className="px-4 py-3 text-slate-700 text-sm">{p.stock || '—'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-medium ${
+                          p.status === 'active'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {p.status === 'active' ? '✓ Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-1">
+                          <button onClick={() => setViewing(p)} className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"><Eye className="w-4 h-4" /></button>
+                          <button onClick={() => setEditing(p)} className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"><Pencil className="w-4 h-4" /></button>
+                          <button onClick={() => handleDelete(p)} className="p-1.5 hover:bg-red-100 rounded-lg text-red-600 transition"><Trash2 className="w-4 h-4" /></button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </motion.div>
+        )
       )}
 
       <AnimatePresence>

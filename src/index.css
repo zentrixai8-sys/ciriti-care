@@ -45,24 +45,69 @@
     overflow: hidden;
   }
 
-  /* Sleek Surgical Operating-Room Scrollbar */
+  /* Minimal floating scrollbar — neutral so it sits well on both light and dark sections */
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(43, 43, 43, 0.3) transparent;
+  }
+
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 12px;
+    height: 12px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #071326;
+    background: transparent;
   }
 
+  /* Transparent border + padding-box clip leaves breathing room around the pill */
   ::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, #0ea5e9, #0284c7);
+    background-color: rgba(43, 43, 43, 0.25);
     border-radius: 9999px;
-    border: 1.5px solid #071326;
+    border: 3.5px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.2s ease;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #38bdf8;
+    background-color: rgba(43, 43, 43, 0.45);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: rgba(43, 43, 43, 0.6);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Narrow panels (ERP sidebar, dropdowns) — the 12px default is too heavy there */
+  .erp-slim-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(43, 43, 43, 0.22) transparent;
+  }
+
+  .erp-slim-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .erp-slim-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .erp-slim-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(43, 43, 43, 0.2);
+    border-radius: 9999px;
+    border: 2.5px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.2s ease;
+  }
+
+  .erp-slim-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(43, 43, 43, 0.38);
+    background-clip: padding-box;
   }
 
   /* Modal & Drawer Ultra-Smooth Custom Scrollbar */
@@ -71,11 +116,11 @@
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: #0284c7 transparent;
+    scrollbar-color: rgba(43, 43, 43, 0.28) transparent;
   }
 
   .modal-smooth-scroll::-webkit-scrollbar {
-    width: 6px;
+    width: 10px;
   }
 
   .modal-smooth-scroll::-webkit-scrollbar-track {
@@ -83,14 +128,16 @@
   }
 
   .modal-smooth-scroll::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background-color: rgba(43, 43, 43, 0.22);
     border-radius: 9999px;
-    border: 1px solid transparent;
-    transition: background 0.2s ease;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 0.2s ease;
   }
 
   .modal-smooth-scroll::-webkit-scrollbar-thumb:hover {
-    background: #0284c7;
+    background-color: rgba(43, 43, 43, 0.42);
+    background-clip: padding-box;
   }
 
   body {
@@ -3650,4 +3697,56 @@ html.pre .hero-dot {
 
 @media (prefers-reduced-motion: reduce) {
   .client-track { animation: none; }
+}
+
+/* ───────── Tax-invoice printing ─────────
+   The ERP is a fixed full-screen overlay, so printing normally captures the
+   whole shell. `body.printing-invoice` hides everything except the invoice and
+   lets it flow as a normal A4 page. */
+@media print {
+  body.printing-invoice > * {
+    display: none !important;
+  }
+
+  body.printing-invoice #invoice-print-root {
+    display: block !important;
+    position: static !important;
+  }
+
+  body.printing-invoice #invoice-print-area {
+    position: static !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  /* Keep the ruled borders and fills that make the invoice readable. */
+  #invoice-print-area * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* ───────── ERP typography ─────────
+   The ERP is a data app, so it uses one family throughout — headings and body
+   alike — instead of the marketing site's display/sans split. Digits are set
+   tabular so figures line up down a column in tables and stat tiles.
+   Elements that opt into `font-mono` (invoice numbers, codes) still win: a
+   font-family set on the element itself beats what it would inherit. */
+.erp-shell {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/* The marketing site sets h1-h6 to the display family in @layer base; the ERP
+   keeps one family throughout, so headings stay on Inter here. */
+.erp-shell :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-sans);
 }
