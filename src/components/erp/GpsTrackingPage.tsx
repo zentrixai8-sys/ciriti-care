@@ -212,10 +212,10 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
 
       {/* Filters */}
       <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600"><Filter className="h-4 w-4" /></span>
           <span className="text-sm font-bold text-slate-700">Filters</span>
-          <div className="relative ml-2 min-w-[180px] flex-1 max-w-sm">
+          <div className="relative min-w-0 basis-full sm:ml-2 sm:min-w-[180px] sm:flex-1 sm:basis-auto sm:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search records…" className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-400 focus:bg-white" />
           </div>
@@ -261,7 +261,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="erp-mobile-table w-full min-w-[760px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3 font-semibold">Mobile</th>
@@ -278,21 +278,21 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r._id} className="border-b border-slate-50 last:border-0 hover:bg-emerald-50/40">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700">{r.mobileNumber || '—'}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-800">{r.name || '—'}</td>
-                    <td className="px-4 py-3 text-slate-700">{r.customerName || '—'}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.latitude != null ? Number(r.latitude).toFixed(5) : '—'}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{r.longitude != null ? Number(r.longitude).toFixed(5) : '—'}</td>
-                    <td className="px-4 py-3"><span className="line-clamp-1 max-w-[240px] text-xs text-slate-600">{r.address || '—'}</span></td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{fmtDT(r.dateTime)}</td>
-                    <td className="px-4 py-3"><SourcePill s={r.source} /></td>
-                    <td className="px-4 py-3">
+                    <td data-label="Mobile" className="px-4 py-3 font-mono text-xs text-slate-700"><div className="erp-mobile-value">{r.mobileNumber || '—'}</div></td>
+                    <td data-label="Name" className="px-4 py-3 font-semibold text-slate-800"><div className="erp-mobile-value">{r.name || '—'}</div></td>
+                    <td data-label="Company" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{r.customerName || '—'}</div></td>
+                    <td data-label="Latitude" className="px-4 py-3 font-mono text-xs text-slate-600"><div className="erp-mobile-value">{r.latitude != null ? Number(r.latitude).toFixed(5) : '—'}</div></td>
+                    <td data-label="Longitude" className="px-4 py-3 font-mono text-xs text-slate-600"><div className="erp-mobile-value">{r.longitude != null ? Number(r.longitude).toFixed(5) : '—'}</div></td>
+                    <td data-label="Address" className="px-4 py-3"><div className="erp-mobile-value"><span className="line-clamp-1 max-w-[240px] text-xs text-slate-600">{r.address || '—'}</span></div></td>
+                    <td data-label="Date & time" className="px-4 py-3 text-xs text-slate-600"><div className="erp-mobile-value">{fmtDT(r.dateTime)}</div></td>
+                    <td data-label="Source" className="px-4 py-3"><div className="erp-mobile-value"><SourcePill s={r.source} /></div></td>
+                    <td data-label="Map" className="px-4 py-3"><div className="erp-mobile-value">
                       {r.mapLink ? (
                         <a href={r.mapLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50">
                           <MapPin className="h-3 w-3" /> Map <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       ) : <span className="text-slate-300">—</span>}
-                    </td>
+                    </div></td>
                   </tr>
                 ))}
               </tbody>

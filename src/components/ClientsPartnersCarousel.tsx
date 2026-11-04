@@ -734,7 +734,7 @@ export const ClientsPartnersCarousel: React.FC<ClientsPartnersCarouselProps> = (
                     {/* Micro Animated Status Badge on Hover */}
                     <div className="absolute bottom-1.5 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-200 ease-out flex items-center justify-center pointer-events-none z-10">
                       <span className="text-[7.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50/95 text-amber-700 border border-amber-300/80 shadow-xs whitespace-nowrap">
-                        {item.tagline || (item.category === 'partner' ? '★ Authorised Partner' : 'Official Hospital Client')}
+                        {item.tagline || (item.category === 'partner' ? 'Authorised Partner' : 'Official Hospital Client')}
                       </span>
                     </div>
                   </div>

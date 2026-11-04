@@ -337,9 +337,10 @@ export const Cvent1200T3DCanvas: React.FC<Cvent1200T3DCanvasProps> = ({
             </span>
             <button
               onClick={() => setActiveHotspot(null)}
+              aria-label="Close component details"
               className="text-slate-400 hover:text-white text-xs cursor-pointer px-1 font-bold"
             >
-              ✕
+              &times;
             </button>
           </div>
           <h4 className="text-sm font-bold text-white font-display">

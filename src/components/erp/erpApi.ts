@@ -3,12 +3,24 @@
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export interface ErpUser {
+  pushToken?: string;
   id?: string;
   email: string;
   name: string;
   phone?: string | number;
   role: string;
   profilePicture?: string;
+}
+
+export async function manageLeave(id: string, token: string | undefined, details?: unknown) {
+  if (!token) throw new Error('Please log out and log in again to edit or delete leaves.');
+  const response = await fetch(`${API_URL}/api/erp/leaves/${id}${details ? '/details' : ''}`, {
+    method: details ? 'PATCH' : 'DELETE',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: details ? JSON.stringify(details) : undefined,
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.error || 'Could not save changes.');
 }
 
 export interface ListResponse<T = Record<string, unknown>> {
@@ -38,12 +50,18 @@ export interface DashboardResponse {
   error?: string;
 }
 
+const pendingReads = new Map<string, Promise<unknown>>();
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}/api/erp${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-  });
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  return (await res.json()) as T;
+  const pending = pendingReads.get(path);
+  if (pending) return pending as Promise<T>;
+  const request = (async () => {
+    const res = await fetch(`${API_URL}/api/erp${path}`);
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    return await res.json() as T;
+  })();
+  pendingReads.set(path, request);
+  try { return await request; }
+  finally { if (pendingReads.get(path) === request) pendingReads.delete(path); }
 }
 
 export interface EnquiryUpdate {
@@ -345,6 +363,8 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 }
 
 export const erpApi = {
+  liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
+  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   enquiries: () => getJson<ListResponse>('/enquiries'),
   updateEnquiry: (id: string, data: EnquiryUpdate) => patchJson<UpdateResponse>(`/enquiries/${id}`, data),

@@ -265,7 +265,6 @@ export const WhyCiritiVideoScrub: React.FC<WhyCiritiVideoScrubProps> = ({ onOpen
         {/* Top Header Badge */}
         <div className="relative z-30 flex items-center justify-between px-6 sm:px-12 pt-6 sm:pt-8">
           <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-tight text-slate-900 bg-white/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-slate-900/10 shadow-xs">
-            <span className="text-cyan-700">✦</span>
             <span>Criti Care Medical · Surgical Metallurgy & OT Precision</span>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-slate-700 bg-white/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-slate-900/10 shadow-xs">

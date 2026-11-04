@@ -403,7 +403,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                 onClick={() => changeFilter('all')}
                 className="text-xs text-[#f05123] hover:text-[#d04218] font-bold cursor-pointer"
               >
-                Reset Filters ✕
+                Reset Filters 
               </button>
             )}
           </div>

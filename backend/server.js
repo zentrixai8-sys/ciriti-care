@@ -2,15 +2,18 @@ import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import compression from 'compression';
 import authRoutes from './src/routes/auth.js';
 import enquiryRoutes from './src/routes/enquiry.js';
 import erpRoutes from './src/routes/erp.js';
+import { startPushWorker } from './src/pushQueue.js';
 
 // Criti Care API server — a standalone backend, separate from the frontend.
 // Run with `npm run dev` (watch) or `npm start`.
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+app.use(compression({ threshold: 1024 }));
 
 // ───────────────────────── SECURITY MIDDLEWARE ─────────────────────────
 
@@ -132,5 +135,6 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => {
+  startPushWorker();
   console.log(`Criti Care API listening on http://localhost:${PORT}`);
 });

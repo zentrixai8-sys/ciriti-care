@@ -28,7 +28,8 @@ export default function PartsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [page, setPage] = useState(1);
   const [detailModal, setDetailModal] = useState<{ open: boolean; row?: Part }>({ open: false });
   const [formModal, setFormModal] = useState<{ open: boolean; initial?: Part }>({ open: false });
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -59,6 +60,11 @@ export default function PartsPage() {
       (p.description || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [rows, searchQuery]);
+  const pageSize = 6;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => { setPage(1); }, [searchQuery]);
 
   const handleSave = async (data: Part) => {
     try {
@@ -73,7 +79,7 @@ export default function PartsPage() {
         setFormModal({ open: false });
         await loadParts();
       } else {
-        alert(res.error || 'Failed to save');
+        alert('Failed to save');
       }
     } catch (err) {
       alert(String(err));
@@ -89,7 +95,7 @@ export default function PartsPage() {
         setDeleteConfirm(null);
         await loadParts();
       } else {
-        alert(res.error || 'Failed to delete');
+        alert('Failed to delete');
       }
     } catch (err) {
       alert(String(err));
@@ -99,7 +105,7 @@ export default function PartsPage() {
   const handleImageUpload = async (partId: string, file: File) => {
     try {
       setUploadingId(partId);
-      const url = await uploadToCloudinary(file, { folder: 'criticare/parts' });
+      const { url } = await uploadToCloudinary(file, { folder: 'criticare/parts' });
       await erpApi.updatePart(partId, { imageUrl: url });
       await loadParts();
     } catch (err) {
@@ -182,7 +188,7 @@ export default function PartsPage() {
 
       {/* Grid View */}
       {viewMode === 'grid' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <AnimatePresence>
             {filtered.length === 0 ? (
               <motion.div className="col-span-full text-center py-20">
@@ -192,7 +198,7 @@ export default function PartsPage() {
                 </p>
               </motion.div>
             ) : (
-              filtered.map((part, idx) => (
+              pageRows.map((part, idx) => (
                 <motion.div
                   key={part._id}
                   initial={{ opacity: 0, y: 20 }}
@@ -206,7 +212,7 @@ export default function PartsPage() {
                     {part.imageUrl ? (
                       <>
                         <img
-                          src={part.imageUrl}
+                          loading="lazy" decoding="async" src={part.imageUrl}
                           alt={part.partName}
                           className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
                         />
@@ -254,7 +260,7 @@ export default function PartsPage() {
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-slate-200 text-slate-700'
                         }`}>
-                          {part.status === 'active' ? '✓ Active' : 'Inactive'}
+                          {part.status === 'active' ? 'Active' : 'Inactive'}
                         </span>
                       </div>
                     )}
@@ -318,7 +324,7 @@ export default function PartsPage() {
         >
           <div className="overflow-x-auto">
             {/* min-width keeps columns readable on phones — the wrapper scrolls instead of cramming */}
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="erp-mobile-table w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/40">
                   <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Image</th>
@@ -338,43 +344,43 @@ export default function PartsPage() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((part) => (
+                  pageRows.map((part) => (
                     <motion.tr
                       key={part._id}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       className="border-b border-slate-100 hover:bg-slate-50/40 transition"
                     >
-                      <td className="px-4 py-3">
+                      <td data-label="Image" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden">
                           {part.imageUrl ? (
-                            <img src={part.imageUrl} alt={part.partName} className="h-full w-full object-contain" />
+                            <img loading="lazy" decoding="async" src={part.imageUrl} alt={part.partName} className="h-full w-full object-contain" />
                           ) : (
                             <Package className="w-5 h-5 text-slate-300" />
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Part" className="px-4 py-3"><div className="erp-mobile-value">
                         <div>
                           <p className="font-medium text-slate-900">{part.partName}</p>
                           {part.description && <p className="text-[11px] text-slate-500 line-clamp-1">{part.description}</p>}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 font-medium">{fmtMoney(part.price || 0)}</td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Base price" className="px-4 py-3 text-slate-700 font-medium"><div className="erp-mobile-value">{fmtMoney(part.price || 0)}</div></td>
+                      <td data-label="Total price" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="font-bold text-[#2b2b2b]">{fmtMoney(part.totalPrice || 0)}</div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">{part.gst || 0}%</td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="GST" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{part.gst || 0}%</div></td>
+                      <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-medium ${
                           part.status === 'active'
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-slate-200 text-slate-700'
                         }`}>
-                          {part.status === 'active' ? '✓ Active' : 'Inactive'}
+                          {part.status === 'active' ? 'Active' : 'Inactive'}
                         </span>
-                      </td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Actions" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="flex items-center justify-center gap-1">
                           <button
                             onClick={() => setDetailModal({ open: true, row: part })}
@@ -395,7 +401,7 @@ export default function PartsPage() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                      </td>
+                      </div></td>
                     </motion.tr>
                   ))
                 )}
@@ -403,6 +409,17 @@ export default function PartsPage() {
             </table>
           </div>
         </motion.div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">{(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} parts</p>
+          <div className="flex items-center gap-2">
+            <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold disabled:opacity-40">Previous</button>
+            <span className="text-xs text-slate-600">{currentPage} / {totalPages}</span>
+            <button disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold disabled:opacity-40">Next</button>
+          </div>
+        </div>
       )}
 
       {/* Detail Modal */}
@@ -488,7 +505,7 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
         <div className="h-80 bg-slate-50 flex items-center justify-center overflow-hidden">
           {part.imageUrl ? (
             <img
-              src={part.imageUrl}
+              loading="lazy" decoding="async" src={part.imageUrl}
               alt={part.partName}
               className="w-full h-full object-contain p-6"
             />
@@ -529,7 +546,7 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
                 ? 'bg-emerald-100 text-emerald-700'
                 : 'bg-slate-200 text-slate-700'
             }`}>
-              {part.status === 'active' ? '✓ Active' : 'Inactive'}
+              {part.status === 'active' ? 'Active' : 'Inactive'}
             </span>
           )}
 

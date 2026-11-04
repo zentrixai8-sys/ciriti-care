@@ -1,0 +1,105 @@
+import webpush from 'web-push';
+import { createHash } from 'node:crypto';
+import { getDb } from './db.js';
+
+const configured = () => process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT;
+const digest = (value) => createHash('sha256').update(value).digest('hex');
+let running = false;
+let worker;
+
+export async function queuePushEvent(eventId, target, payload) {
+  const db = await getDb();
+  await db.collection('pushevents').updateOne({ _id: eventId }, { $setOnInsert: { target, payload, status: 'pending', nextAttemptAt: new Date(), expiresAt: new Date(Date.now() + 3 * 86400000) } }, { upsert: true });
+  void drainPushQueue().catch(() => console.error('[push] Saved notification will retry.'));
+}
+
+export function sendVisitPush(userId, count, eventId) {
+  if (!userId) return Promise.resolve();
+  return queuePushEvent(`visit-${eventId}`, { userIds: [String(userId)] }, { title: 'New Visit Plan assigned', body: `${count} company visit${count === 1 ? '' : 's'} added to your plan.`, tag: `visit-${eventId}`, page: 'followup' });
+}
+
+export function sendLeavePush(leave) {
+  return queuePushEvent(`leave-${leave._id}`, { admins: true }, { title: 'New leave application', body: `${leave.employeeName || 'An employee'} applied for ${leave.type || 'leave'} (${new Date(leave.fromDate).toLocaleDateString('en-IN')}${leave.halfDay ? ', half day' : ''}).`, tag: `leave-${leave._id}`, page: 'hr', tab: 'leaves' });
+}
+
+async function adminIds(db) {
+  const roles = { role: { $in: ['admin', 'hr', 'superadmin'] } };
+  const groups = await Promise.all([
+    db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').find({}, { projection: { _id: 1 } }).toArray(),
+    db.collection(process.env.MONGODB_USERS_COLLECTION || 'users').find(roles, { projection: { _id: 1 } }).toArray(),
+    db.collection(process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees').find(roles, { projection: { _id: 1 } }).toArray(),
+  ]);
+  return [...new Set(groups.flat().map((row) => String(row._id)))];
+}
+
+export async function drainPushQueue() {
+  if (running || !configured()) return;
+  running = true;
+  try {
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+    const db = await getDb();
+    // Source flags are inserted with the business record: a crash between saving
+    // a leave/plan and queueing its alert is recovered after server restart.
+    const leavesCollection = process.env.MONGODB_LEAVES_COLLECTION || 'leaves';
+    const visitsCollection = process.env.MONGODB_VISITS_COLLECTION || 'visits';
+    for (const collection of [leavesCollection, visitsCollection]) {
+      const pending = await db.collection(collection).find({ pushPending: true }).limit(20).toArray();
+      for (const record of pending) {
+        if (new Date(record.createdAt).getTime() + 3 * 86400000 > Date.now()) {
+          if (collection === leavesCollection) {
+            const employee = await db.collection(process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees').findOne({ _id: record.employeeId }, { projection: { username: 1, name: 1, fullName: 1 } });
+            await sendLeavePush({ ...record, employeeName: employee?.username || employee?.fullName || employee?.name });
+          } else { await sendVisitPush(String(record.employeeId), record.pushCount || 1, String(record._id)); }
+        }
+        await db.collection(collection).updateOne({ _id: record._id }, { $unset: { pushPending: '', pushCount: '' } });
+      }
+    }
+    const events = await db.collection('pushevents').find({ status: 'pending', nextAttemptAt: { $lte: new Date() }, expiresAt: { $gt: new Date() } }).limit(20).toArray();
+    for (const event of events) {
+      const ids = event.target.admins ? await adminIds(db) : event.target.userIds;
+      const subscriptions = await db.collection('pushsubscriptions').find({ userId: { $in: ids } }, { projection: { _id: 1, userId: 1 } }).toArray();
+      if (!subscriptions.length) { await db.collection('pushevents').updateOne({ _id: event._id }, { $set: { nextAttemptAt: new Date(Date.now() + 300000) } }); continue; }
+      await db.collection('pushjobs').bulkWrite(subscriptions.map((subscription) => ({ updateOne: { filter: { _id: digest(`${event._id}:${subscription._id}`) }, update: { $setOnInsert: { subscriptionId: subscription._id, userId: subscription.userId, payload: event.payload, status: 'pending', attempts: 0, nextAttemptAt: new Date(), expiresAt: event.expiresAt } }, upsert: true } })));
+      await db.collection('pushevents').updateOne({ _id: event._id }, { $set: { status: 'queued' } });
+    }
+    for (let i = 0; i < 30; i++) {
+      const now = new Date();
+      const job = await db.collection('pushjobs').findOneAndUpdate({ expiresAt: { $gt: now }, $or: [{ status: 'pending', nextAttemptAt: { $lte: now } }, { status: 'sending', lockedUntil: { $lte: now } }] }, { $set: { status: 'sending', lockedUntil: new Date(Date.now() + 30000) }, $inc: { attempts: 1 } }, { returnDocument: 'after', includeResultMetadata: false });
+      if (!job) break;
+      // Read the current binding, so logout or switching accounts cancels old jobs.
+      const subscription = await db.collection('pushsubscriptions').findOne({ _id: job.subscriptionId, userId: job.userId });
+      if (!subscription) { await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'cancelled' } }); continue; }
+      try {
+        await webpush.sendNotification(subscription.subscription, JSON.stringify(job.payload), { TTL: Math.max(1, Math.floor((job.expiresAt.getTime() - Date.now()) / 1000)), urgency: 'high', timeout: 10000 });
+        await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'sent', sentAt: new Date() } });
+      } catch (error) {
+        if (error.statusCode === 404 || error.statusCode === 410) {
+          await db.collection('pushsubscriptions').deleteOne({ _id: subscription._id });
+          await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'expired' } });
+        } else {
+          const retryable = !error.statusCode || error.statusCode === 429 || error.statusCode >= 500;
+          const retryAfter = Number(error.headers?.['retry-after']);
+          const delay = Math.max(Math.min(3600000, 60000 * 2 ** Math.min(job.attempts - 1, 6)), Number.isFinite(retryAfter) ? retryAfter * 1000 : 0);
+          await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: retryable ? 'pending' : 'failed', lastStatus: error.statusCode || error.code || 'network', nextAttemptAt: new Date(Date.now() + delay) } });
+          console.error('[push] Delivery failed:', error.statusCode || error.code || 'network');
+        }
+      }
+    }
+  } finally { running = false; }
+}
+
+export function startPushWorker() {
+  if (worker) return;
+  const run = () => { void drainPushQueue().catch(() => console.error('[push] Queue unavailable; retrying next minute.')); };
+  worker = setInterval(run, 60000); worker.unref(); run();
+  void getDb().then(async (db) => {
+    for (const name of ['pushevents', 'pushjobs']) {
+      await db.collection(name).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      await db.collection(name).createIndex({ status: 1, nextAttemptAt: 1 });
+    }
+    await db.collection('pushsubscriptions').createIndex({ userId: 1 });
+    await db.collection('pushsessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    await db.collection(process.env.MONGODB_LEAVES_COLLECTION || 'leaves').createIndex({ pushPending: 1 }, { sparse: true });
+    await db.collection(process.env.MONGODB_VISITS_COLLECTION || 'visits').createIndex({ pushPending: 1 }, { sparse: true });
+  }).catch(() => console.error('[push] Could not prepare queue indexes.'));
+}

@@ -69,6 +69,16 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: '0.0.0.0',
+      proxy: {
+        '/api': {
+          target: env.DEV_API_TARGET || 'http://127.0.0.1:5000',
+          changeOrigin: true,
+          configure(proxy) {
+            // Same-origin requests are forwarded by the dev server, including from phones.
+            proxy.on('proxyReq', (request) => request.removeHeader('origin'));
+          },
+        },
+      },
     },
   };
 });

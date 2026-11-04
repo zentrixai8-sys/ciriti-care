@@ -75,20 +75,25 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
   <motion.div
     initial={{ opacity: 0, y: 8 }}
     animate={{ opacity: 1, y: 0 }}
-    whileHover={{ y: -4 }}
+    whileHover={{ y: -3 }}
     transition={{ duration: 0.3 }}
-    className="group rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm p-5 transition-all hover:ring-[#f6d55c]/50 hover:bg-white/70"
+    className="group relative overflow-hidden rounded-3xl border border-white/90 bg-gradient-to-br from-white/95 to-white/60 px-4 py-3 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_12px_28px_-16px_rgba(15,23,42,0.25)] sm:px-5"
   >
-    <div className="flex items-start justify-between gap-3">
+    <div aria-hidden="true" className={`absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-gradient-to-r ${tone} opacity-70`} />
+    <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-gradient-to-br ${tone} opacity-[0.04]`} />
+    <div className="relative flex items-start justify-between gap-2">
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">{label}</div>
-        <div className="text-4xl font-light tracking-tight text-[#1f1f1f]">
+        <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-xs">{label}</div>
+        <div className="mt-1.5 break-all text-3xl font-semibold leading-none tracking-tight text-[#1f1f1f] tabular-nums sm:text-[34px]">
           {value.toLocaleString('en-IN')}
         </div>
       </div>
-      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
-        <Icon className="h-6 w-6" />
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} ${tone.includes('f6d55c') ? 'text-amber-950' : 'text-white'} shadow-md shadow-slate-900/10 ring-1 ring-inset ring-white/20 sm:h-12 sm:w-12`}>
+        <Icon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
       </span>
+    </div>
+    <div className="relative mt-2 hidden border-t border-slate-900/[0.06] pt-1.5 text-[11px] leading-4 text-slate-500 sm:block">
+      {label === 'Total enquiries' ? 'All enquiries received' : label === 'Needs follow-up' ? 'Awaiting follow-up' : label === 'Today' ? 'Enquiries received today' : 'Enquiries received this week'}
     </div>
   </motion.div>
 );
@@ -201,7 +206,7 @@ const FollowUpModal: React.FC<{
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
@@ -210,7 +215,7 @@ const FollowUpModal: React.FC<{
         exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.3, ease: EASE }}
         onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl sm:rounded-3xl"
       >
         {/* header */}
         <div className="flex items-start justify-between border-b border-slate-100 bg-gradient-to-br from-slate-50 to-white p-5">
@@ -336,7 +341,15 @@ export const EnquiryPage: React.FC = () => {
         {!!r.organization && <div className="text-xs text-slate-500">{String(r.organization)}</div>}
       </div>
     ) },
-    { key: 'phone', label: 'Phone', mono: true },
+    { key: 'phone', label: 'Phone', mono: true, render: (value) => {
+      const phone = digits(value);
+      return phone ? (
+        <a href={`tel:${phone}`} aria-label={`Call ${String(value)}`} className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg py-1 text-slate-700 transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700"><Phone className="h-3.5 w-3.5" /></span>
+          {String(value)}
+        </a>
+      ) : <span className="text-slate-300">—</span>;
+    } },
     { key: 'product', label: 'Product' },
     { key: 'followUpStatus', label: 'Status', render: (_v, r) => <StatusBadge status={statusOf(r as Enquiry)} /> },
     { key: 'remark', label: 'Remark', render: (v) => (v ? <span className="line-clamp-1 max-w-[220px] text-xs text-slate-600">{String(v)}</span> : <span className="text-slate-300">—</span>) },
@@ -359,7 +372,7 @@ export const EnquiryPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 pb-6 sm:space-y-5 sm:pb-0">
       {/* Stats */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Mailbox} label="Total enquiries" value={stats.total} tone="from-[#2b2b2b] to-black" />
@@ -369,44 +382,52 @@ export const EnquiryPage: React.FC = () => {
       </motion.div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:max-w-sm sm:flex-1 sm:basis-auto">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, company, product, phone…"
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100"
+            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-base text-slate-900 shadow-sm outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 sm:py-2.5 sm:text-sm"
           />
         </div>
 
         {/* status filter pills */}
-        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm sm:flex-none sm:gap-1">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setStatusFilter(f.key)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${statusFilter === f.key ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+              className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-0 sm:flex-none sm:px-2.5 sm:text-xs ${statusFilter === f.key ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}
             >
               {f.label}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+        <div className="hidden items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm sm:flex">
           <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
           <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="List view"><List className="h-4 w-4" /></button>
         </div>
 
-        <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-cyan-300 hover:text-cyan-700">
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        <button onClick={load} aria-label="Refresh enquiries" className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-cyan-300 hover:text-cyan-700 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2.5">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
 
       {/* Content */}
-      {view === 'list' ? (
+      <div className="flex items-center justify-between px-1 sm:hidden">
+        <h2 className="text-sm font-semibold text-slate-800">Enquiries <span className="ml-1 text-slate-400">({filtered.length})</span></h2>
+        <span className="text-[11px] text-slate-500">{statusFilter === 'all' ? 'All statuses' : FILTERS.find((f) => f.key === statusFilter)?.label}</span>
+      </div>
+      {view === 'list' && (
+        <div className="hidden sm:block">
         <DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No website enquiries yet." onRefresh={load} />
-      ) : loading ? (
+        </div>
+      )}
+      <div className={view === 'list' ? 'sm:hidden' : ''}>
+      {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
         </div>
@@ -422,6 +443,7 @@ export const EnquiryPage: React.FC = () => {
           {filtered.map((e, i) => <EnquiryCard key={e._id ?? i} e={e} index={i} onFollowUp={setEditing} />)}
         </div>
       )}
+      </div>
 
       {/* Follow-up modal */}
       <AnimatePresence>

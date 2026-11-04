@@ -52,13 +52,13 @@ export const DataTable: React.FC<DataTableProps> = ({
       {/* Toolbar */}
       {!hideToolbar && (
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 to-transparent p-3.5">
-        <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+        <div className="relative min-w-0 basis-full sm:min-w-[180px] sm:flex-1 sm:basis-auto sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-100"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-base sm:text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-100"
           />
         </div>
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
@@ -77,7 +77,21 @@ export const DataTable: React.FC<DataTableProps> = ({
       )}
 
       {/* Body */}
-      <div className="overflow-x-auto">
+      <div className="space-y-3 p-3 sm:hidden">
+        {loading ? Array.from({ length: 3 }, (_, index) => <div key={index} className="h-28 animate-pulse rounded-xl bg-slate-100" />)
+          : error ? <p role="alert" className="py-6 text-center text-sm text-red-600">{error}</p>
+          : filtered.length === 0 ? <p className="py-6 text-center text-xs text-slate-500">{query ? 'No matches for your search.' : emptyText}</p>
+          : filtered.map((row, index) => <div key={String(row._id ?? index)} className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-3">
+            {columns.map((column) => {
+              const value = get(row, column.key);
+              return <div key={column.key} className="flex items-start justify-between gap-3 py-2.5">
+                {column.label && <span className="max-w-[40%] shrink-0 text-[10px] font-medium uppercase tracking-wide text-slate-400">{column.label}</span>}
+                <div className={`min-w-0 flex-1 break-words text-right text-xs text-slate-700 ${column.mono ? 'font-mono' : ''}`}>{column.render ? column.render(value, row) : value != null && value !== '' ? String(value) : '—'}</div>
+              </div>;
+            })}
+          </div>)}
+      </div>
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">

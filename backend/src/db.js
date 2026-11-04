@@ -10,7 +10,7 @@ let clientPromise;
 export function getClient() {
   if (!uri) throw new Error('MONGODB_URI is not configured');
   if (!clientPromise) {
-    const client = new MongoClient(uri, { maxPoolSize: 10 });
+    const client = new MongoClient(uri, { maxPoolSize: 10, compressors: ['zlib'], zlibCompressionLevel: 3 });
     clientPromise = client.connect();
   }
   return clientPromise;

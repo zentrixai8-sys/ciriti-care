@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList, ArrowLeft } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
+import { AppPermissions } from './AppPermissions';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 import { ErpApp } from './erp/ErpApp';
 import type { ErpUser } from './erp/erpApi';
@@ -38,7 +40,7 @@ interface LoginPageProps {
   onRequestAccess: () => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAccess }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
   const still = useReducedMotion();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -103,17 +105,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
   };
 
   const inputBase =
-    'w-full rounded-2xl border bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none shadow-sm transition-all placeholder:text-slate-400 focus:bg-white focus:shadow-md focus:ring-4';
+    'w-full rounded-full lg:rounded-2xl border bg-white/65 lg:bg-slate-50 py-3 pl-11 pr-4 text-base lg:text-sm text-slate-900 outline-none shadow-sm transition-all placeholder:text-slate-400 focus:bg-white focus:shadow-md focus:ring-4';
 
   // Once logged in, replace the whole page with the ERP admin app.
   if (authUser) {
-    return <ErpApp user={authUser} onLogout={handleLogout} />;
+    return <><AppPermissions /><ErpApp user={authUser} onLogout={handleLogout} /></>;
   }
 
   return (
-    <section className="relative isolate flex min-h-screen items-center overflow-hidden bg-[#050b18] pb-16 pt-32 sm:pt-36">
+    <section data-lenis-prevent className="fixed inset-0 z-[100] isolate overflow-y-auto overscroll-contain bg-[linear-gradient(155deg,#f3f1e7_0%,#f5f3ec_30%,#eeedf9_70%,#e1def7_100%)] lg:relative lg:inset-auto lg:z-auto lg:flex lg:min-h-screen lg:items-center lg:overflow-hidden lg:bg-none lg:bg-[#050b18] lg:pb-16 lg:pt-36">
+      <AppPermissions />
       {/* Same drifting smoke as the policy hero */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
         <div className="privacy-smoke privacy-smoke-a" />
         <div className="privacy-smoke privacy-smoke-b" />
         <div className="privacy-smoke privacy-smoke-c" />
@@ -121,9 +124,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
         <div className="privacy-hero-grain absolute inset-0" />
       </div>
 
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:grid lg:min-h-0 lg:max-w-6xl lg:items-center lg:gap-16 lg:px-8 lg:py-0 lg:grid-cols-[1.05fr_1fr]">
+        <div className="mb-5 flex items-center justify-between lg:hidden">
+          <button onClick={onBackToHome} aria-label="Back to home" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white/60 text-slate-700"><ArrowLeft className="h-4 w-4" /></button>
+          <BrandLogo variant="light" eager className="h-9 w-auto max-w-[160px]" />
+          <span className="w-10" aria-hidden="true" />
+        </div>
+        <div className="mb-6 text-center lg:hidden">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/90 bg-white/60 text-[#9b75e9]"><ShieldCheck className="h-6 w-6" strokeWidth={1.6} /></span>
+          <h1 className="mt-4 text-[25px] font-semibold leading-tight tracking-tight text-slate-900">Access your workspace</h1>
+          <p className="mx-auto mt-2 max-w-[265px] text-xs leading-5 text-slate-600">Sign in to Criti Care and keep your team,<br />visits and customers connected.</p>
+        </div>
         {/* ── Left: welcome + what the portal will offer ── */}
-        <div className="text-white">
+        <div className="hidden text-white lg:block">
           <motion.nav {...fadeUp(0.05)} aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-sm">
             <a
               href="/"
@@ -199,23 +212,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
           initial={still ? false : { opacity: 0, y: 40, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.9, ease: EASE, delay: 0.2 }}
-          className="relative"
+          className="relative w-full"
         >
           {/* ambient glow behind the card */}
-          <div aria-hidden className="pointer-events-none absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-cyan-500/20 via-transparent to-amber-500/20 blur-2xl" />
+          <div aria-hidden className="pointer-events-none absolute -inset-6 -z-10 hidden rounded-[3rem] bg-gradient-to-br from-cyan-500/20 via-transparent to-amber-500/20 blur-2xl lg:block" />
 
           {/* gradient ring */}
-          <div className="rounded-[2rem] bg-gradient-to-br from-cyan-400/40 via-white/10 to-amber-400/40 p-px shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
-            <div className="rounded-[calc(2rem-1px)] bg-white p-7 sm:p-9">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/30">
+          <div className="rounded-[2rem] bg-white/80 p-px shadow-[0_20px_50px_-30px_rgba(81,65,135,0.25)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-cyan-400/40 lg:via-white/10 lg:to-amber-400/40 lg:shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
+            <div className="rounded-[calc(2rem-1px)] bg-white/40 p-4 lg:bg-white lg:p-5 lg:rounded-[calc(2rem-1px)] lg:p-9">
+              <span className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/30 lg:flex">
                 <Lock className="h-5 w-5" />
               </span>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
+              <h2 className="hidden lg:mt-4 lg:block lg:text-2xl lg:font-bold lg:tracking-tight lg:text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
                 Log in
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Use the email address registered with Criti Care.</p>
+              <p className="hidden lg:mt-1 lg:block lg:text-sm lg:text-slate-500">Use the email address registered with Criti Care.</p>
 
-          <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-5 lg:mt-7 lg:space-y-5">
             <div>
               <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Email address
@@ -225,13 +238,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
                 <input
                   id="login-email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@hospital.com"
                   aria-invalid={!!errors.email}
                   className={`${inputBase} ${
-                    errors.email ? 'border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-100'
+                    errors.email ? 'border-red-400 focus:ring-red-100' : 'border-white/80 focus:border-violet-400 focus:ring-violet-100 lg:border-slate-200 lg:focus:border-cyan-500 lg:focus:ring-cyan-100'
                   }`}
                 />
               </div>
@@ -246,7 +262,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
                 <button
                   type="button"
                   onClick={() => setSubmitted(true)}
-                  className="cursor-pointer text-xs font-medium text-cyan-700 hover:text-cyan-600"
+                  className="cursor-pointer text-xs font-medium text-rose-500 hover:text-rose-600 lg:text-cyan-700 lg:hover:text-cyan-600"
                 >
                   Forgot password?
                 </button>
@@ -262,7 +278,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
                   placeholder="••••••••"
                   aria-invalid={!!errors.password}
                   className={`${inputBase} pr-11 ${
-                    errors.password ? 'border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-cyan-500 focus:ring-cyan-100'
+                    errors.password ? 'border-red-400 focus:ring-red-100' : 'border-white/80 focus:border-violet-400 focus:ring-violet-100 lg:border-slate-200 lg:focus:border-cyan-500 lg:focus:ring-cyan-100'
                   }`}
                 />
                 <button
@@ -278,7 +294,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
             </div>
 
             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-cyan-600" />
+              <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-violet-500 lg:accent-cyan-600" />
               Keep me signed in
             </label>
 
@@ -293,10 +309,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
               disabled={loading}
               whileHover={still || loading ? undefined : { scale: 1.015 }}
               whileTap={still || loading ? undefined : { scale: 0.98 }}
-              className="group relative w-full cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/30 transition-shadow hover:shadow-xl hover:shadow-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+              className="group relative w-full cursor-pointer overflow-hidden rounded-full bg-[#a17af2] py-3.5 text-sm font-semibold text-white shadow-sm shadow-violet-400/15 lg:rounded-2xl lg:bg-gradient-to-r lg:from-amber-400 lg:via-amber-500 lg:to-orange-500 lg:font-bold lg:text-slate-950 lg:shadow-lg lg:shadow-amber-500/30 transition-shadow hover:bg-[#9269e4] lg:hover:shadow-xl lg:hover:shadow-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span aria-hidden className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-              <span className="relative">{loading ? 'Logging in…' : 'Log in'}</span>
+              <span className="relative inline-flex items-center justify-center gap-2">{loading ? 'Logging in…' : 'Log in'}</span>
             </motion.button>
           </form>
 
@@ -347,15 +363,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onRequestAcc
             </motion.div>
           )}
 
-              <p className="mt-6 text-center text-sm text-slate-500">
-                Don&rsquo;t have an account?{' '}
-                <button type="button" onClick={onRequestAccess} className="cursor-pointer font-semibold text-cyan-700 hover:text-cyan-600">
-                  Request access
-                </button>
-              </p>
+
             </div>
           </div>
         </motion.div>
+        <div className="mt-auto pt-5 text-center lg:hidden">
+          <p className="inline-flex items-center gap-1.5 text-[11px] text-slate-400"><Lock className="h-3 w-3" /> Your workspace. Securely connected.</p>
+          <div className="mt-3 flex items-center justify-center gap-4">
+            <a href={`tel:+91${BUSINESS_INFO.phone}`} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-600"><Phone className="h-3.5 w-3.5" /> Contact support</a>
+            <span className="h-3 w-px bg-slate-300" />
+            <button onClick={onBackToHome} className="min-h-9 text-xs font-medium text-slate-600">Back to website</button>
+          </div>
+        </div>
       </div>
     </section>
   );

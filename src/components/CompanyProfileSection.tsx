@@ -262,7 +262,6 @@ export const CompanyProfileSection: React.FC = () => {
               {MARQUEE.map((w, i) => (
                 <span key={`${dup}-${w}`} className="flex items-center gap-10 text-2xl sm:text-4xl font-black uppercase font-display tracking-tight whitespace-nowrap">
                   <span className={i % 2 === 0 ? 'text-white' : 'cp-outline-text'}>{w}</span>
-                  <span className="text-amber-400 text-xl sm:text-2xl">✦</span>
                 </span>
               ))}
             </div>

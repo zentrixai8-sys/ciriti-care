@@ -24,11 +24,11 @@ const FU_STYLE: Record<FollowUpState, { chip: string; label: string }> = {
 
 const StatTile: React.FC<{ label: string; value: string; icon: React.ComponentType<{ className?: string }>; accent?: boolean }> = ({ label, value, icon: Icon, accent }) => (
   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}
-    className="rounded-2xl bg-white/60 p-4 ring-1 ring-white/80 backdrop-blur-sm">
-    <span className={`mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
+    className="rounded-2xl bg-white/80 p-3 sm:bg-white/60 sm:p-4 ring-1 ring-white/80 backdrop-blur-sm">
+    <span className={`mb-2 sm:mb-3 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
       <Icon className="h-4 w-4" />
     </span>
-    <p className="text-xl font-light text-[#1f1f1f]">{value}</p>
+    <p className="break-words text-base font-semibold sm:text-xl sm:font-light text-[#1f1f1f]">{value}</p>
     <p className="mt-0.5 text-[11px] text-slate-500">{label}</p>
   </motion.div>
 );
@@ -266,12 +266,12 @@ export const PaymentFollowUpPage: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search invoice no, buyer or mobile…"
             className="w-full rounded-xl bg-white/60 py-2.5 pl-10 pr-3 text-sm text-slate-700 ring-1 ring-white/80 backdrop-blur-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
         </div>
-        <CustomSelect value={scope} onChange={setScope} className="w-48 shrink-0"
+        <CustomSelect value={scope} onChange={setScope} className="min-w-0 flex-1 sm:w-48 sm:flex-none sm:shrink-0"
           options={[{ value: 'pending', label: 'All pending' }, { value: 'overdue', label: 'Follow-up overdue' }, { value: 'all', label: 'All invoices' }]} />
       </div>
 
@@ -280,7 +280,7 @@ export const PaymentFollowUpPage: React.FC = () => {
       {!error && (
         <div className="overflow-hidden rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
+            <table className="erp-mobile-table w-full min-w-[980px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/40">
                   {['Inv', 'Buyer', 'Invoice date', 'Age', 'Total', 'Received', 'Balance', 'Payments', 'Next follow-up', ''].map((h, i) => (
@@ -303,28 +303,28 @@ export const PaymentFollowUpPage: React.FC = () => {
                     <motion.tr key={r._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                       onClick={() => setDetail(r)}
                       className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50/40">
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">{r.invoiceNo}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Invoice" className="px-4 py-3 font-mono text-xs font-bold text-slate-700"><div className="erp-mobile-value">{r.invoiceNo}</div></td>
+                      <td data-label="Buyer" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className="block font-medium text-slate-800">{r.buyer?.name}</span>
                         {r.buyer?.mobile && (
                           <span className="flex items-center gap-1 text-[11px] text-slate-400"><Phone className="h-3 w-3" />{r.buyer.mobile}</span>
                         )}
-                      </td>
-                      <td className="px-4 py-3 font-bold text-slate-800">{fmtDate(r.invoiceDate)}</td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Invoice date" className="px-4 py-3 font-bold text-slate-800"><div className="erp-mobile-value">{fmtDate(r.invoiceDate)}</div></td>
+                      <td data-label="Age" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className={`text-xs font-semibold ${r.ageDays > 60 ? 'text-rose-600' : r.ageDays > 30 ? 'text-amber-600' : 'text-slate-500'}`}>
                           {r.ageDays}d
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-800">{fmtMoney(r.grandTotal)}</td>
-                      <td className="px-4 py-3 text-right">
+                      </div></td>
+                      <td data-label="Total" className="px-4 py-3 text-right font-bold text-slate-800"><div className="erp-mobile-value">{fmtMoney(r.grandTotal)}</div></td>
+                      <td data-label="Received" className="px-4 py-3 text-right"><div className="erp-mobile-value">
                         <span className="block font-bold text-emerald-700">{fmtMoney(r.paidAmount)}</span>
                         <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-slate-200">
                           <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-rose-600">{fmtMoney(r.balance)}</td>
-                      <td className="px-4 py-3 text-slate-500">
+                      </div></td>
+                      <td data-label="Balance" className="px-4 py-3 text-right font-bold text-rose-600"><div className="erp-mobile-value">{fmtMoney(r.balance)}</div></td>
+                      <td data-label="Payments" className="px-4 py-3 text-slate-500"><div className="erp-mobile-value">
                         {r.payments.length > 0 || r.openingPaid > 0 ? (
                           <>
                             <span className="text-xs font-semibold text-slate-700">{r.payments.length + (r.openingPaid > 0 ? 1 : 0)} entr{r.payments.length + (r.openingPaid > 0 ? 1 : 0) === 1 ? 'y' : 'ies'}</span>
@@ -333,15 +333,15 @@ export const PaymentFollowUpPage: React.FC = () => {
                             )}
                           </>
                         ) : <span className="text-xs text-slate-400">None</span>}
-                      </td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Next follow-up" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${fu.chip}`}>{fu.label}</span>
                         {r.followUp?.nextDate && <span className="mt-1 block text-[11px] text-slate-400">{fmtDate(r.followUp.nextDate)}</span>}
                         {r.followUp?.remark && <span className="block max-w-[180px] truncate text-[11px] text-slate-400" title={r.followUp.remark}>{r.followUp.remark}</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </div></td>
+                      <td data-label="Actions" className="px-4 py-3 text-right"><div className="erp-mobile-value">
                         <span className="rounded-lg bg-white/70 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 ring-1 ring-white/80">Open</span>
-                      </td>
+                      </div></td>
                     </motion.tr>
                   );
                 })}

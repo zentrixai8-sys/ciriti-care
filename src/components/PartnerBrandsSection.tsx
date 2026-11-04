@@ -108,7 +108,7 @@ export const PartnerBrandsSection: React.FC<PartnerBrandsSectionProps> = ({ onOp
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2.5 text-xs font-mono tracking-widest uppercase text-amber-400 bg-gradient-to-r from-amber-500/15 via-amber-400/20 to-amber-500/15 border border-amber-400/50 px-4 py-2 rounded-full font-bold mb-5 shadow-[0_0_24px_rgba(245,158,11,0.25)]">
             <Award className="w-4 h-4 text-amber-400 animate-spin-slow" />
-            <span>★ OFFICIAL AUTHORISED SERVICE &amp; SALES PARTNERSHIP ★</span>
+            <span> OFFICIAL AUTHORISED SERVICE &amp; SALES PARTNERSHIP </span>
           </div>
 
           <h2 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-white uppercase font-display leading-[1.08]">

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Loader2, MapPin, LogIn, Shield, RefreshCw } from 'lucide-react';
+import { Loader2, LogIn, Shield, RefreshCw } from 'lucide-react';
 import { erpApi, type ErpUser } from './erpApi';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
 const getAddressFromCoords = async (lat: number, lon: number): Promise<string> => {
   try {
-    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`, { signal: AbortSignal.timeout(5000) });
     const data = await resp.json();
     return data.address?.road || data.address?.city || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   } catch {
@@ -20,9 +20,6 @@ export const MarkAttendanceCard: React.FC<{
   onRefresh?: () => void;
 }> = ({ user, onRefresh }) => {
   const still = useReducedMotion();
-  const [lat, setLat] = useState<number | null>(null);
-  const [lon, setLon] = useState<number | null>(null);
-  const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState('');
@@ -32,8 +29,8 @@ export const MarkAttendanceCard: React.FC<{
 
   const loadTodayAttendance = () => {
     if (user?.id) {
-      const today = new Date().toISOString().slice(0, 10);
-      erpApi.attendance({ date: today })
+      const today = new Date().toLocaleDateString('en-CA');
+      erpApi.attendance({ date: today, employeeId: user.id })
         .then((res) => {
           const today_rec = (res.rows as any[] || []).find((r) => String(r.employeeId) === String(user.id));
           if (today_rec) {
@@ -59,38 +56,27 @@ export const MarkAttendanceCard: React.FC<{
     setFetching(true);
     setError('');
     try {
+      if (!navigator.geolocation) throw new Error('Location is not supported on this device.');
       const pos = await new Promise<GeolocationCoordinates>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { timeout: 10000 });
+        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
       });
-      setLat(pos.latitude);
-      setLon(pos.longitude);
       const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
-      setAddress(addr);
+      return { latitude: pos.latitude, longitude: pos.longitude, address: addr };
     } catch (err) {
-      setError(
-        err instanceof GeolocationPositionError
-          ? err.code === 1
-            ? 'Location permission denied'
-            : err.code === 3
-              ? 'Location timeout'
-              : 'Location unavailable'
-          : 'Could not get location'
-      );
+      const code = (err as { code?: number })?.code;
+      throw new Error(code === 1 ? 'Allow location access in browser settings, then tap punch again.' : code === 3 ? 'Location timed out. Please try punching again.' : err instanceof Error ? err.message : 'Location unavailable. Turn on GPS and try again.');
     } finally {
       setFetching(false);
     }
   };
 
   const handleCheckIn = async () => {
-    if (lat === null || lon === null) {
-      setError('Location is required');
-      return;
-    }
     setLoading(true);
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkin', lat, lon, address);
+      const location = await fetchLocation();
+      await erpApi.markMyAttendance('checkin', location.latitude, location.longitude, location.address);
       setSuccess(`Checked in at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckIn(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
@@ -104,15 +90,12 @@ export const MarkAttendanceCard: React.FC<{
   };
 
   const handleCheckOut = async () => {
-    if (lat === null || lon === null) {
-      setError('Location is required');
-      return;
-    }
     setLoading(true);
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkout', lat, lon, address);
+      const location = await fetchLocation();
+      await erpApi.markMyAttendance('checkout', location.latitude, location.longitude, location.address);
       setSuccess(`Checked out at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckOut(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
@@ -131,7 +114,7 @@ export const MarkAttendanceCard: React.FC<{
 
   return (
     <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
-      className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:hidden">
+      className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
 
       {/* Header */}
       <div className="border-b border-slate-100 pb-3">
@@ -177,61 +160,26 @@ export const MarkAttendanceCard: React.FC<{
         </div>
       </div>
 
-      {/* Location Status */}
-      {lat !== null && lon !== null ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-start gap-2.5">
-          <MapPin className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-slate-900">Location ready</div>
-            <div className="text-xs text-slate-600 mt-0.5">Out of office users can punch from anywhere.</div>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2.5">
-          <MapPin className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-red-900">Location needed</div>
-            <div className="text-xs text-red-700 mt-0.5">Tap "Capture Location" to get your coordinates.</div>
-          </div>
-        </div>
-      )}
-
       {/* Messages */}
       {error && <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-xs text-red-700">{error}</div>}
       {success && <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs text-emerald-700">{success}</div>}
 
-      {/* Capture Location Button */}
-      {(!lat || !lon) && (
-        <button onClick={fetchLocation} disabled={fetching}
-          className="w-full rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 px-3 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/30 transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
-          {fetching ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Getting location...
-            </>
-          ) : (
-            <>
-              <MapPin className="h-4 w-4" /> Capture Location
-            </>
-          )}
-        </button>
-      )}
-
       {/* Check In / Check Out Button */}
       {canCheckIn ? (
-        <button onClick={handleCheckIn} disabled={loading || lat === null || lon === null}
+        <button onClick={handleCheckIn} disabled={loading}
           className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-base font-bold text-white shadow-lg shadow-emerald-600/30 transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
-          {loading ? 'Processing...' : 'Check IN'}
+          {fetching ? 'Getting location?' : loading ? 'Saving?' : 'Check IN'}
         </button>
       ) : canCheckOut ? (
-        <button onClick={handleCheckOut} disabled={loading || lat === null || lon === null}
+        <button onClick={handleCheckOut} disabled={loading}
           className="w-full rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-4 py-3 text-base font-bold text-white shadow-lg shadow-rose-600/30 transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
-          {loading ? 'Processing...' : 'Check OUT'}
+          {fetching ? 'Getting location?' : loading ? 'Saving?' : 'Check OUT'}
         </button>
       ) : (
         <div className="w-full rounded-xl bg-slate-100 px-4 py-3 text-base font-bold text-slate-500 flex items-center justify-center gap-2">
-          ✓ All done for today
+           All done for today
         </div>
       )}
     </motion.div>

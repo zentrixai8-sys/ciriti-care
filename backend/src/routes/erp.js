@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import bcrypt from 'bcryptjs';
 import { getDb } from '../db.js';
+import { pushConfigured, pushSession } from '../push.js';
+import { sendVisitPush, sendLeavePush, drainPushQueue, queuePushEvent } from '../pushQueue.js';
 
 // ERP routes. All reads are pure listings. The ONLY write is the enquiry follow-up
 // update below, which touches just the WebEnquiry collection — no other collection
@@ -40,6 +42,70 @@ const COL = {
 const MAX = 300;
 
 const router = Router();
+
+// Small polling payloads: never send complete records or tracking histories.
+async function liveMeetingRows(db) {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const end = new Date(start); end.setDate(end.getDate() + 1);
+  return db.collection(COL.visits).find({ status: { $in: ['started', 'arrived'] }, date: { $gte: start, $lt: end } }, {
+    projection: { employeeName: 1, salesPersonName: 1, customerName: 1, arriveAddress: 1, departAddress: 1, address: 1, city: 1, departDateTime: 1, status: 1 },
+  }).sort({ departDateTime: -1 }).limit(50).toArray();
+}
+
+router.get('/live-meetings', async (_req, res) => {
+  try { res.json({ ok: true, rows: await liveMeetingRows(await getDb()) }); }
+  catch { res.status(500).json({ ok: false, error: 'Could not load live meetings' }); }
+});
+
+router.get('/notification-summary', async (req, res) => {
+  const employeeId = req.query.employeeId;
+  if (employeeId && !ObjectId.isValid(String(employeeId))) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
+  try {
+    const db = await getDb();
+    const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
+    const [leaves, visits, enquiries] = await Promise.all([
+      db.collection(COL.leaves).aggregate([
+        { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
+        { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
+        { $project: { type: 1, status: 1, fromDate: 1, toDate: 1, halfDay: 1, session: 1, createdAt: 1, updatedAt: 1, employeeName: { $ifNull: [{ $arrayElemAt: ['$_employee.username', 0] }, 'Employee'] } } },
+      ]).toArray(),
+      employeeId ? [] : liveMeetingRows(db),
+      employeeId ? [] : db.collection(COL.enquiries).find({ followUpStatus: { $in: ['new', null, ''] } }, { projection: { name: 1, product: 1, phone: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray(),
+    ]);
+    res.json({ ok: true, leaves, visits, enquiries });
+  } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
+});
+
+router.get('/push/config', (_req, res) => res.json({ ok: true, publicKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY : null }));
+router.post('/push/subscribe', pushSession, async (req, res) => {
+  const subscription = req.body?.subscription;
+  // Only known browser push services may receive outbound requests.
+  let endpoint;
+  try { endpoint = new URL(subscription?.endpoint); } catch { return res.status(400).json({ ok: false, error: 'Invalid subscription' }); }
+  const allowed = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', 'notify.windows.com'];
+  if (endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || !allowed.some((host) => endpoint.hostname === host || endpoint.hostname.endsWith(`.${host}`)) || !/^[A-Za-z0-9_-]{80,100}$/.test(subscription?.keys?.p256dh || '') || !/^[A-Za-z0-9_-]{20,30}$/.test(subscription?.keys?.auth || '')) return res.status(400).json({ ok: false, error: 'Invalid push service or keys' });
+  if (!pushConfigured()) return res.status(503).json({ ok: false, error: 'Push notifications are not configured.' });
+  try {
+    const db = await getDb();
+    await db.collection('pushsubscriptions').updateOne({ 'subscription.endpoint': endpoint.href }, { $set: { userId: req.pushUserId, subscription: { endpoint: endpoint.href, keys: subscription.keys }, updatedAt: new Date() } }, { upsert: true });
+    void drainPushQueue().catch(() => console.error('[push] Pending notifications will retry.'));
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not save subscription' }); }
+});
+
+router.post('/push/test', pushSession, async (req, res) => {
+  try {
+    await queuePushEvent(`test-${req.pushUserId}-${Math.floor(Date.now() / 60000)}`, { userIds: [req.pushUserId] }, { title: 'Criti Care notifications are ready', body: 'This device can receive background notifications.', tag: 'push-test', page: 'dashboard' });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not queue test notification' }); }
+});
+router.post('/push/unsubscribe', pushSession, async (req, res) => {
+  try {
+    const db = await getDb();
+    await db.collection('pushsubscriptions').deleteOne({ userId: req.pushUserId, 'subscription.endpoint': req.body?.endpoint });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not remove subscription' }); }
+});
 
 // Remove sensitive-looking fields from any document before sending it to the client.
 function clean(doc) {
@@ -1011,12 +1077,57 @@ router.post('/leaves', async (req, res) => {
       createdAt: now,
       updatedAt: now,
     };
-    const r = await db.collection(COL.leaves).insertOne(doc);
+    const r = await db.collection(COL.leaves).insertOne({ ...doc, pushPending: true });
+    try {
+      const employee = await db.collection(COL.employees).findOne({ _id: doc.employeeId }, { projection: { username: 1, name: 1, fullName: 1 } });
+      await sendLeavePush({ ...doc, _id: r.insertedId, employeeName: employee?.username || employee?.fullName || employee?.name });
+      await db.collection(COL.leaves).updateOne({ _id: r.insertedId }, { $unset: { pushPending: '' } });
+    } catch { console.error('[push] Could not queue leave notification:', String(r.insertedId)); }
     res.status(201).json({ ok: true, row: { _id: r.insertedId, ...doc } });
   } catch (err) {
     console.error('[erp create leave] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to apply leave' });
   }
+});
+
+async function leaveAdmin(req, res, next) {
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(req.pushUserId);
+    const admin = await db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').findOne({ _id });
+    const account = admin || await db.collection(process.env.MONGODB_USERS_COLLECTION || 'users').findOne({ _id });
+    if (!admin && !['admin', 'hr', 'superadmin'].includes(String(account?.role || '').toLowerCase())) return res.status(403).json({ ok: false, error: 'Admin access required' });
+    next();
+  } catch { res.status(500).json({ ok: false, error: 'Could not verify admin access' }); }
+}
+
+router.patch('/leaves/:id/details', pushSession, leaveAdmin, async (req, res) => {
+  const { id } = req.params;
+  const b = req.body || {};
+  if (!ObjectId.isValid(id) || !ObjectId.isValid(String(b.employeeId || ''))) return res.status(400).json({ ok: false, error: 'Invalid leave or employee id' });
+  const halfDay = b.halfDay === true;
+  const validDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0, 10) === value;
+  if (!validDate(b.fromDate) || (!halfDay && !validDate(b.toDate))) return res.status(400).json({ ok: false, error: 'Valid dates are required' });
+  const fromDate = new Date(b.fromDate), toDate = halfDay ? fromDate : new Date(b.toDate);
+  if (toDate < fromDate || !['Casual', 'Sick', 'Earned', 'Unpaid', 'Other'].includes(b.type) || (halfDay && !['First Half', 'Second Half'].includes(b.session))) return res.status(400).json({ ok: false, error: 'Invalid leave details' });
+  try {
+    const db = await getDb();
+    const employeeId = new ObjectId(b.employeeId);
+    if (!await db.collection(COL.employees).findOne({ _id: employeeId })) return res.status(400).json({ ok: false, error: 'Employee not found' });
+    const result = await db.collection(COL.leaves).updateOne({ _id: new ObjectId(id) }, { $set: { employeeId, fromDate, toDate, type: b.type, halfDay, session: halfDay ? b.session : '', reason: String(b.reason || '').trim(), updatedAt: new Date() } });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Leave not found' });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not update leave' }); }
+});
+
+router.delete('/leaves/:id', pushSession, leaveAdmin, async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid leave id' });
+  try {
+    const db = await getDb();
+    const result = await db.collection(COL.leaves).deleteOne({ _id: new ObjectId(req.params.id) });
+    if (!result.deletedCount) return res.status(404).json({ ok: false, error: 'Leave not found' });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not delete leave' }); }
 });
 
 router.patch('/leaves/:id', async (req, res) => {
@@ -1500,7 +1611,12 @@ router.post('/visits/plan', async (req, res) => {
       createdAt: now,
       updatedAt: now,
     }));
-    const r = await db.collection(COL.visits).insertMany(docs);
+    const r = await db.collection(COL.visits).insertMany(docs.map((doc, index) => index === 0 ? { ...doc, pushPending: true, pushCount: companies.length } : doc));
+    try {
+      await sendVisitPush(employeeId?.toString(), companies.length, String(r.insertedIds[0]));
+      await db.collection(COL.visits).updateOne({ _id: r.insertedIds[0] }, { $unset: { pushPending: '', pushCount: '' } });
+    }
+    catch { console.error('[push] Could not queue visit notification.'); }
     res.status(201).json({ ok: true, inserted: r.insertedCount });
   } catch (err) {
     console.error('[erp visits plan] error:', err);
@@ -1520,9 +1636,15 @@ router.patch('/visits/:id/depart', async (req, res) => {
     const db = await getDb();
     const _id = new ObjectId(id);
     const now = new Date();
-    const result = await db.collection(COL.visits).updateOne({ _id }, {
+    const result = await db.collection(COL.visits).updateOne({ _id, status: 'planned' }, {
       $set: {
-        status: 'started',
+        status: 'arrived',
+        arriveDateTime: now,
+        arriveLatitude: lat,
+        arriveLongitude: lon,
+        arriveAddress: String(req.body?.address || '').trim(),
+        arriveMapLink: mapLinkOf(lat, lon),
+        departMapLink: mapLinkOf(lat, lon),
         departDateTime: now,
         departLatitude: lat,
         departLongitude: lon,
@@ -1530,7 +1652,7 @@ router.patch('/visits/:id/depart', async (req, res) => {
         updatedAt: now
       }
     });
-    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    if (!result.matchedCount) return res.status(409).json({ ok: false, error: 'Visit is no longer planned. Refresh to see its current status.' });
     const row = await db.collection(COL.visits).findOne({ _id });
     res.json({ ok: true, row: clean(row) });
   } catch (err) {

@@ -33,12 +33,12 @@ const StatusChip: React.FC<{ s?: BillPaymentStatus }> = ({ s = 'unpaid' }) => (
 const StatTile: React.FC<{ label: string; value: string; icon: React.ComponentType<{ className?: string }>; accent?: boolean }> = ({ label, value, icon: Icon, accent }) => (
   <motion.div
     initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}
-    className="rounded-2xl bg-white/60 p-4 ring-1 ring-white/80 backdrop-blur-sm"
+    className="rounded-2xl bg-white/80 p-3 sm:bg-white/60 sm:p-4 ring-1 ring-white/80 backdrop-blur-sm"
   >
-    <span className={`mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
+    <span className={`mb-2 sm:mb-3 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
       <Icon className="h-4 w-4" />
     </span>
-    <p className="text-xl font-light text-[#1f1f1f]">{value}</p>
+    <p className="break-words text-base font-semibold sm:text-xl sm:font-light text-[#1f1f1f]">{value}</p>
     <p className="mt-0.5 text-[11px] text-slate-500">{label}</p>
   </motion.div>
 );
@@ -623,12 +623,12 @@ export const BillingPage: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search invoice no, buyer or product…"
             className="w-full rounded-xl bg-white/60 py-2.5 pl-10 pr-3 text-sm text-slate-700 ring-1 ring-white/80 backdrop-blur-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
         </div>
-        <CustomSelect value={status} onChange={setStatus} className="w-40 shrink-0"
+        <CustomSelect value={status} onChange={setStatus} className="min-w-0 flex-1 sm:w-40 sm:flex-none sm:shrink-0"
           options={[{ value: 'all', label: 'All status' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partial' }, { value: 'unpaid', label: 'Unpaid' }]} />
       </div>
 
@@ -637,7 +637,7 @@ export const BillingPage: React.FC = () => {
       {!error && (
         <div className="overflow-hidden rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
+            <table className="erp-mobile-table w-full min-w-[920px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/40">
                   {['Inv No', 'Date', 'Buyer', 'Items', 'Taxable', 'Tax', 'Total', 'Balance', 'Status', ''].map((h, i) => (
@@ -657,25 +657,25 @@ export const BillingPage: React.FC = () => {
                   const names = (b.items || []).map((i) => i.description).filter(Boolean).join(', ');
                   return (
                     <motion.tr key={b._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 transition hover:bg-slate-50/40">
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">{b.invoiceNo}</td>
-                      <td className="px-4 py-3 font-bold text-slate-800">{fmtDate(b.invoiceDate)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Invoice" className="px-4 py-3 font-mono text-xs font-bold text-slate-700"><div className="erp-mobile-value">{b.invoiceNo}</div></td>
+                      <td data-label="Date" className="px-4 py-3 font-bold text-slate-800"><div className="erp-mobile-value">{fmtDate(b.invoiceDate)}</div></td>
+                      <td data-label="Buyer" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className="block font-medium text-slate-800">{b.buyer?.name}</span>
                         {b.buyer?.stateName && <span className="block text-[11px] text-slate-400">{b.buyer.stateName}</span>}
-                      </td>
-                      <td className="max-w-[240px] px-4 py-3">
+                      </div></td>
+                      <td data-label="Items" className="max-w-[240px] px-4 py-3"><div className="erp-mobile-value">
                         <span className="block truncate text-slate-600" title={names}>{names || '—'}</span>
                         <span className="text-[11px] text-slate-400">{b.items?.length || 0} item{b.items?.length === 1 ? '' : 's'}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-800">{fmtMoney(b.tax?.taxableValue)}</td>
-                      <td className="px-4 py-3 text-right text-slate-500">
+                      </div></td>
+                      <td data-label="Taxable" className="px-4 py-3 text-right font-bold text-slate-800"><div className="erp-mobile-value">{fmtMoney(b.tax?.taxableValue)}</div></td>
+                      <td data-label="Tax" className="px-4 py-3 text-right text-slate-500"><div className="erp-mobile-value">
                         <span className="font-bold text-slate-800">{fmtMoney(b.tax?.totalTax)}</span>
                         <span className="block text-[10px] text-slate-400">{b.tax?.interState ? 'IGST' : 'CGST+SGST'}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">{fmtMoney(b.tax?.grandTotal)}</td>
-                      <td className="px-4 py-3 text-right font-bold text-rose-600">{fmtMoney(b.payment?.balance)}</td>
-                      <td className="px-4 py-3"><StatusChip s={b.payment?.status} /></td>
-                      <td className="px-4 py-3">
+                      </div></td>
+                      <td data-label="Total" className="px-4 py-3 text-right font-bold text-slate-900"><div className="erp-mobile-value">{fmtMoney(b.tax?.grandTotal)}</div></td>
+                      <td data-label="Balance" className="px-4 py-3 text-right font-bold text-rose-600"><div className="erp-mobile-value">{fmtMoney(b.payment?.balance)}</div></td>
+                      <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><StatusChip s={b.payment?.status} /></div></td>
+                      <td data-label="Actions" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="flex items-center justify-end gap-1.5">
                           <button onClick={() => setDetail(b)} title="View / print"
                             className="rounded-lg bg-white/70 p-1.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]"><Eye className="h-4 w-4" /></button>
@@ -684,7 +684,7 @@ export const BillingPage: React.FC = () => {
                           <button onClick={() => remove(b)} title="Delete"
                             className="rounded-lg bg-white/70 p-1.5 text-rose-500 ring-1 ring-white/80 transition-colors hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
                         </div>
-                      </td>
+                      </div></td>
                     </motion.tr>
                   );
                 })}

@@ -440,7 +440,7 @@ export const Hero: React.FC<HeroProps> = ({
                   style={{ ['--x' as any]: 716, ['--y' as any]: 96.7, ['--sx' as any]: 0.9209 }}
                 >
                   <span className="hero-stat-badge hero-stat-badge-cyan">
-                    ★ ISO 13485 CERTIFIED
+                     ISO 13485 CERTIFIED
                   </span>
                   <span className="hero-lbl-main">
                     Autoclave Cycles

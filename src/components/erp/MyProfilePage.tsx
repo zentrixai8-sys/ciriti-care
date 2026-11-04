@@ -37,15 +37,15 @@ const StatTile: React.FC<Stat & { i: number }> = ({ label, value, hint, icon: Ic
   const still = useReducedMotion();
   return (
     <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 * i, ease: EASE }}
-      className="group rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50">
-      <div className="flex items-start justify-between gap-3">
+      className="group rounded-2xl border border-white/80 bg-white/80 p-3 sm:border-0 sm:bg-white/60 sm:p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50">
+      <div className="relative flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</span>
-          <div className={`mt-1.5 truncate text-4xl font-light tracking-tight ${valueTone === 'text-slate-900' ? 'text-[#1f1f1f]' : valueTone}`}>{value}</div>
-          <div className="mt-1 text-xs text-slate-500">{hint}</div>
+          <span className="block min-h-7 pr-8 text-[9px] font-semibold uppercase leading-3.5 tracking-wide text-slate-500 sm:min-h-0 sm:pr-0 sm:text-xs sm:text-slate-600">{label}</span>
+          <div className={`mt-1 break-words text-2xl font-semibold leading-tight tracking-tight tabular-nums sm:mt-1.5 sm:truncate sm:text-4xl sm:font-light ${valueTone === 'text-slate-900' ? 'text-[#1f1f1f]' : valueTone}`}>{value}</div>
+          <div className="mt-1 text-[10px] leading-4 text-slate-500 sm:text-xs">{hint}</div>
         </div>
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110">
-          <Icon className="h-6 w-6" />
+        <span className="absolute right-0 top-0 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 sm:static sm:h-14 sm:w-14 sm:rounded-full sm:bg-gradient-to-br sm:from-[#2b2b2b] sm:to-black sm:text-white sm:shadow-lg sm:shadow-slate-900/10">
+          <Icon className="h-3.5 w-3.5 sm:h-6 sm:w-6" />
         </span>
       </div>
     </motion.div>
@@ -53,9 +53,9 @@ const StatTile: React.FC<Stat & { i: number }> = ({ label, value, hint, icon: Ic
 };
 
 const DetailRow: React.FC<{ icon: IconT; label: string; value: React.ReactNode; tone?: string }> = ({ icon: Icon, label, value, tone = 'text-cyan-600' }) => (
-  <div className="flex items-center justify-between gap-4 border-b border-slate-100 py-3.5 last:border-0">
-    <span className="flex items-center gap-2.5 text-sm text-slate-500"><Icon className={`h-4 w-4 shrink-0 ${tone}`} /> {label}</span>
-    <span className="min-w-0 truncate text-right text-sm font-semibold text-slate-900">{value || <span className="font-normal text-slate-300">Not set</span>}</span>
+  <div className="flex items-center justify-between gap-2 border-b border-slate-100 py-2.5 sm:gap-4 sm:py-3.5 last:border-0">
+    <span className="flex shrink-0 items-center gap-2 text-xs sm:gap-2.5 sm:text-sm text-slate-500"><Icon className={`h-4 w-4 shrink-0 ${tone}`} /> {label}</span>
+    <span className="min-w-0 break-words text-right text-xs sm:truncate sm:text-sm font-semibold text-slate-900">{value || <span className="font-normal text-slate-300">Not set</span>}</span>
   </div>
 );
 
@@ -147,14 +147,14 @@ export const MyProfilePage: React.FC<{
     <div className="mx-auto max-w-6xl space-y-6">
       {/* ───────── Hero ───────── */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
-        className="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-5 shadow-sm sm:p-8">
+        className="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-200/50 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-slate-100/70 blur-3xl" />
 
-        <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+        <div className="relative flex flex-col items-center gap-2 sm:gap-3 sm:gap-6 sm:flex-row sm:items-start">
           {/* photo */}
-          <div className="flex shrink-0 flex-col items-center gap-3">
-            <div className="relative h-36 w-36 overflow-hidden rounded-[28px] bg-gradient-to-br from-sky-100 to-indigo-100 shadow-lg ring-4 ring-sky-200/80">
+          <div className="flex shrink-0 flex-col items-center gap-2 sm:gap-3">
+            <div className="relative h-20 w-20 sm:h-36 sm:w-36 overflow-hidden rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-sky-100 to-indigo-100 shadow-lg ring-2 sm:ring-4 ring-sky-200/80">
               {user.profilePicture
                 ? <img src={user.profilePicture} alt={name} className="h-full w-full object-cover" />
                 : <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-cyan-500 to-sky-600 text-4xl font-black text-white">{initials}</span>}
@@ -162,12 +162,12 @@ export const MyProfilePage: React.FC<{
             </div>
             <div className="flex gap-2">
               {user.profilePicture && (
-                <button onClick={() => setViewing(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-white">
+                <button onClick={() => setViewing(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:px-3.5 sm:py-2 sm:text-sm font-semibold text-slate-700 transition-colors hover:bg-white">
                   <Maximize2 className="h-4 w-4" /> View
                 </button>
               )}
               <button onClick={onChangePhoto} disabled={uploading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-900 px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-indigo-900/20 transition-opacity hover:opacity-90 disabled:opacity-60">
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-900 px-3 py-1.5 text-xs sm:px-3.5 sm:py-2 sm:text-sm font-bold text-white shadow-lg shadow-indigo-900/20 transition-opacity hover:opacity-90 disabled:opacity-60">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} {user.profilePicture ? 'Change' : 'Upload'}
               </button>
             </div>
@@ -176,21 +176,21 @@ export const MyProfilePage: React.FC<{
           {/* identity */}
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] sm:px-3 sm:py-1 sm:text-xs font-semibold text-sky-700">
                 <ShieldCheck className="h-3.5 w-3.5" /> {isEmployee ? 'Employee Account' : 'Admin Account'}
               </span>
-              <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-600'}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] sm:px-3 sm:py-1 sm:text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-600'}`}>
                 <span className={`h-2 w-2 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} /> {active ? 'Active' : String(emp?.status)}
               </span>
               {emp?.empCode && <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-bold text-slate-700">{emp.empCode}</span>}
             </div>
-            <h2 className="mt-3 flex items-center justify-center gap-2 text-3xl font-black tracking-tight text-slate-900 sm:justify-start sm:text-4xl">
-              <span className="truncate">{name}</span> <BadgeCheck className="h-7 w-7 shrink-0 text-sky-500" />
+            <h2 className="mt-2 sm:mt-3 flex items-center justify-center gap-2 text-2xl font-bold sm:font-black tracking-tight text-slate-900 sm:justify-start sm:text-4xl">
+              <span className="truncate">{name}</span> <BadgeCheck className="h-5 w-5 sm:h-7 sm:w-7 shrink-0 text-sky-500" />
             </h2>
-            <p className="mt-1 text-lg font-semibold text-sky-600">{emp?.designation || (isEmployee ? 'Employee' : <span className="capitalize">{user.role}</span>)}</p>
+            <p className="mt-0.5 sm:mt-1 text-sm sm:text-lg font-semibold text-sky-600">{emp?.designation || (isEmployee ? 'Employee' : <span className="capitalize">{user.role}</span>)}</p>
             {emp?.department && <p className="text-sm text-slate-500">{emp.department}</p>}
 
-            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 text-sm text-slate-600 sm:grid-cols-2">
+            <div className="mt-2 grid gap-1.5 border-t border-slate-100 pt-2 text-xs sm:mt-4 sm:gap-2 sm:pt-4 sm:text-sm text-slate-600 sm:grid-cols-2">
               <span className="flex min-w-0 items-center justify-center gap-2 sm:justify-start"><Mail className="h-4 w-4 shrink-0 text-sky-500" /> <span className="truncate">{user.email}</span></span>
               {phone && <span className="flex items-center justify-center gap-2 sm:justify-start"><Phone className="h-4 w-4 shrink-0 text-emerald-500" /> {phone}</span>}
               {emp?.locationName && <span className="flex items-center justify-center gap-2 sm:justify-start"><MapPin className="h-4 w-4 shrink-0 text-rose-500" /> {emp.locationName}</span>}

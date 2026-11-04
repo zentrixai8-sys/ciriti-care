@@ -72,15 +72,15 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: EASE }}
       whileHover={still ? undefined : { y: -4 }}
-      className="group overflow-hidden rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50"
+      className="group overflow-hidden rounded-2xl bg-white/80 p-3 sm:bg-white/60 sm:p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</div>
-          <div className="truncate text-4xl font-light tracking-tight text-[#1f1f1f]">{value}</div>
+      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+        <div className="min-w-0 w-full sm:w-auto sm:flex-1">
+          <div className="mb-1 text-[9px] sm:mb-1.5 sm:text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
+          <div className="break-words text-xl font-semibold leading-tight tabular-nums sm:truncate sm:text-4xl sm:font-light tracking-tight text-[#1f1f1f]">{value}</div>
         </div>
-        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
-          <Icon className="h-6 w-6" />
+        <span className={`flex h-7 w-7 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-lg sm:rounded-full bg-gradient-to-br ${tone} text-white shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
+          <Icon className="h-3.5 w-3.5 sm:h-6 sm:w-6" />
         </span>
       </div>
     </motion.div>
@@ -99,18 +99,18 @@ const QuotationCard: React.FC<{ q: Quotation; index: number; onView: (q: Quotati
       whileHover={still ? undefined : { y: -4 }}
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm transition-shadow hover:shadow-xl"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-br from-slate-50 to-white p-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-br from-slate-50 to-white p-3 sm:p-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 shrink-0 text-violet-500" />
-            <span className="truncate font-mono text-sm font-bold text-slate-900">{q.quotationNo || '—'}</span>
+            <span className="truncate font-mono text-xs sm:text-sm font-bold text-slate-900">{q.quotationNo || '—'}</span>
           </div>
           <p className="mt-1 flex items-center gap-1 text-xs text-slate-400"><CalendarDays className="h-3 w-3" /> {fmtDate(q.quotationDate)}</p>
         </div>
         <StatusPill value={q.status} />
       </div>
 
-      <div className="flex-1 space-y-3 p-4">
+      <div className="flex-1 space-y-2 p-3 sm:space-y-3 sm:p-4">
         <div>
           <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800"><Building2 className="h-3.5 w-3.5 text-slate-400" /> {q.customer?.customerName || 'Unknown customer'}</div>
           {q.customer?.city && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" /> {q.customer.city}</p>}
@@ -119,7 +119,7 @@ const QuotationCard: React.FC<{ q: Quotation; index: number; onView: (q: Quotati
         <div className="flex items-end justify-between">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Grand Total</p>
-            <p className="text-xl font-black text-slate-900">{fmtMoney(grand(q))}</p>
+            <p className="text-lg sm:text-xl font-bold text-slate-900">{fmtMoney(grand(q))}</p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600">
             <Package className="h-3 w-3" /> {q.products?.length ?? 0} item{(q.products?.length ?? 0) === 1 ? '' : 's'}
@@ -150,7 +150,7 @@ const QuotationModal: React.FC<{ q: Quotation; onClose: () => void }> = ({ q, on
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       onClick={onClose}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
     >
       <motion.div
         initial={still ? false : { opacity: 0, y: 30, scale: 0.98 }}
@@ -158,7 +158,7 @@ const QuotationModal: React.FC<{ q: Quotation; onClose: () => void }> = ({ q, on
         exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.3, ease: EASE }}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:rounded-3xl"
       >
         {/* header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-br from-violet-50 to-white p-5">
@@ -336,13 +336,17 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex items-center justify-between gap-2 sm:hidden">
+        <div><h2 className="text-sm font-semibold text-slate-900">Your quotations</h2><p className="mt-0.5 text-[11px] text-slate-500">Track proposals and customer quotes</p></div>
+        <button onClick={() => setCreating(true)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-[#2b2b2b] px-3 text-xs font-semibold text-white"><Plus className="h-4 w-4" /> Create</button>
+      </div>
       {/* Header Banner */}
       <motion.div
         initial={still ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: EASE }}
-        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-700 px-6 py-5 shadow-lg sm:px-8"
+        className="relative hidden sm:block overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-700 px-6 py-5 shadow-lg sm:px-8"
       >
         <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-16 left-1/4 h-56 w-56 rounded-full bg-white/5 blur-3xl" />
@@ -367,30 +371,33 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
 
       {/* Toolbar */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1, ease: EASE }} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+        <div className="relative min-w-0 flex-1 sm:min-w-[200px] sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by quotation no, customer, city…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition-all focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-3 text-base sm:text-sm text-slate-900 outline-none transition-all focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100"
           />
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-1">
+        <div className="hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-1">
           <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-all ${view === 'cards' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
           <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-all ${view === 'list' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`} title="List view"><List className="h-4 w-4" /></button>
         </div>
 
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/30 transition-all hover:shadow-xl hover:shadow-violet-600/40">
+        <button onClick={() => setCreating(true)} className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/30 transition-all hover:shadow-xl hover:shadow-violet-600/40">
           <Plus className="h-5 w-5" /> Create Quotation
         </button>
       </motion.div>
 
       {/* Content */}
-      {view === 'list' ? (
-        <DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No quotations found." hideToolbar />
-      ) : loading ? (
+      <div className="flex items-center justify-between sm:hidden"><span className="text-xs font-semibold text-slate-700">Quotation list</span><button onClick={load} aria-label="Refresh quotations" className="inline-flex min-h-9 items-center gap-1.5 text-[11px] font-medium text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button></div>
+      {view === 'list' && (
+        <div className="hidden sm:block"><DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No quotations found." hideToolbar /></div>
+      )}
+      <div className={view === 'list' ? 'sm:hidden' : ''}>
+      {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
         </div>
@@ -406,6 +413,8 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
           {filtered.map((q, i) => <QuotationCard key={q._id ?? i} q={q} index={i} onView={setViewing} />)}
         </div>
       )}
+
+      </div>
 
       {/* Pagination */}
       {!loading && !error && total > 0 && (

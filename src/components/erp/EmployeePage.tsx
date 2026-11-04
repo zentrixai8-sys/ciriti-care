@@ -47,7 +47,7 @@ const shortLoc = (s = '') => (s ? s.split(',')[0].trim() : '');
 // ── avatar ──
 const Avatar: React.FC<{ e: Employee; size: string; text?: string }> = ({ e, size, text = 'text-sm' }) =>
   e.profilePicture ? (
-    <img src={e.profilePicture} alt={e.name} className={`${size} rounded-full object-cover`} />
+    <img loading="lazy" decoding="async" src={e.profilePicture} alt={e.name} className={`${size} rounded-full object-cover`} />
   ) : (
     <span className={`${size} ${text} flex items-center justify-center rounded-full bg-gradient-to-br ${toneFor(e.name || e.empCode || '')} font-bold text-white`}>
       {initials(e.name)}
@@ -530,13 +530,13 @@ export const EmployeePage: React.FC = () => {
         className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b2b2b] to-black text-white shadow-lg shadow-black/20"><UsersRound className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-bold text-slate-900">Employee Directory</h2>
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{rows.length} Personnel</span>
           </div>
           <p className="text-xs text-slate-500">Manage all active personnel records.</p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
             <button onClick={() => setView('table')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'table' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><List className="h-3.5 w-3.5" /> Table</button>
             <button onClick={() => setView('cards')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><LayoutGrid className="h-3.5 w-3.5" /> Cards</button>
@@ -573,14 +573,14 @@ export const EmployeePage: React.FC = () => {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, ID, email, phone…"
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
         </div>
         <CustomSelect value={locFilter} onChange={setLocFilter}
           options={[{ value: 'all', label: 'All locations' }, ...locations.map((l) => ({ value: l, label: l }))]}
-          className="w-44 shrink-0" />
+          className="min-w-0 flex-1 sm:w-44 sm:flex-none sm:shrink-0" />
         <span className="ml-auto text-xs text-slate-500">Showing <span className="font-semibold text-slate-700">{filtered.length}</span> of {rows.length}</span>
       </div>
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter } from 'lucide-react';
-import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
+import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter, Pencil, Trash2 } from 'lucide-react';
+import { erpApi, fmtDate, manageLeave, type ErpUser, type EmployeeOption } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -22,19 +22,19 @@ const StatusChip: React.FC<{ s?: string }> = ({ s }) => {
 };
 
 // ── apply leave modal ──
-const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void; onApplied: () => void }> = ({ empId, admin, onClose, onApplied }) => {
+const ApplyModal: React.FC<{ empId: string; admin?: boolean; initial?: Leave; token?: string; onClose: () => void; onApplied: () => void }> = ({ empId, admin, initial, token, onClose, onApplied }) => {
   const still = useReducedMotion();
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [forEmp, setForEmp] = useState(admin ? '' : empId);
+  const [forEmp, setForEmp] = useState(initial?.employeeId || (admin ? '' : empId));
   useEffect(() => {
     if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => { /* ignore */ });
   }, [admin]);
-  const [type, setType] = useState('Casual');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [halfDay, setHalfDay] = useState(false);
-  const [session, setSession] = useState('First Half');
-  const [reason, setReason] = useState('');
+  const [type, setType] = useState(initial?.type || 'Casual');
+  const [fromDate, setFromDate] = useState(initial?.fromDate?.slice(0, 10) || '');
+  const [toDate, setToDate] = useState(initial?.toDate?.slice(0, 10) || '');
+  const [halfDay, setHalfDay] = useState(initial?.halfDay || false);
+  const [session, setSession] = useState(initial?.session || 'First Half');
+  const [reason, setReason] = useState(initial?.reason || '');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
@@ -44,7 +44,12 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void
     if (!fromDate || !to) { setErr(halfDay ? 'Select the date.' : 'Select from and to dates.'); return; }
     if (to < fromDate) { setErr('To date cannot be before from date.'); return; }
     setSaving(true); setErr('');
-    try { await erpApi.applyLeave({ employeeId: forEmp, fromDate, toDate: to, type, reason, halfDay, session: halfDay ? session : '' }); onApplied(); }
+    try {
+      const details = { employeeId: forEmp, fromDate, toDate: to, type, reason, halfDay, session: halfDay ? session : '' };
+      if (initial?._id) await manageLeave(initial._id, token, details);
+      else await erpApi.applyLeave(details);
+      onApplied();
+    }
     catch (e) { setErr(e instanceof Error ? e.message : 'Failed to apply.'); }
     finally { setSaving(false); }
   };
@@ -53,9 +58,9 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
       className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
-        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 p-5">
-          <h3 className="text-lg font-bold text-slate-900">Apply for leave</h3>
+          <h3 className="text-lg font-bold text-slate-900">{initial ? 'Edit leave application' : 'Apply for leave'}</h3>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
         <div className="space-y-4 p-5">
@@ -101,7 +106,7 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; onClose: () => void
         <div className="flex gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
           <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 hover:bg-cyan-500 disabled:opacity-60">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Apply
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {initial ? 'Save changes' : 'Apply'}
           </button>
         </div>
       </motion.div>
@@ -116,6 +121,22 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
   const [busyId, setBusyId] = useState('');
+  const [editing, setEditing] = useState<Leave | null>(null);
+  const [deleting, setDeleting] = useState<Leave | null>(null);
+  const [error, setError] = useState('');
+  const removeLeave = async () => {
+    if (!deleting?._id) return;
+    setBusyId(deleting._id); setError('');
+    try { await manageLeave(deleting._id, user.pushToken); setRows((previous) => previous.filter((row) => row._id !== deleting._id)); setDeleting(null); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not delete leave.'); }
+    finally { setBusyId(''); }
+  };
+  const editActions = (leave: Leave) => admin && leave._id && (
+    <div className="flex justify-end gap-1.5">
+      <button onClick={() => setEditing(leave)} disabled={busyId === leave._id} title="Edit leave" aria-label={`Edit leave for ${leave.employeeName || 'employee'}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+      <button onClick={() => { setError(''); setDeleting(leave); }} disabled={busyId === leave._id} title="Delete leave" aria-label={`Delete leave for ${leave.employeeName || 'employee'}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-100 bg-red-50 px-2 text-[11px] font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+    </div>
+  );
 
   const load = () => {
     setLoading(true);
@@ -162,7 +183,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
     const a = new Date(l.fromDate || ''), b = new Date(l.toDate || l.fromDate || '');
     return isNaN(a.getTime()) || isNaN(b.getTime()) ? 0 : Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
   };
-  const sel = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-400';
+  const sel = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none hover:border-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200';
 
   return (
     <div className="space-y-5">
@@ -183,14 +204,14 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       </div>
 
       {admin && (
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+        <div className="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-50 text-[#2b2b2b]"><Filter className="h-4 w-4" /></span>
             <span className="text-sm font-bold text-slate-700">Filters</span>
-            <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+            <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employee, code, reason…"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white" />
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/80 py-2 pl-9 pr-3 text-sm shadow-sm outline-none hover:border-slate-400 focus:border-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-200" />
             </div>
             <span className="ml-auto text-xs text-slate-500">{shown.length} of {rows.length}</span>
             {filtersOn && <button onClick={clearFilters} className="text-xs font-semibold text-cyan-700 hover:text-[#2b2b2b]">Clear</button>}
@@ -212,7 +233,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       ) : admin && view === 'table' ? (
         <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="erp-mobile-table w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3 font-semibold">Employee</th>
@@ -229,22 +250,23 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
               <tbody>
                 {shown.map((l, i) => (
                   <tr key={l._id ?? i} className="border-b border-slate-50 last:border-0 hover:bg-cyan-50/40">
-                    <td className="px-4 py-3"><div className="font-semibold text-slate-800">{l.employeeName || '—'}</div><div className="font-mono text-[11px] text-slate-400">{l.empCode}</div></td>
-                    <td className="px-4 py-3"><span className="rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">{l.type}</span></td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{l.halfDay ? <span className="font-semibold text-violet-700">Half · {l.session || 'First Half'}</span> : 'Full day'}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{l.halfDay ? fmtDate(l.fromDate) : <>{fmtDate(l.fromDate)} → {fmtDate(l.toDate)}</>}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-slate-800">{daysOf(l)}</td>
-                    <td className="max-w-[220px] px-4 py-3"><span className="line-clamp-1 text-xs text-slate-600">{l.reason || '—'}</span></td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{fmtDate(l.createdAt)}</td>
-                    <td className="px-4 py-3"><StatusChip s={l.status} /></td>
-                    <td className="px-4 py-3">
+                    <td data-label="Employee" className="px-4 py-3"><div className="erp-mobile-value"><div className="font-semibold text-slate-800">{l.employeeName || '—'}</div><div className="font-mono text-[11px] text-slate-400">{l.empCode}</div></div></td>
+                    <td data-label="Type" className="px-4 py-3"><div className="erp-mobile-value"><span className="rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">{l.type}</span></div></td>
+                    <td data-label="Duration" className="px-4 py-3 text-xs text-slate-600"><div className="erp-mobile-value">{l.halfDay ? <span className="font-semibold text-violet-700">Half · {l.session || 'First Half'}</span> : 'Full day'}</div></td>
+                    <td data-label="Dates" className="px-4 py-3 text-xs text-slate-700"><div className="erp-mobile-value">{l.halfDay ? fmtDate(l.fromDate) : <>{fmtDate(l.fromDate)} → {fmtDate(l.toDate)}</>}</div></td>
+                    <td data-label="Days" className="px-4 py-3 text-center font-semibold text-slate-800"><div className="erp-mobile-value">{daysOf(l)}</div></td>
+                    <td data-label="Reason" className="max-w-[220px] px-4 py-3"><div className="erp-mobile-value"><span className="line-clamp-1 text-xs text-slate-600">{l.reason || '—'}</span></div></td>
+                    <td data-label="Applied" className="px-4 py-3 text-xs text-slate-500"><div className="erp-mobile-value">{fmtDate(l.createdAt)}</div></td>
+                    <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><StatusChip s={l.status} /></div></td>
+                    <td data-label="Actions" className="px-4 py-3"><div className="erp-mobile-value">
                       {(l.status || 'pending').toLowerCase() === 'pending' ? (
                         <div className="flex justify-end gap-1.5">
                           <button onClick={() => setStatus(l._id!, 'approved')} disabled={busyId === l._id} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-60">{busyId === l._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Approve</button>
                           <button onClick={() => setStatus(l._id!, 'rejected')} disabled={busyId === l._id} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-60"><X className="h-3 w-3" /> Reject</button>
                         </div>
-                      ) : <span className="block text-right text-[11px] text-slate-300">—</span>}
-                    </td>
+                      ) : null}
+                      <div className="mt-1.5">{editActions(l)}</div>
+                    </div></td>
                   </tr>
                 ))}
               </tbody>
@@ -273,12 +295,27 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                 </div>
               )}
               {!admin && <p className="mt-2 text-[11px] text-slate-400"><CalendarDays className="mr-1 inline h-3 w-3" />Applied {fmtDate(l.createdAt)}</p>}
+              {admin && <div className="mt-3 border-t border-slate-100 pt-2">{editActions(l)}</div>}
             </motion.div>
           ))}
         </div>
       )}
 
       <AnimatePresence>
+        {editing && <ApplyModal key={editing._id} empId={empId} admin={admin} initial={editing} token={user.pushToken} onClose={() => setEditing(null)} onApplied={() => { setEditing(null); load(); }} />}
+        {deleting && (
+          <div onClick={() => !busyId && setDeleting(null)} className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <div role="dialog" aria-modal="true" aria-label="Delete leave application" onClick={(event) => event.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-white/80 bg-white p-5 shadow-2xl">
+              <h3 className="text-base font-semibold text-slate-900">Delete leave application?</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{deleting.employeeName || 'This employee'} · {fmtDate(deleting.fromDate)}. This action cannot be undone.</p>
+              {error && <p role="alert" className="mt-3 text-xs text-red-600">{error}</p>}
+              <div className="mt-4 flex justify-end gap-2">
+                <button disabled={!!busyId} onClick={() => setDeleting(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">Cancel</button>
+                <button disabled={!!busyId} onClick={removeLeave} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busyId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Delete</button>
+              </div>
+            </div>
+          </div>
+        )}
         {applying && <ApplyModal empId={empId} admin={admin} onClose={() => setApplying(false)} onApplied={() => { setApplying(false); load(); }} />}
       </AnimatePresence>
     </div>

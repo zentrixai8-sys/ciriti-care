@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -25,6 +26,7 @@ import { LeavePage } from './LeavePage';
 import { SalesPage } from './SalesPage';
 import { GpsTrackingPage } from './GpsTrackingPage';
 import { MyProfilePage } from './MyProfilePage';
+import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
 type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
 
@@ -36,30 +38,7 @@ type NavSection = { title?: string; items: NavItem[] };
 
 const ADMIN_NAV: NavSection[] = [
   { items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
-  {
-    title: 'Sales',
-    items: [
-      { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
-      { key: 'customers', label: 'Customers', icon: Building2 },
-      { key: 'quotation', label: 'Quotation', icon: FileText },
-      { key: 'so', label: 'Sales Orders', icon: Truck },
-      { key: 'billing', label: 'Billing', icon: Receipt },
-      { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
-      { key: 'followup', label: 'Follow-up', icon: Navigation },
-    ],
-  },
-  {
-    title: 'Inventory',
-    items: [
-      { key: 'catalog', label: 'Catalog', icon: Package },
-      { key: 'parts', label: 'Parts', icon: Layers },
-    ],
-  },
-  {
-    title: 'Team',
-    items: [
-      { key: 'employees', label: 'Employees', icon: UsersRound },
-      { key: 'gps', label: 'GPS Tracking', icon: MapPin },
+  { items: [
       {
         key: 'hr',
         label: 'HR',
@@ -70,6 +49,25 @@ const ADMIN_NAV: NavSection[] = [
           { key: 'leaves', label: 'Leaves', icon: CalendarRange },
         ],
       },
+  ] },
+  {
+    title: 'Sales',
+    items: [
+      { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
+      { key: 'customers', label: 'Customers', icon: Building2 },
+      { key: 'quotation', label: 'Quotation', icon: FileText },
+      { key: 'so', label: 'Sales Orders', icon: Truck },
+      { key: 'billing', label: 'Billing', icon: Receipt },
+      { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
+      { key: 'followup', label: 'Follow-up', icon: Navigation },
+      { key: 'gps', label: 'GPS Tracking', icon: MapPin },
+    ],
+  },
+  {
+    title: 'Inventory',
+    items: [
+      { key: 'catalog', label: 'Catalog', icon: Package },
+      { key: 'parts', label: 'Parts', icon: Layers },
     ],
   },
 ];
@@ -88,7 +86,7 @@ const EMPLOYEE_NAV: NavSection[] = [
 
 // Primary items surfaced on the mobile floating tab bar; everything else stays reachable via "More".
 const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
-  admin: ['dashboard', 'enquiry', 'quotation', 'profile'],
+  admin: ['dashboard', 'attendance', 'quotation', 'profile'],
   employee: ['attendance', 'followup', 'gps', 'profile'],
 };
 
@@ -360,8 +358,8 @@ const RevenueTrend: React.FC<{
 // Donut breakdown of quotation value by product
 const ProductMixDonut: React.FC<{ rows: { name: string; value: number }[] }> = ({ rows }) => {
   const total = rows.reduce((s, r) => s + r.value, 0);
-  const R = 52;
-  const RI = 33;
+  const R = 62;
+  const RI = 49;
   const polar = (r: number, deg: number) => {
     const a = ((deg - 90) * Math.PI) / 180;
     return [70 + r * Math.cos(a), 70 + r * Math.sin(a)] as const;
@@ -386,9 +384,10 @@ const ProductMixDonut: React.FC<{ rows: { name: string; value: number }[] }> = (
   });
 
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4 rounded-3xl bg-white/50 p-5">
       <div className="relative shrink-0">
-        <svg viewBox="0 0 140 140" className="h-[140px] w-[140px]">
+        <svg viewBox="0 0 140 140" className="h-[176px] w-[176px]" role="img" aria-label="Product share of total quotation value">
           {/* A single category spans a full turn, where an arc path collapses — draw a ring instead. */}
           {slices.length === 1 ? (
             <circle cx={70} cy={70} r={(R + RI) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - RI} />
@@ -402,16 +401,30 @@ const ProductMixDonut: React.FC<{ rows: { name: string; value: number }[] }> = (
           )}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xl font-extralight leading-none text-[#1f1f1f]">{compactINR(total)}</span>
-          <span className="text-[10px] text-slate-500">quoted</span>
+          <span className="text-3xl font-light leading-none text-[#1f1f1f]">{slices.length}</span>
+          <span className="mt-1 text-[11px] text-slate-500">product groups</span>
         </div>
       </div>
-      <ul className="min-w-0 flex-1 space-y-2">
+      <div className="text-center sm:text-left">
+        <p className="text-[11px] font-medium uppercase tracking-widest text-slate-500">Total quoted value</p>
+        <p className="mt-2 text-4xl font-light tracking-tight text-[#1f1f1f]" title={new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(total)}>{compactINR(total)}</p>
+        <p className="mt-2 text-xs text-slate-500">Across all product groups</p>
+      </div>
+      </div>
+      <ul className="min-w-0 space-y-4">
         {slices.map((s) => (
-          <li key={s.name} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
-            <span className="min-w-0 flex-1 truncate text-xs text-slate-700" title={s.name}>{s.name}</span>
-            <span className="shrink-0 text-xs font-semibold text-slate-900">{s.pct}%</span>
+          <li key={s.name}>
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
+              <span className="min-w-0 flex-1 break-words text-xs font-medium leading-5 text-slate-700">{s.name}</span>
+              <span className="shrink-0 text-xs font-semibold tabular-nums leading-5 text-slate-900">{s.pct}%</span>
+            </div>
+            <div className="ml-5 mt-1.5 flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-900/5">
+                <div className="h-full rounded-full" style={{ width: `${(s.value / total) * 100}%`, background: s.color }} />
+              </div>
+              <span className="w-16 shrink-0 text-right text-[11px] tabular-nums text-slate-500">{compactINR(s.value)}</span>
+            </div>
           </li>
         ))}
       </ul>
@@ -503,7 +516,7 @@ const tsOf = (v: unknown) => { const n = new Date(v as string).getTime(); return
 const leaveDates = (l: Record<string, unknown>) =>
   l.halfDay ? `${fmtDate(l.fromDate)} · ${String(l.session || 'First Half')}` : `${fmtDate(l.fromDate)} → ${fmtDate(l.toDate)}`;
 
-const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p: PageKey) => void }> = ({ isEmployee, userId, onGo }) => {
+const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetup: PushSetup; onGo: (p: PageKey, tab?: HrTab) => void }> = ({ isEmployee, userId, pushSetup, onGo }) => {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const seenKey = `erp-notif-seen-${userId || 'me'}`;
@@ -511,6 +524,8 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
     try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
   });
   const boxRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const refreshNotices = useRef<() => void>(() => {});
 
   const saveSeen = (ids: string[]) => {
     setSeen(ids);
@@ -518,10 +533,19 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
   };
 
   useEffect(() => {
+    let lastLoad = 0;
+    let inFlight = false;
+    let disposed = false;
     const load = async () => {
+      if (document.hidden || inFlight || Date.now() - lastLoad < 15000) return;
+      inFlight = true;
+      lastLoad = Date.now();
+      const feed = await erpApi.notificationSummary(isEmployee ? userId : undefined).catch(() => null);
+      inFlight = false;
+      if (disposed || !feed) return;
       const out: Notice[] = [];
       if (isEmployee) {
-        const r = await erpApi.leaves(userId || undefined).catch(() => null);
+        const r = { rows: feed.leaves };
         for (const l of r?.rows || []) {
           const st = String(l.status || 'pending').toLowerCase();
           if (st === 'pending') continue;
@@ -532,11 +556,7 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
           });
         }
       } else {
-        const [lv, vs, en] = await Promise.all([
-          erpApi.leaves().catch(() => null),
-          erpApi.visits(new Date().toLocaleDateString('en-CA')).catch(() => null),
-          erpApi.enquiries().catch(() => null),
-        ]);
+        const lv = { rows: feed.leaves }, vs = { rows: feed.visits }, en = { rows: feed.enquiries };
         for (const l of lv?.rows || []) {
           if (String(l.status || 'pending').toLowerCase() !== 'pending') continue;
           out.push({
@@ -564,15 +584,17 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
       }
       setItems(out.sort((a, b) => b.at - a.at).slice(0, 30));
     };
+    refreshNotices.current = () => { void load(); };
     load();
-    const t = window.setInterval(load, 60000);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(load, 300000);
+    document.addEventListener('visibilitychange', load);
+    return () => { disposed = true; window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
   }, [isEmployee, userId]);
 
   // close on outside click / Escape
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false); };
+    const onDown = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node) && !panelRef.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -583,7 +605,7 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
 
   return (
     <div ref={boxRef} className="relative">
-      <button onClick={() => setOpen((o) => !o)} title="Notifications"
+      <button onClick={() => { if (!open) refreshNotices.current(); setOpen((o) => !o); }} title="Notifications"
         className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${open ? 'bg-[#2b2b2b] text-white' : 'bg-white/80 text-slate-700 hover:bg-white'}`}>
         {unread > 0 ? <BellRing className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
         {unread > 0 && (
@@ -593,48 +615,53 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
         )}
       </button>
 
-      <AnimatePresence>
+      {createPortal(<AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.18 }}
-            className="absolute right-0 top-12 z-30 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/10">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-4 py-3">
+          <motion.div ref={panelRef} role="dialog" aria-label="Notifications" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:right-8 lg:top-24 lg:w-[380px] lg:rounded-2xl lg:border lg:border-slate-200/80 lg:shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-4">
               <div>
-                <div className="text-sm font-bold text-slate-900">Notifications</div>
-                <div className="text-[11px] text-slate-500">{unread ? `${unread} unread` : 'You are all caught up'}</div>
+                <div className="text-2xl font-bold tracking-tight text-slate-900 lg:text-lg">Notifications</div>
+                <div className="mt-1 text-xs text-slate-500">{unread ? `${unread} unread notifications` : 'You are all caught up'}</div>
               </div>
+              <button onClick={() => setOpen(false)} aria-label="Close notifications" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5" /></button>
+            </div>
+            <PushNotifications setup={pushSetup} />
+            {unread > 0 && <div className="flex shrink-0 items-center gap-2 px-4 py-3">
               {unread > 0 && (
                 <button onClick={() => saveSeen([...new Set([...seen, ...items.map((n) => n.id)])])}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100">
+                  className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50">
                   <CheckCheck className="h-3.5 w-3.5" /> Mark all read
                 </button>
               )}
-            </div>
-            <div data-lenis-prevent className="erp-slim-scroll max-h-[420px] overflow-y-auto">
+            </div>}
+            <div data-lenis-prevent className="erp-slim-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain lg:max-h-[420px]">
               {items.length === 0 ? (
-                <div className="px-4 py-10 text-center">
+                <div className="px-4 py-20 text-center">
                   <Bell className="mx-auto mb-2 h-7 w-7 text-slate-300" />
-                  <p className="text-sm text-slate-400">No notifications yet.</p>
+                  <p className="text-sm font-semibold text-slate-700">No notifications yet</p>
+                  <p className="mt-2 text-xs text-slate-500">New updates will appear here.</p>
                 </div>
               ) : items.map((n) => {
                 const isNew = !seen.includes(n.id);
                 const Icon = n.icon;
                 return (
-                  <button key={n.id} onClick={() => { if (isNew) saveSeen([...seen, n.id]); setOpen(false); onGo(n.page); }}
-                    className={`flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3 text-left transition-colors last:border-0 hover:bg-slate-50 ${isNew ? 'bg-amber-50/60' : ''}`}>
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${n.tone}`}><Icon className="h-4 w-4" /></span>
+                  <button key={n.id} onClick={() => { if (isNew) saveSeen([...seen, n.id]); setOpen(false); onGo(n.page, n.page === 'hr' ? 'leaves' : undefined); }}
+                    className={`flex w-full items-start gap-3 border-b border-slate-50 px-4 py-4 text-left transition-colors last:border-0 hover:bg-slate-50 ${isNew ? 'bg-blue-50/70' : 'bg-white'}`}>
+                    <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${n.tone}`}><Icon className="h-6 w-6" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm ${isNew ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{n.title}</span>
-                      {n.sub && <span className="block truncate text-xs text-slate-500">{n.sub}</span>}
-                      <span className="mt-0.5 block text-[10px] text-slate-400">{n.at ? ago(n.at) : ''}</span>
+                      <span className={`block break-words text-sm leading-5 ${isNew ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{n.title}</span>
+                      {n.sub && <span className="mt-1 block break-words text-xs leading-5 text-slate-500">{n.sub}</span>}
+                      <span className={`mt-1 block text-xs ${isNew ? 'font-semibold text-blue-600' : 'text-slate-400'}`}>{n.at ? ago(n.at) : ''}</span>
                     </span>
-                    {isNew && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-400" />}
+                    {isNew && <span className="mt-5 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600" />}
                   </button>
                 );
               })}
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </div>
   );
 };
@@ -643,17 +670,26 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; onGo: (p
 const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [now, setNow] = useState(Date.now());
+  const liveBox = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let lastLoad = 0;
+    let inFlight = false;
+    let disposed = false;
     const load = () => {
-      erpApi.visits(new Date().toLocaleDateString('en-CA'))
-        .then((r) => setRows((r.rows || []).filter((v) => v.status === 'started' || v.status === 'arrived')))
-        .catch(() => setRows((p) => p ?? []));
+      if (document.hidden || !liveBox.current?.getClientRects().length || inFlight || Date.now() - lastLoad < 15000) return;
+      lastLoad = Date.now(); inFlight = true;
+      erpApi.liveMeetings()
+        .then((r) => { if (!disposed) setRows(r.rows || []); })
+        .catch(() => { if (!disposed) setRows((p) => p ?? []); })
+        .finally(() => { inFlight = false; });
       setNow(Date.now());
     };
     load();
-    const t = window.setInterval(load, 30000);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(load, 60000);
+    document.addEventListener('visibilitychange', load);
+    window.addEventListener('resize', load);
+    return () => { disposed = true; window.clearInterval(t); document.removeEventListener('visibilitychange', load); window.removeEventListener('resize', load); };
   }, []);
 
   const since = (v: unknown) => {
@@ -667,7 +703,7 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
   const initials = (s: string) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
   return (
-    <motion.div variants={item}>
+    <motion.div ref={liveBox} variants={item}>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800">
           <span className="relative flex h-2.5 w-2.5">
@@ -692,6 +728,7 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((v) => {
             const name = String(v.employeeName || v.salesPersonName || 'Unknown');
+            const location = String(v.arriveAddress || v.departAddress || v.address || v.city || 'Address unavailable');
             return (
               <button key={String(v._id)} onClick={() => onGo('followup')}
                 className="flex items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-white/80 transition-colors hover:bg-white">
@@ -700,10 +737,11 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
                   <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold text-slate-900">{name}</div>
-                  <div className="flex items-center gap-1 truncate text-xs text-slate-500">
+                  <div className="truncate text-xs font-bold leading-4 text-slate-900">{name}</div>
+                  <div className="truncate text-[10px] leading-3 text-slate-500" title={String(v.customerName || '')}>{String(v.customerName || 'Company visit')}</div>
+                  <div className="flex items-center gap-1 text-[10px] leading-3 text-slate-500" title={location}>
                     <MapPin className="h-3 w-3 shrink-0 text-rose-500" />
-                    <span className="truncate">{String(v.customerName || '—')}{v.address ? ` · ${String(v.address)}` : ''}</span>
+                    <span className="truncate">{location}</span>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
@@ -727,7 +765,23 @@ const ADMIN_SHORTCUTS: { key: PageKey; label: string; icon: React.ComponentType<
   { key: 'hr', label: 'Human Resources', icon: Users },
 ];
 
+const DASHBOARD_MACHINES = [
+  { name: 'BRIOVENT R2', image: '/products/cutouts/briovent_r2_icu_ventilator_real.webp' },
+  { name: 'CVENT-1200T', image: '/products/cutouts/cardiolabs_cvent1200t_ventilator_real.webp' },
+  { name: 'L108', image: '/products/cutouts/l108_turbine_icu_ventilator_real.webp' },
+];
+
 const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = ({ user, onGo }) => {
+  const [machineIndex, setMachineIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 1023px)');
+    const timer = window.setInterval(() => {
+      if (mobile.matches && !document.hidden && !reduceMotion) setMachineIndex((i) => (i + 1) % DASHBOARD_MACHINES.length);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [reduceMotion]);
+  const machine = DASHBOARD_MACHINES[machineIndex];
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState('');
 
@@ -766,7 +820,6 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
   const week = Array.from({ length: 6 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
   const monthName = (offset: number) => new Date(today.getFullYear(), today.getMonth() + offset, 1).toLocaleDateString('en-IN', { month: 'long' });
 
-  const photo = user.profilePicture;
   const initial = (user.name || user.email || '?').trim().slice(0, 1).toUpperCase();
 
   return (
@@ -775,7 +828,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
       <div className="space-y-5 lg:hidden">
         <div>
           <p className="text-sm text-slate-500">{greeting},</p>
-          <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName} 👋</h2>
+          <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName}</h2>
         </div>
 
         {/* "Today" highlight card */}
@@ -783,11 +836,28 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: EASE }}
-          className="relative overflow-hidden rounded-[1.75rem] bg-[#2b2b2b] p-5 text-white shadow-xl"
+          className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#2b2b2b] p-5 text-white shadow-xl"
         >
           <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#f6d55c]/25 blur-3xl" />
-          <div className="relative flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-1 h-4 w-28 rounded-[50%] bg-black/50 blur-md sm:right-4 sm:w-36" />
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-0 top-2 w-[100px] overflow-hidden [perspective:600px] sm:right-2 sm:w-[120px]">
+            <AnimatePresence initial={false}>
+            <motion.div key={machine.name}
+              initial={reduceMotion ? false : { x: '100%', opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: '-100%', opacity: 0 }}
+              transition={{ duration: 0.65, ease: EASE }}
+              className="absolute inset-0">
+            <img
+              src={machine.image}
+              alt=""
+              className="h-full w-full object-contain drop-shadow-[8px_12px_8px_rgba(0,0,0,0.55)] [transform:rotateY(-12deg)_rotateZ(3deg)]"
+            />
+            </motion.div>
+            </AnimatePresence>
+          </div>
+          <div className="relative flex items-center gap-2 pr-[96px] sm:gap-3 sm:pr-[132px]">
+            <div className="flex h-16 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15 sm:w-16">
               <span className="text-2xl font-light leading-none">{today.getDate()}</span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#f6d55c]">
                 {today.toLocaleDateString('en-IN', { month: 'short' })}
@@ -796,17 +866,18 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f6d55c]">Today</p>
               <p className="truncate text-base">{today.toLocaleDateString('en-IN', { weekday: 'long' })}</p>
-              <p className="mt-0.5 truncate text-xs text-white/60">
+              <p className="mt-0.5 truncate text-[10px] leading-4 text-white/60 sm:text-xs">
                 {counts ? `${enq} enquiries in the system` : 'Loading today’s activity…'}
               </p>
             </div>
           </div>
           <button
             onClick={() => onGo('enquiry')}
-            className="relative mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#f6d55c] px-4 py-2 text-xs font-medium text-[#2b2b2b]"
+            className="relative mt-4 inline-flex items-center gap-1 rounded-full bg-[#f6d55c] px-3 py-2 text-xs font-medium text-[#2b2b2b]"
           >
             View website enquiries <ChevronRight className="h-3.5 w-3.5" />
           </button>
+          <span className="pointer-events-none absolute bottom-2 right-3 text-[8px] font-semibold tracking-[0.12em] text-white/60">{machine.name}</span>
         </motion.div>
 
         {/* Overview strip */}
@@ -837,17 +908,21 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
 
         {/* Quick access */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE, delay: 0.1 }}>
-          <h3 className="mb-3 text-base font-light text-slate-900">Quick access</h3>
+          <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Your workspace</h3><span className="text-[10px] text-slate-500">Quick tools</span></div>
           <div className="grid grid-cols-4 gap-3">
             {[
               { key: 'enquiry' as PageKey, label: 'Enquiry', icon: MessageSquare },
               { key: 'quotation' as PageKey, label: 'Quotation', icon: FileText },
               { key: 'catalog' as PageKey, label: 'Catalog', icon: Package },
               { key: 'gps' as PageKey, label: 'GPS', icon: MapPin },
+              { key: 'attendance' as PageKey, label: 'Attendance', icon: CalendarCheck },
+              { key: 'customers' as PageKey, label: 'Customers', icon: Building2 },
+              { key: 'billing' as PageKey, label: 'Billing', icon: Receipt },
+              { key: 'followup' as PageKey, label: 'Visit plans', icon: Navigation },
             ].map(({ key, label, icon: Icon }, i) => (
               <button key={key} onClick={() => onGo(key)} className="flex flex-col items-center gap-1.5">
-                <span className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg ${i % 2 ? 'bg-[#f6d55c] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
-                  <Icon className="h-6 w-6" />
+                <span className={`flex h-12 w-full items-center justify-center rounded-2xl border shadow-sm ${i % 3 === 0 ? 'border-amber-200/60 bg-[#fff1da] text-amber-800' : i % 3 === 1 ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : 'border-slate-200/60 bg-white/80 text-slate-600'}`}>
+                  <Icon className="h-5 w-5" />
                 </span>
                 <span className="text-[11px] text-slate-600">{label}</span>
               </button>
@@ -856,6 +931,53 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
         </motion.div>
 
         <LiveMeetings onGo={onGo} />
+
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Keep work moving</h3>
+            <button onClick={() => onGo('followup')} className="inline-flex items-center gap-1 text-[11px] text-slate-500">Visit plans <ChevronRight className="h-3 w-3" /></button>
+          </div>
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+            {[
+              { key: 'quotation' as PageKey, title: 'Quotes & proposals', sub: 'Prepare your next quotation', icon: FileText, value: counts?.quotations, tone: 'from-[#293c37] to-[#476457]' },
+              { key: 'customers' as PageKey, title: 'Customer directory', sub: 'Stay close to your customers', icon: Users, value: counts?.customers, tone: 'from-[#3e3548] to-[#685672]' },
+              { key: 'so' as PageKey, title: 'Sales orders', sub: 'Review your order pipeline', icon: Truck, value: counts?.salesOrders, tone: 'from-[#443a2d] to-[#756046]' },
+            ].map(({ key, title, sub, icon: Icon, value, tone }) => (
+              <button key={key} onClick={() => onGo(key)} className={`relative w-[72%] max-w-[250px] shrink-0 snap-start overflow-hidden rounded-2xl bg-gradient-to-br ${tone} p-4 text-left text-white`}>
+                <div className="flex items-center justify-between"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10"><Icon className="h-4 w-4" /></span><span className="text-xl font-semibold tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</span></div>
+                <h4 className="mt-3 text-sm font-semibold">{title}</h4>
+                <div className="mt-1 flex items-center justify-between gap-2"><p className="text-[10px] text-white/65">{sub}</p><ArrowUpRight className="h-3.5 w-3.5 shrink-0" /></div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Equipment spotlight</h3><button onClick={() => onGo('catalog')} className="inline-flex items-center gap-1 text-[11px] text-slate-500">Catalog <ChevronRight className="h-3 w-3" /></button></div>
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+            {DASHBOARD_MACHINES.map((product, index) => (
+              <button key={product.name} onClick={() => onGo('catalog')} className="w-[45%] min-w-[135px] max-w-[190px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/90 bg-white/80 p-2 text-left shadow-sm">
+                <div className={`relative flex h-24 items-center justify-center rounded-xl ${index === 0 ? 'bg-sky-50' : index === 1 ? 'bg-amber-50' : 'bg-rose-50'}`}><img src={product.image} alt={product.name} loading="lazy" className="h-20 w-full object-contain drop-shadow-md" /></div>
+                <div className="px-1 pb-1 pt-2"><h4 className="text-xs font-semibold text-slate-900">{product.name}</h4><p className="mt-0.5 text-[10px] text-slate-500">ICU ventilator</p><span className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-700">View in catalog <ArrowUpRight className="h-3 w-3" /></span></div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-white/90 bg-white/75">
+          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-3"><h3 className="text-sm font-semibold text-slate-900">Recent enquiries</h3><button onClick={() => onGo('enquiry')} className="text-[11px] text-slate-500">View all</button></div>
+          {!data ? <p className="px-3 py-4 text-xs text-slate-500">{error ? 'Enquiries unavailable' : 'Loading enquiries…'}</p> : data.recentEnquiries.length === 0 ? <p className="px-3 py-4 text-xs text-slate-500">New enquiries will appear here.</p> : data.recentEnquiries.slice(0, 3).map((enquiry, index) => (
+            <button key={String(enquiry._id || index)} onClick={() => onGo('enquiry')} className="flex w-full items-center gap-2.5 border-b border-slate-100 px-3 py-3 text-left last:border-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#fff1da] text-amber-800"><MessageSquare className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{String(enquiry.name || 'Website visitor')}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{String(enquiry.product || enquiry.organization || 'Website enquiry')}</span></span>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+          ))}
+        </section>
+
+        <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-white/80 bg-white/50 py-3">
+          {[{ icon: ShieldCheck, label: 'Account', page: 'profile' as PageKey }, { icon: MapPin, label: 'GPS tracking', page: 'gps' as PageKey }, { icon: Wallet, label: 'Payments', page: 'payments' as PageKey }].map(({ icon: Icon, label, page: target }) => <button key={label} onClick={() => onGo(target)} className="flex flex-col items-center gap-1.5 text-[9px] font-medium text-slate-500"><Icon className="h-4 w-4 text-slate-600" />{label}</button>)}
+        </div>
 
         {error && (
           <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
@@ -888,16 +1010,9 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
         <motion.div variants={item} className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
           {/* Profile card */}
           <div className="relative min-h-[300px] overflow-hidden rounded-[2rem] bg-[#2b2b2b]">
-            {photo ? (
-              <>
-                <img src={photo} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
-                <img src={photo} alt={user.name || 'Profile'} className="absolute inset-0 h-full w-full object-contain p-8 pb-24" />
-              </>
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] pb-16">
-                <span className="flex h-28 w-28 items-center justify-center rounded-full bg-[#f6d55c] text-5xl font-light text-[#2b2b2b]">{initial}</span>
-              </div>
-            )}
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] pb-16">
+              <span className="flex h-28 w-28 items-center justify-center rounded-full bg-[#f6d55c] text-5xl font-light text-[#2b2b2b]">{initial}</span>
+            </div>
             <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 to-transparent" />
             <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3">
               <div className="min-w-0">
@@ -1191,17 +1306,25 @@ interface ErpAppProps {
   onLogout: () => void;
 }
 
-export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
+export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) => {
+  const pushSetup = usePushSetup(user.pushToken);
+  const onLogout = async () => {
+    try { await disablePush(user.pushToken); } finally { finishLogout(); }
+  };
   const still = useReducedMotion();
   const isEmployee = user.role === 'employee';
   const navSections = isEmployee ? EMPLOYEE_NAV : ADMIN_NAV;
   const nav = navSections.flatMap((s) => s.items);
   const mobilePrimary = isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
-  const [page, setPage] = useState<PageKey>(isEmployee ? 'attendance' : 'dashboard');
+  const entryPage = new URLSearchParams(window.location.search).get('erpPage');
+  const [page, setPage] = useState<PageKey>(entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
+  const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [hrTab, setHrTab] = useState<HrTab>('directory');
-  const [openGroup, setOpenGroup] = useState<PageKey | null>(null);
+  const [hrTab, setHrTab] = useState<HrTab>(new URLSearchParams(window.location.search).get('hrTab') === 'leaves' ? 'leaves' : 'directory');
+  const [openGroup, setOpenGroup] = useState<PageKey | null>(page === 'hr' ? 'hr' : null);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [selectedMenu, setSelectedMenu] = useState<PageKey | 'sales'>(page);
 
   // Live copy of the account so a new profile photo reflects immediately.
   const [profile, setProfile] = useState<ErpUser>(user);
@@ -1210,8 +1333,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
   const [uploadErr, setUploadErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const go = (p: PageKey) => {
+  const go = (p: PageKey, tab?: HrTab) => {
     setPage(p);
+    if (tab) setHrTab(tab);
+    const inSales = navSections.some((section) => section.title === 'Sales' && section.items.some((entry) => entry.key === p));
+    setSelectedMenu(inSales ? 'sales' : p);
+    setSalesOpen(inSales);
+    setOpenGroup(nav.some((n) => n.key === p && n.children) ? p : null);
     setMobileOpen(false);
     // Landing on a grouped page (HR) from anywhere should reveal its sub-items.
     if (nav.some((n) => n.key === p && n.children)) setOpenGroup(p);
@@ -1334,26 +1462,39 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
       <nav data-lenis-prevent className="erp-slim-scroll relative flex-1 overflow-y-auto px-4 py-2">
         {navSections.map((section, si) => (
           <div key={section.title ?? `s${si}`} className={si ? 'mt-5' : ''}>
-            {section.title && (
+            {section.title === 'Sales' ? (
+              <button
+                onClick={() => { setSalesOpen((value) => !value); setOpenGroup(null); setSelectedMenu('sales'); }}
+                aria-expanded={salesOpen}
+                aria-controls="erp-sales-menu"
+                className={`flex w-full items-center gap-3 rounded-full px-4 py-3 text-[15px] font-medium transition-colors ${selectedMenu === 'sales' ? 'bg-[#2b2b2b] text-white' : 'text-slate-700 hover:bg-white/60'}`}
+              >
+                <ShoppingCart className="h-[18px] w-[18px] shrink-0" />
+                <span>Sales</span>
+                <ChevronRight className={`ml-auto h-4 w-4 transition-transform ${salesOpen ? 'rotate-90' : ''}`} />
+              </button>
+            ) : section.title && (
               <p className="mb-1.5 px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{section.title}</p>
             )}
-            <div className="space-y-1.5">
+            <div id={section.title === 'Sales' ? 'erp-sales-menu' : undefined} className={section.title === 'Sales' ? `${salesOpen ? 'mt-2 space-y-1 border-l border-slate-300/70 ml-6 pl-2' : 'hidden'}` : 'space-y-1.5'}>
               {section.items.map(({ key, label, icon: Icon, children }) => {
                 const active = page === key;
                 const expanded = children ? openGroup === key : false;
+                const isSubmenu = section.title === 'Sales';
+                const highlighted = isSubmenu ? active : selectedMenu === key;
                 return (
                   <div key={key}>
                     <button
-                      onClick={() => (children ? setOpenGroup(expanded ? null : key) : go(key))}
+                      onClick={() => { if (children) { setOpenGroup(expanded ? null : key); setSalesOpen(false); setSelectedMenu(key); } else { go(key); } }}
                       aria-expanded={children ? expanded : undefined}
                       className={`group relative flex w-full items-center gap-3 rounded-full px-4 py-3 text-[15px] transition-colors ${
-                        active ? 'text-white' : 'text-slate-700 hover:bg-white/60'
+                        highlighted ? (isSubmenu ? 'font-semibold text-[#2b2b2b]' : 'text-white') : 'text-slate-700 hover:bg-white/60'
                       }`}
                     >
-                      {active && (
+                      {highlighted && (
                         <motion.span
-                          layoutId={still ? undefined : 'erp-nav-active'}
-                          className="absolute inset-0 rounded-full bg-[#2b2b2b]"
+                          layoutId={still || !active ? undefined : 'erp-nav-active'}
+                          className={`absolute inset-0 rounded-full ${isSubmenu ? 'bg-[#ffe2c2]' : 'bg-[#2b2b2b]'}`}
                           transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                         />
                       )}
@@ -1383,7 +1524,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                                   key={c.key}
                                   onClick={() => { setHrTab(c.key); go(key); }}
                                   className={`flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] transition-colors ${
-                                    subActive ? 'bg-[#f6d55c] font-semibold text-[#2b2b2b]' : 'text-slate-600 hover:bg-white/60'
+                                    subActive ? 'bg-[#ffe2c2] font-semibold text-[#2b2b2b]' : 'text-slate-600 hover:bg-white/60'
                                   }`}
                                 >
                                   <c.icon className="h-4 w-4 shrink-0" />
@@ -1404,7 +1545,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
       </nav>
 
       {/* footer: user + logout */}
-      <div className="px-5 pb-6 pt-3">
+      <div className="shrink-0 px-5 pb-28 pt-3 lg:pb-6">
         <button
           onClick={onLogout}
           className="w-full flex items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500"
@@ -1471,7 +1612,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
               <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
-            <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} onGo={go} />
+            <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />
             <button
               onClick={() => go('profile')}
               title="My Profile"
@@ -1479,20 +1620,12 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
             >
               <Avatar sizes="h-10 w-10" />
             </button>
-            {/* Quick logout — always one tap away on mobile, where the sidebar's logout is tucked inside the drawer */}
-            <button
-              onClick={onLogout}
-              title="Log out"
-              aria-label="Log out"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 lg:hidden"
-            >
-              <LogOut className="h-5 w-5" />
-            </button>
           </div>
         </header>
+        <PushNotifications setup={pushSetup} compact />
 
         {/* Content */}
-        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 lg:px-7 lg:pb-7 lg:pt-1">
+        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 sm:pb-28 lg:px-7 lg:pb-7 lg:pt-1">
           {/* No z-index here: it would open a stacking context that traps page
               modals below the sticky topbar (z-20), stealing their clicks. */}
           <div className="relative">
@@ -1515,7 +1648,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
-                {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} />}
+                {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'profile' && (
                   <MyProfilePage user={profile} isEmployee={isEmployee} avatar={<Avatar sizes="h-28 w-28" text="text-4xl" ring="ring-4 ring-white/15" />}
@@ -1581,15 +1714,29 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
 
       {/* Mobile floating bottom nav (health-app style tab bar) */}
       <nav className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-[28px] bg-[#2b2b2b]/95 px-2 py-2 shadow-2xl shadow-slate-900/30 ring-1 ring-white/10 backdrop-blur-xl lg:hidden">
-        {mobilePrimary.map((key) => {
-          const navItem = nav.find((n) => n.key === key);
+        {mobilePrimary.map((key, index) => {
+          const navItem = key === 'attendance'
+            ? { key, label: 'Punch', icon: CalendarCheck }
+            : nav.find((n) => n.key === key);
           if (!navItem) return null;
           const Icon = navItem.icon;
           const active = page === key;
           return (
+            <React.Fragment key={key}>
+              {index === 2 && (
+                <button
+                  onClick={() => { setNewVisitRequested(true); go('followup'); }}
+                  aria-label="New Visit Plan"
+                  title="New Visit Plan"
+                  className="mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/20 transition-transform active:scale-95"
+                >
+                  <Plus className="h-6 w-6" />
+                </button>
+              )}
             <button
               key={key}
               onClick={() => go(key)}
+              aria-label={key === 'attendance' ? 'Attendance punch' : key === 'dashboard' ? 'Home' : navItem.label}
               className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-semibold"
             >
               {active && (
@@ -1600,8 +1747,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout }) => {
                 />
               )}
               <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-400'}`} />
-              <span className={`relative z-10 ${active ? 'text-[#2b2b2b]' : 'text-slate-500'}`}>{navItem.label}</span>
+              <span className={`relative z-10 ${active ? 'text-[#2b2b2b]' : 'text-slate-500'}`}>{key === 'dashboard' ? 'Home' : navItem.label}</span>
             </button>
+            </React.Fragment>
           );
         })}
         <button

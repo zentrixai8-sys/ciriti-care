@@ -334,7 +334,7 @@ const MarkModal: React.FC<{
                   <span className="font-medium">Calculated Duration:</span>
                   <span className="font-black">
                     {Math.floor(calculatedHours)}h {Math.round((calculatedHours % 1) * 60)}m &bull;{' '}
-                    {calculatedHours >= 8 ? '🟢 Full Day Present' : calculatedHours >= 4 ? '🌗 Half Day' : '⚠️ Punch Miss (<4h)'}
+                    {calculatedHours >= 8 ? 'Full Day Present' : calculatedHours >= 4 ? 'Half Day' : 'Punch Miss (<4h)'}
                   </span>
                 </div>
               )}
@@ -411,6 +411,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   // 1. Fetch Employees
   useEffect(() => {
+    if (!admin) return;
     erpApi.employees()
       .then((r) => {
         const rows = (r.rows as EmployeeOption[]) || [];
@@ -422,10 +423,11 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
         }
       })
       .catch(() => setEmployees([]));
-  }, [user.id]);
+  }, [user.id, admin]);
 
   // 2. Fetch Attendance for the selected month & year (and all count)
   const loadMonthData = () => {
+    if (!admin) return;
     setLoading(true);
     // Request all records for selected month & year from attendancelogs
     erpApi.attendance({ month: selectedMonth, year: selectedYear, all: true })
@@ -440,7 +442,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   useEffect(() => {
     loadMonthData();
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, admin]);
 
   // Selected employee object
   const currentEmp = useMemo(() => {
@@ -642,6 +644,10 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   // Helper to format ISO date string for Day Log
   const selectedDateISO = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDayNumber).padStart(2, '0')}`;
 
+  if (!admin) {
+    return <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={user} onRefresh={loadMonthData} /></div>;
+  }
+
   return (
     <div className="space-y-5 font-sans pb-10">
       {/* ───────────────────────── 0. MARK ATTENDANCE CARD (Mobile Only) ───────────────────────── */}
@@ -655,7 +661,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Outstation Attendance</h1>
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Attendance</h1>
             <p className="mt-1 text-xs text-teal-100 font-medium">
               {filteredRecords.length} records shown from {totalCount || 3312} total entries
             </p>
@@ -1053,12 +1059,12 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                           : 'bg-emerald-100 text-emerald-800'
                       }`}>
                         {selectedDayLog.status === 'half_day'
-                          ? '🌗 Half Day'
+                          ? 'Half Day'
                           : selectedDayLog.status === 'absent'
-                          ? '🔴 Absent'
+                          ? 'Absent'
                           : selectedDayLog.status === 'punch_miss'
-                          ? '⚠️ Punch Miss'
-                          : '🟢 Present'}
+                          ? 'Punch Miss'
+                          : 'Present'}
                       </span>
                     )}
                   </div>
@@ -1088,7 +1094,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
               {/* Day Log Table matching image layout */}
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="erp-mobile-table w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 text-[10px] uppercase font-bold text-slate-400">
                       <th className="pb-2">EMPLOYEE</th>
@@ -1102,24 +1108,24 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                   <tbody className="divide-y divide-slate-50">
                     {selectedDayLog ? (
                       <tr className="hover:bg-slate-50/50">
-                        <td className="py-3 font-bold text-slate-900">
+                        <td data-label="EMPLOYEE" className="py-3 font-bold text-slate-900"><div className="erp-mobile-value">
                           {selectedDayLog.employeeName || currentEmp?.name || 'Staff Member'}
-                        </td>
-                        <td className="py-3 font-semibold text-slate-700">
+                        </div></td>
+                        <td data-label="IN" className="py-3 font-semibold text-slate-700"><div className="erp-mobile-value">
                           {fmtTime(selectedDayLog.inDateTime || selectedDayLog.loginDateTime)}
-                        </td>
-                        <td className="py-3 font-semibold text-slate-700">
+                        </div></td>
+                        <td data-label="OUT" className="py-3 font-semibold text-slate-700"><div className="erp-mobile-value">
                           {fmtTime(selectedDayLog.outDateTime || selectedDayLog.logoutDateTime)}
-                        </td>
-                        <td className="py-3">
+                        </div></td>
+                        <td data-label="HOURS" className="py-3"><div className="erp-mobile-value">
                           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-800">
                             {selectedDayLog.totalHours || '9h 0m'}
                           </span>
-                        </td>
-                        <td className="py-3 text-slate-600 max-w-[240px] truncate" title={selectedDayLog.address}>
+                        </div></td>
+                        <td data-label="ADDRESS" className="py-3 text-slate-600 max-w-[240px] truncate" title={selectedDayLog.address}><div className="erp-mobile-value">
                           {selectedDayLog.address || 'Tilda Neora, Raipur Tahsil, Raipur, Chhattisgarh'}
-                        </td>
-                        <td className="py-3 text-right">
+                        </div></td>
+                        <td data-label="MAP" className="py-3 text-right"><div className="erp-mobile-value">
                           {selectedDayLog.mapLink ? (
                             <a
                               href={selectedDayLog.mapLink}
@@ -1139,7 +1145,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                               View <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           )}
-                        </td>
+                        </div></td>
                       </tr>
                     ) : (
                       <tr>
@@ -1163,7 +1169,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
               {/* Timing Rule Information Footer */}
               <div className="mt-3.5 border-t border-slate-100 pt-2 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
-                <span>⏱️ <strong className="text-slate-600">Timing Rules:</strong> ≥ 8h Full Day (1.0) &bull; 4h - 8h Half Day (0.5 P + 0.5 A) &bull; &lt; 4h Punch Miss</span>
+                <span>⏱ <strong className="text-slate-600">Timing Rules:</strong> ≥ 8h Full Day (1.0) &bull; 4h - 8h Half Day (0.5 P + 0.5 A) &bull; &lt; 4h Punch Miss</span>
                 <span className="font-semibold text-teal-700">Database: attendancelogs</span>
               </div>
             </div>
@@ -1198,7 +1204,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="erp-mobile-table w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     <th className="px-3.5 py-2.5">Date</th>
@@ -1215,12 +1221,12 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 <tbody className="divide-y divide-slate-100">
                   {filteredRecords.map((r) => (
                     <tr key={r._id} className="hover:bg-slate-50/70">
-                      <td className="px-3.5 py-3 font-semibold text-slate-800">{fmtDate(r.date || r.createdAt)}</td>
-                      <td className="px-3.5 py-3">
+                      <td data-label="Date" className="px-3.5 py-3 font-semibold text-slate-800"><div className="erp-mobile-value">{fmtDate(r.date || r.createdAt)}</div></td>
+                      <td data-label="Staff" className="px-3.5 py-3"><div className="erp-mobile-value">
                         <span className="font-bold text-slate-900">{r.employeeName || '—'}</span>
                         {r.empCode && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-mono text-slate-500">{r.empCode}</span>}
-                      </td>
-                      <td className="px-3.5 py-3">
+                      </div></td>
+                      <td data-label="Status" className="px-3.5 py-3"><div className="erp-mobile-value">
                         <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                           r.status === 'absent'
                             ? 'bg-rose-100 text-rose-700'
@@ -1230,12 +1236,12 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                         }`}>
                           {r.status || 'present'}
                         </span>
-                      </td>
-                      <td className="px-3.5 py-3 font-semibold text-slate-700">{fmtTime(r.inDateTime || r.loginDateTime)}</td>
-                      <td className="px-3.5 py-3 font-semibold text-slate-700">{fmtTime(r.outDateTime || r.logoutDateTime)}</td>
-                      <td className="px-3.5 py-3 font-bold text-slate-800">{r.totalHours || '—'}</td>
-                      <td className="px-3.5 py-3 text-slate-600 max-w-[220px] truncate" title={r.address}>{r.address || '—'}</td>
-                      <td className="px-3.5 py-3">
+                      </div></td>
+                      <td data-label="In Time" className="px-3.5 py-3 font-semibold text-slate-700"><div className="erp-mobile-value">{fmtTime(r.inDateTime || r.loginDateTime)}</div></td>
+                      <td data-label="Out Time" className="px-3.5 py-3 font-semibold text-slate-700"><div className="erp-mobile-value">{fmtTime(r.outDateTime || r.logoutDateTime)}</div></td>
+                      <td data-label="Total Hours" className="px-3.5 py-3 font-bold text-slate-800"><div className="erp-mobile-value">{r.totalHours || '—'}</div></td>
+                      <td data-label="Address" className="px-3.5 py-3 text-slate-600 max-w-[220px] truncate" title={r.address}><div className="erp-mobile-value">{r.address || '—'}</div></td>
+                      <td data-label="Map" className="px-3.5 py-3"><div className="erp-mobile-value">
                         <a
                           href={r.mapLink || `https://www.google.com/maps?q=${encodeURIComponent(r.address || 'Raipur')}`}
                           target="_blank"
@@ -1244,8 +1250,8 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                         >
                           View
                         </a>
-                      </td>
-                      <td className="px-3.5 py-3 text-right">
+                      </div></td>
+                      <td data-label="Actions" className="px-3.5 py-3 text-right"><div className="erp-mobile-value">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => {
@@ -1265,7 +1271,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      </td>
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>

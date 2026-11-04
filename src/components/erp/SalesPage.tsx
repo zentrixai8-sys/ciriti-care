@@ -37,6 +37,14 @@ const durBetween = (from?: string | null, to?: string | null): string => {
   const m = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 };
+const LiveVisitDuration: React.FC<{ from: string }> = ({ from }) => {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [from]);
+  return <span className="tabular-nums">{durBetween(from, new Date(now).toISOString())}</span>;
+};
 const gmap = (lat?: number | '', lon?: number | ''): string =>
   lat !== '' && lon !== '' && lat != null && lon != null ? `https://www.google.com/maps?q=${lat},${lon}` : '';
 
@@ -125,10 +133,11 @@ const NewPlanModal: React.FC<{
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+        role="dialog" aria-modal="true" aria-label="New Visit Plan"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh]">
         <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
           <div className="flex items-center gap-2.5">
             <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${shift === 'morning' ? 'bg-amber-500' : 'bg-indigo-500'}`}>
@@ -235,6 +244,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [liveId, setLiveId] = useState('');
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
+  const [checkoutSaving, setCheckoutSaving] = useState(false);
   const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
   const watchRef = useRef<number | null>(null);
   const lastPingRef = useRef(0);
@@ -247,15 +257,12 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
     const loc = await getLocation();
     return erpApi.departVisitPlan(id, loc);
   });
-  const arrive = (id: string) => act(id, async () => {
-    const loc = await getLocation();
-    return erpApi.arriveVisitPlan(id, loc);
-  });
   const openCheckout = (id: string) => {
     setCheckoutId(id);
     setCheckoutData({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
   };
   const finishVisit = async (id: string, data: typeof checkoutData) => {
+    setCheckoutSaving(true);
     setBusyId(id); setMsg('');
     try {
       const location = await getLocation();
@@ -270,15 +277,18 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
         address: location.address,
       });
       await erpApi.completeVisit(id);
+      setCheckoutId(null);
+      onClose();
       onChanged();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Failed');
     } finally {
+      setCheckoutSaving(false);
       setBusyId('');
     }
   };
 
-  // ── Live location tracking: watch position and ping every ~15s ──
+  // Keep GPS updates at most once per minute to limit transfer and reloads.
   const stopLive = () => {
     if (watchRef.current != null && 'geolocation' in navigator) navigator.geolocation.clearWatch(watchRef.current);
     watchRef.current = null; setLiveId('');
@@ -292,7 +302,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const now = Date.now();
-        if (now - lastPingRef.current < 15000) return; // throttle to one ping / 15s
+        if (now - lastPingRef.current < 60000) return;
         lastPingRef.current = now;
         erpApi.pingTrack(id, { latitude: pos.coords.latitude, longitude: pos.coords.longitude }).then(onChanged).catch(() => { /* ignore */ });
       },
@@ -302,51 +312,58 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   };
   useEffect(() => () => stopLive(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (checkoutSaving) return (
+    <div className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-semibold text-slate-700 shadow-xl">
+        <Loader2 className="h-5 w-5 animate-spin text-emerald-600" /> Completing checkout…
+      </div>
+    </div>
+  );
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
+        role="dialog" aria-modal="true" aria-label="Visit details"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/20 bg-[#f5f6f8] shadow-[0_32px_100px_-20px_rgba(15,23,42,0.6)] sm:max-h-[88vh]">
+        <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden bg-gradient-to-br from-[#20242c] via-[#292d35] to-[#4b4531] px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-sm font-bold text-white">{initialsOf(person.name)}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f6d55c] text-base font-bold text-[#292d35] shadow-sm shadow-black/20 ring-2 ring-white/5">{initialsOf(person.name)}</span>
             <div>
-              <h3 className="text-lg font-bold text-slate-900">{person.name}</h3>
-              <p className="text-xs text-slate-500">{person.visits.length} planned {shift} visit{person.visits.length > 1 ? 's' : ''}</p>
+              <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#f6d55c]">Field visits / {shift}</p>
+              <h3 className="break-words text-base font-semibold tracking-tight text-white sm:text-lg">{person.name}</h3>
+              <p className="mt-0.5 text-[11px] text-slate-300">{person.visits.length} visit{person.visits.length > 1 ? 's' : ''} on this plan</p>
             </div>
           </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+          <button onClick={onClose} aria-label="Close visit details" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-white transition-colors hover:bg-white/20"><X className="h-5 w-5" /></button>
         </div>
 
-        <div data-lenis-prevent className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+        <div data-lenis-prevent className="min-h-0 flex-1 overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
           {msg && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{msg}</p>}
 
-          <div className="mb-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-amber-600">PLANNED COMPANY VISITS ({person.visits.length})</h3>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-xs font-semibold text-slate-700">Company visits</h3>
+            <span className="flex h-6 min-w-6 items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-bold text-slate-700">{person.visits.length}</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             {person.visits.map((v, idx) => (
-              <div key={v._id} className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-4">
+              <div key={v._id} className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-slate-50/80 p-3 shadow-[0_2px_4px_rgba(15,23,42,0.02),0_8px_24px_-18px_rgba(15,23,42,0.25)] sm:p-3.5">
+                <div aria-hidden="true" className={`absolute inset-y-4 left-0 w-[2px] rounded-r-full ${v.status === 'completed' ? 'bg-emerald-500/70' : v.status === 'planned' ? 'bg-amber-400/80' : 'bg-sky-500/70'}`} />
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-sm font-bold text-amber-700">{idx + 1}</span>
-                      <div>
-                        <h4 className="font-bold text-slate-900">{v.customerName}</h4>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-gradient-to-b from-slate-50 to-slate-100 text-xs font-semibold tabular-nums text-slate-500 shadow-[inset_0_1px_0_white]">{String(idx + 1).padStart(2, '0')}</span>
+                      <div className="min-w-0">
+                        <h4 className="break-words text-sm font-semibold tracking-tight text-slate-900">{v.customerName}</h4>
                         {(v.address || v.city) && (
-                          <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                            <MapPin className="h-3 w-3 text-rose-500" /> {v.address || v.city}
+                          <div className="mt-0.5 flex items-start gap-1 text-xs leading-5 text-slate-500">
+                            <MapPin className="mt-1 h-3 w-3 shrink-0 text-slate-400" /> <span className="break-words">{v.address || v.city}</span>
                           </div>
                         )}
                       </div>
                     </div>
-                    {v.departDateTime && v.status !== 'completed' && (
-                      <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-500">
-                        <Clock className="h-3 w-3" /> Submitted: {fmtTime(v.departDateTime)}
-                      </div>
-                    )}
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     {v.arriveMapLink && (
@@ -354,21 +371,30 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                         <MapIcon className="h-3 w-3" /> GPS Location
                       </a>
                     )}
-                    <StatusChip s={v.status} />
+                    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-semibold ${v.status === 'completed' ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700' : v.status === 'planned' ? 'border-amber-200/70 bg-amber-50 text-amber-700' : 'border-sky-200/70 bg-sky-50 text-sky-700'}`}>
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      {v.status === 'started' || v.status === 'arrived' ? 'In progress' : v.status === 'completed' ? 'Completed' : 'Planned'}
+                    </span>
                   </div>
                 </div>
 
                 {v.status !== 'completed' && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {(v.status === 'planned' || v.status === 'started') && (
-                      <button onClick={() => v.status === 'planned' ? depart(v._id!) : arrive(v._id!)} disabled={busyId === v._id}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2.5 text-xs font-bold text-white shadow transition-colors hover:bg-sky-500 disabled:opacity-60 sm:w-auto sm:py-1.5 sm:text-[11px]">
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                    {v.departDateTime && (
+                      <span className="mr-auto inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        Checked in <span className="font-semibold tabular-nums text-slate-700">{fmtTime(v.departDateTime)}</span>
+                      </span>
+                    )}
+                    {v.status === 'planned' && (
+                      <button onClick={() => depart(v._id!)} disabled={busyId === v._id}
+                        className="inline-flex min-h-10 sm:min-h-8 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 px-3 py-2 sm:py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-colors hover:from-sky-500 disabled:opacity-60 sm:w-auto">
                         {busyId === v._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
-                        {v.status === 'planned' ? 'Check In' : 'Mark Reached'}
+                        Check In
                       </button>
                     )}
-                    {v.status === 'arrived' && (
-                      <button onClick={() => openCheckout(v._id!)} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow transition-colors hover:bg-emerald-500 sm:w-auto sm:py-1.5 sm:text-[11px]">
+                    {(v.status === 'arrived' || v.status === 'started') && (
+                      <button onClick={() => openCheckout(v._id!)} className="inline-flex min-h-10 sm:min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-emerald-800/20 bg-gradient-to-b from-emerald-600 to-emerald-700 px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_3px_rgba(4,120,87,0.12)] transition-colors hover:from-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:w-auto">
                         <CheckCircle2 className="h-3 w-3" /> Check Out
                       </button>
                     )}
@@ -448,15 +474,16 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
       <AnimatePresence>
         {checkoutId && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCheckoutId(null)}
-            className="fixed inset-0 z-[96] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4">
+            className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
             <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
               transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+              className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
               <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
                 <h3 className="text-lg font-bold text-slate-900">Checkout Visit</h3>
                 <button onClick={() => setCheckoutId(null)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
               </div>
               <div data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                {msg && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{msg}</p>}
                 <div>
                   <label className="text-xs font-semibold text-slate-600">Person Name *</label>
                   <input value={checkoutData.personName} onChange={(e) => setCheckoutData((p) => ({ ...p, personName: e.target.value }))} placeholder="Name of person met"
@@ -486,7 +513,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
               </div>
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
                 <button onClick={() => setCheckoutId(null)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-                <button onClick={() => { finishVisit(checkoutId!, checkoutData); setCheckoutId(null); }} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || busyId === checkoutId ? true : false}
+                <button onClick={() => finishVisit(checkoutId!, checkoutData)} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || busyId === checkoutId ? true : false}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-colors hover:from-emerald-400 hover:to-green-400 disabled:opacity-60">
                   {busyId === checkoutId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Complete Visit
                 </button>
@@ -500,22 +527,26 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 };
 
 // ───────────────────────── Stat card ─────────────────────────
-const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; accent: string; tint: string; className?: string }> = ({ label, value, icon: Icon, accent, tint, className = '' }) => (
-  <div className={`group overflow-hidden rounded-2xl bg-white/60 p-5 ring-1 ring-white/80 backdrop-blur-sm transition-all hover:bg-white/70 hover:ring-[#f6d55c]/50 ${className}`}>
-    <div className="flex items-start justify-between gap-3">
+const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string; onClick?: () => void }>; accent: string; tint: string; className?: string; onClick?: () => void }> = ({ label, value, icon: Icon, accent, tint, className = '', onClick }) => {
+  const Container = onClick ? 'button' : 'div';
+  return (
+  <Container onClick={onClick} type={onClick ? 'button' : undefined} className={`w-full text-left ${onClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400' : ''} group relative overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-br from-white/95 to-white/60 px-4 py-3 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_8px_24px_-14px_rgba(15,23,42,0.25)] ${className}`}>
+    <span aria-hidden="true" className={`absolute bottom-4 left-0 top-4 w-[3px] rounded-r-full ${accent}`} />
+    <div className="flex items-center justify-between gap-2">
       <div className="min-w-0 flex-1">
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</p>
-        <p className="truncate text-4xl font-light tracking-tight text-[#1f1f1f]">{value}</p>
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 sm:text-[11px]">{label}</p>
+        <p className={`break-words font-semibold leading-tight tracking-tight text-[#1f1f1f] tabular-nums ${label === 'Selected Date' ? 'text-xl sm:text-2xl' : 'text-[28px]'}`}>{value}</p>
       </div>
-      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${tint} shadow-lg shadow-slate-900/10 transition-transform group-hover:scale-110`}>
-        <Icon className="h-6 w-6" />
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint} ring-1 ring-inset ring-white/60`}>
+        <Icon className="h-5 w-5" />
       </span>
     </div>
-  </div>
+  </Container>
 );
+};
 
 // ───────────────────────── Main page ─────────────────────────
-export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, admin }) => {
+export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: boolean; onNewPlanOpened?: () => void }> = ({ user, admin, openNewPlan, onNewPlanOpened }) => {
   const still = useReducedMotion();
   const [shift, setShift] = useState<Shift>('morning');
   const [live, setLive] = useState(false);
@@ -526,6 +557,12 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loading, setLoading] = useState(true);
   const [planOpen, setPlanOpen] = useState(false);
+  useEffect(() => {
+    if (openNewPlan) {
+      setPlanOpen(true);
+      onNewPlanOpened?.();
+    }
+  }, [openNewPlan, onNewPlanOpened]);
   const [detailKey, setDetailKey] = useState<string | null>(null);
 
   const load = () => {
@@ -690,8 +727,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <StatCard label="Total Companies Planned" value={totalCompanies} icon={Building2} accent="bg-orange-500" tint="bg-amber-100 text-amber-600" />
-        <StatCard label="Active Sales Executives" value={activeExecs} icon={Users} accent="bg-sky-500" tint="bg-sky-100 text-sky-600" />
+        <StatCard onClick={() => setTab('all')} label="Total Companies Planned" value={totalCompanies} icon={Building2} accent="bg-orange-500" tint="bg-amber-100 text-amber-600" />
+        <StatCard onClick={() => setTab('summary')} label="Active Sales Executives" value={activeExecs} icon={Users} accent="bg-sky-500" tint="bg-sky-100 text-sky-600" />
         <StatCard label="Selected Date" value={<span className="text-emerald-600">{date.split('-').reverse().join('-')}</span>} icon={Calendar} accent="bg-emerald-500" tint="bg-emerald-100 text-emerald-600" className="col-span-2 sm:col-span-1" />
       </div>
 
@@ -708,7 +745,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
         // Sales person summary — table view
         <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="erp-mobile-table w-full min-w-[760px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3 font-semibold">Sales Person</th>
@@ -734,39 +771,39 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                         : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">Pending</span>;
                   return (
                     <tr key={p.key} onClick={() => setDetailKey(p.key)} className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
-                      <td className="px-4 py-3">
+                      <td data-label="Sales Person" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="flex items-center gap-2.5">
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-[11px] font-bold text-white">{initialsOf(p.name)}</span>
                           <span className="font-semibold text-slate-800">{p.name}</span>
                         </div>
-                      </td>
-                      <td className="max-w-[280px] px-4 py-3 text-slate-600">
+                      </div></td>
+                      <td data-label="Planned Companies" className="max-w-[280px] px-4 py-3 text-slate-600"><div className="erp-mobile-value">
                         <div className="truncate">{p.visits.map((v) => v.customerName).join(', ')}</div>
-                      </td>
-                      <td className="px-4 py-3 text-center font-semibold text-slate-800">{p.visits.length}</td>
-                      <td className="px-4 py-3 text-center font-semibold text-emerald-600">{done}</td>
-                      <td className="px-4 py-3 text-center font-semibold text-amber-600">{p.visits.length - done}</td>
-                      <td className="px-4 py-3">{status}</td>
-                      <td className="px-4 py-3 text-right">
+                      </div></td>
+                      <td data-label="Total" className="px-4 py-3 text-center font-semibold text-slate-800"><div className="erp-mobile-value">{p.visits.length}</div></td>
+                      <td data-label="Done" className="px-4 py-3 text-center font-semibold text-emerald-600"><div className="erp-mobile-value">{done}</div></td>
+                      <td data-label="Pending" className="px-4 py-3 text-center font-semibold text-amber-600"><div className="erp-mobile-value">{p.visits.length - done}</div></td>
+                      <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value">{status}</div></td>
+                      <td data-label="Action" className="px-4 py-3 text-right"><div className="erp-mobile-value">
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700">View <ChevronRight className="h-3.5 w-3.5" /></span>
-                      </td>
+                      </div></td>
                     </tr>
                   );
                 })}
                 {leaveOnly.map(([id, l]) => (
                   <tr key={`leave-${id}`} className="border-b border-slate-50 last:border-0">
-                    <td className="px-4 py-3">
+                    <td data-label="Sales Person" className="px-4 py-3"><div className="erp-mobile-value">
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-400 to-slate-500 text-[11px] font-bold text-white">{initialsOf(String(l.employeeName || '?'))}</span>
                         <span className="font-semibold text-slate-800">{String(l.employeeName || l.empCode || 'Unknown')}</span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-400">{leaveType(l)} · {leaveRange(l)}</td>
-                    <td className="px-4 py-3 text-center text-slate-400">—</td>
-                    <td className="px-4 py-3 text-center text-slate-400">—</td>
-                    <td className="px-4 py-3 text-center text-slate-400">—</td>
-                    <td className="px-4 py-3"><span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{leaveTitle(l)}</span></td>
-                    <td className="px-4 py-3" />
+                    </div></td>
+                    <td data-label="Planned Companies" className="px-4 py-3 text-slate-400"><div className="erp-mobile-value">{leaveType(l)} · {leaveRange(l)}</div></td>
+                    <td data-label="Total" className="px-4 py-3 text-center text-slate-400"><div className="erp-mobile-value">—</div></td>
+                    <td data-label="Done" className="px-4 py-3 text-center text-slate-400"><div className="erp-mobile-value">—</div></td>
+                    <td data-label="Pending" className="px-4 py-3 text-center text-slate-400"><div className="erp-mobile-value">—</div></td>
+                    <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">{leaveTitle(l)}</span></div></td>
+                    <td data-label="Action" className="px-4 py-3"><div className="erp-mobile-value">—</div></td>
                   </tr>
                 ))}
               </tbody>
@@ -831,7 +868,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                           <span className="truncate text-slate-700">{v.customerName}</span>
                         </span>
                         {live && v.departDateTime
-                          ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-200">In since {fmtTime(v.departDateTime)}</span>
+                          ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-200">In since {fmtTime(v.departDateTime)} · <LiveVisitDuration from={v.departDateTime} /></span>
                           : (v.address || v.city) && <span className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500">{v.address || v.city}</span>}
                       </li>
                     ))}
@@ -876,7 +913,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
         </div>
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm sm:block">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="erp-mobile-table w-full min-w-[720px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3 font-semibold">Sales Person</th>
@@ -894,16 +931,16 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
               <tbody>
                 {filtered.map((v) => (
                   <tr key={v._id} className="border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
-                    <td className="px-4 py-3 font-semibold text-slate-800">{v.employeeName || v.salesPersonName || '—'}</td>
-                    <td className="px-4 py-3 text-slate-700">{v.customerName}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</td>
-                    <td className="px-4 py-3 text-slate-500">{v.address || v.city || '—'}</td>
-                    <td className="px-4 py-3 text-slate-600">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</td>
-                    <td className="px-4 py-3 text-slate-600">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</td>
-                    <td className="px-4 py-3 text-slate-600">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</td>
-                    <td className="px-4 py-3 text-center text-slate-600">{v.travelDuration || '—'}</td>
-                    <td className="px-4 py-3 text-center font-semibold text-slate-700">{v.stayDuration || '—'}</td>
-                    <td className="px-4 py-3"><StatusChip s={v.status} /></td>
-                    <td className="px-4 py-3">
+                    <td data-label="Sales Person" className="px-4 py-3 font-semibold text-slate-800"><div className="erp-mobile-value">{v.employeeName || v.salesPersonName || '—'}</div></td>
+                    <td data-label="Company" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{v.customerName}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</div></td>
+                    <td data-label="Address" className="px-4 py-3 text-slate-500"><div className="erp-mobile-value">{v.address || v.city || '—'}</div></td>
+                    <td data-label="Departed" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</div></td>
+                    <td data-label="Reached" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</div></td>
+                    <td data-label="Finished" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</div></td>
+                    <td data-label="Travel" className="px-4 py-3 text-center text-slate-600"><div className="erp-mobile-value">{v.travelDuration || '—'}</div></td>
+                    <td data-label="Stayed" className="px-4 py-3 text-center font-semibold text-slate-700"><div className="erp-mobile-value">{v.stayDuration || '—'}</div></td>
+                    <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><StatusChip s={v.status} /></div></td>
+                    <td data-label="Action" className="px-4 py-3"><div className="erp-mobile-value">
                       {v.status !== 'completed' && v._id ? (
                         <button onClick={() => markFollowUpDone(v._id as string)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100">
                           <CheckCircle2 className="h-3 w-3" /> Mark Done
@@ -911,7 +948,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
                       ) : (
                         <span className="text-[11px] text-slate-400">Done</span>
                       )}
-                    </td>
+                    </div></td>
                   </tr>
                 ))}
               </tbody>
