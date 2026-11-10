@@ -1,26 +1,10 @@
-import React, { useState } from 'react';
-import { Phone, X } from 'lucide-react';
+import React from 'react';
+import { Phone } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 
 export const FloatingWhatsApp: React.FC = () => {
-  const [showTooltip, setShowTooltip] = useState(true);
-
   return (
     <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
-      {/* Floating Tooltip / Micro Banner */}
-      {showTooltip && (
-        <div className="mb-1 hidden sm:flex items-center gap-2 bg-slate-900 text-white text-xs py-1.5 px-3 rounded-xl shadow-lg border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <span>Need quick assistance? <strong>Call or WhatsApp us</strong></span>
-          <button
-            onClick={() => setShowTooltip(false)}
-            className="text-slate-400 hover:text-white p-0.5 rounded cursor-pointer"
-            aria-label="Dismiss tooltip"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* Floating Direct Call Action Button */}
       <a
         href={`tel:${BUSINESS_INFO.phone}`}

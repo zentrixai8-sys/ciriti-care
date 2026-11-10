@@ -634,31 +634,46 @@ const mapLinkOf = (lat, lon) => (lat !== '' && lon !== '' && lat != null && lon 
 const numOr = (v) => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n : ''; };
 
 // Mark attendance: check in or check out with GPS location
-router.post('/attendance/mark', async (req, res) => {
+router.get('/attendance/today', pushSession, async (req, res) => {
   try {
-    if (!req.user?.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
     const db = await getDb();
-    const { type, latitude, longitude, address } = req.body;
+    const date = new Date().toISOString().slice(0, 10);
+    const row = await db.collection(COL.attendanceLogs).findOne({
+      employeeId: new ObjectId(req.pushUserId), date,
+    });
+    res.json({ ok: true, row: row ? clean(row) : null });
+  } catch (err) {
+    console.error('[attendance today] error:', err);
+    res.status(500).json({ ok: false, error: 'Could not load today\'s attendance' });
+  }
+});
+
+router.post('/attendance/mark', pushSession, async (req, res) => {
+  try {
+    const db = await getDb();
+    const { type, latitude, longitude, address, accuracy } = req.body;
     if (!['checkin', 'checkout'].includes(type)) return res.status(400).json({ ok: false, error: 'Invalid type' });
-    if (typeof latitude !== 'number' || typeof longitude !== 'number') return res.status(400).json({ ok: false, error: 'Missing location' });
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return res.status(400).json({ ok: false, error: 'Invalid GPS coordinates' });
+    if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) return res.status(400).json({ ok: false, error: 'Precise GPS location required (within 100 metres). Enable precise location and try again.' });
 
     const now = new Date();
     const dateStr = now.toISOString().slice(0, 10);
-    const existing = await db.collection(COL.attendanceLogs).findOne({ employeeId: new ObjectId(req.user.id), date: dateStr });
+    const existing = await db.collection(COL.attendanceLogs).findOne({ employeeId: new ObjectId(req.pushUserId), date: dateStr });
 
     if (type === 'checkin') {
       if (existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Already checked in today' });
       const doc = existing || {
-        employeeId: new ObjectId(req.user.id),
+        employeeId: new ObjectId(req.pushUserId),
         date: dateStr,
         createdAt: now,
       };
       doc.inDateTime = now;
       doc.inLatitude = latitude;
+      doc.inAccuracy = accuracy;
       doc.inLongitude = longitude;
       doc.inAddress = address || null;
       await db.collection(COL.attendanceLogs).updateOne(
-        { employeeId: new ObjectId(req.user.id), date: dateStr },
+        { employeeId: new ObjectId(req.pushUserId), date: dateStr },
         { $set: doc },
         { upsert: true }
       );
@@ -667,11 +682,12 @@ router.post('/attendance/mark', async (req, res) => {
       if (!existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Check in first' });
       if (existing?.outDateTime) return res.status(400).json({ ok: false, error: 'Already checked out today' });
       await db.collection(COL.attendanceLogs).updateOne(
-        { employeeId: new ObjectId(req.user.id), date: dateStr },
+        { employeeId: new ObjectId(req.pushUserId), date: dateStr },
         {
           $set: {
             outDateTime: now,
             outLatitude: latitude,
+            outAccuracy: accuracy,
             outLongitude: longitude,
             outAddress: address || null,
           },
@@ -697,13 +713,19 @@ router.get('/attendance', async (req, res) => {
       const y = Number(req.query.year);
       const d1 = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0, 0));
       const d2 = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
-      match.date = { $gte: d1, $lt: d2 };
+      match.$or = [
+        { date: { $gte: d1, $lt: d2 } },
+        { date: { $gte: d1.toISOString().slice(0, 10), $lt: d2.toISOString().slice(0, 10) } },
+      ];
     } else if (req.query.from && req.query.to) {
       const p1 = String(req.query.from).slice(0, 10).split('-');
       const p2 = String(req.query.to).slice(0, 10).split('-');
       const d1 = new Date(Number(p1[0]), Number(p1[1]) - 1, Number(p1[2]), 0, 0, 0, 0);
       const d2 = new Date(Number(p2[0]), Number(p2[1]) - 1, Number(p2[2]) + 1, 0, 0, 0, 0);
-      match.date = { $gte: d1, $lt: d2 };
+      match.$or = [
+        { date: { $gte: d1, $lt: d2 } },
+        { date: { $gte: String(req.query.from).slice(0, 10), $lte: String(req.query.to).slice(0, 10) } },
+      ];
     } else if (req.query.all === 'true') {
       // No date filter - return all
     } else {
@@ -750,6 +772,16 @@ router.get('/attendance', async (req, res) => {
     }
 
     const cleanRows = rows.map((r) => {
+      // GPS punches store IN/OUT coordinates; expose the same map fields as manual records.
+      const latitude = r.inLatitude ?? r.latitude ?? r.outLatitude;
+      const longitude = r.inLongitude ?? r.longitude ?? r.outLongitude;
+      if (latitude !== '' && longitude !== '' && latitude != null && longitude != null &&
+          Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))) {
+        r.latitude = Number(latitude);
+        r.longitude = Number(longitude);
+        r.mapLink = mapLinkOf(r.latitude, r.longitude);
+      }
+      r.address = r.inAddress || r.address || r.outAddress || '';
       if (!r.status) {
         if (r.outDateTime) r.status = 'completed';
         else if (r.inDateTime) r.status = 'present';

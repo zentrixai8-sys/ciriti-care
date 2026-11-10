@@ -50,7 +50,7 @@ export default function App() {
   currentPageRef.current = currentPage;
   // Scroll to perform once the target page has rendered (deep link, page switch, back/forward)
   const pendingScroll = useRef<PendingScroll | null>(
-    initialRoute.section ? { target: initialRoute.section, immediate: true } : null
+    { target: initialRoute.section ?? 'top', immediate: true }
   );
 
   const scrollToTarget = (target: PendingScroll['target'], immediate: boolean) => {
@@ -154,14 +154,13 @@ export default function App() {
     const canonical = routeUrl(readRoute());
     if (canonical !== currentUrl()) window.history.replaceState(window.history.state, '', canonical);
 
-    const onPopState = (e: PopStateEvent) => {
+    const onPopState = () => {
       const route = readRoute();
-      const savedY = typeof e.state?.scrollY === 'number' ? (e.state.scrollY as number) : null;
       setSelectedProduct(null);
       setIsTrayDrawerOpen(false);
       setLegalModalType(null);
       if (route.page === 'products') setSelectedCategoryId(route.category);
-      const scroll: PendingScroll = { target: route.section ?? savedY ?? 'top', immediate: true };
+      const scroll: PendingScroll = { target: route.section ?? 'top', immediate: true };
       if (route.page !== currentPageRef.current) {
         pendingScroll.current = scroll;
         setCurrentPage(route.page);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
@@ -1318,10 +1318,14 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const mobilePrimary = isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
   const [page, setPage] = useState<PageKey>(entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
+  const pageScrollRef = useRef<HTMLElement>(null);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [hrTab, setHrTab] = useState<HrTab>(new URLSearchParams(window.location.search).get('hrTab') === 'leaves' ? 'leaves' : 'directory');
+  useLayoutEffect(() => {
+    pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [page, hrTab]);
   const [openGroup, setOpenGroup] = useState<PageKey | null>(page === 'hr' ? 'hr' : null);
   const [salesOpen, setSalesOpen] = useState(false);
   const [selectedMenu, setSelectedMenu] = useState<PageKey | 'sales'>(page);
@@ -1334,6 +1338,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const fileRef = useRef<HTMLInputElement>(null);
 
   const go = (p: PageKey, tab?: HrTab) => {
+    pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     setPage(p);
     if (tab) setHrTab(tab);
     const inSales = navSections.some((section) => section.title === 'Sales' && section.items.some((entry) => entry.key === p));
@@ -1625,7 +1630,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
         <PushNotifications setup={pushSetup} compact />
 
         {/* Content */}
-        <main data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 sm:pb-28 lg:px-7 lg:pb-7 lg:pt-1">
+        <main ref={pageScrollRef} data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 sm:pb-28 lg:px-7 lg:pb-7 lg:pt-1">
           {/* No z-index here: it would open a stacking context that traps page
               modals below the sticky topbar (z-20), stealing their clicks. */}
           <div className="relative">

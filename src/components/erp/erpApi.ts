@@ -86,10 +86,10 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function postJson<T>(path: string, body: unknown, token?: string): Promise<T> {
   const res = await fetch(`${API_URL}/api/erp${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
@@ -528,8 +528,21 @@ export const erpApi = {
     if (employeeId) qs.set('employeeId', employeeId);
     return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits?${qs}`);
   },
-  markMyAttendance: (type: 'checkin' | 'checkout', latitude: number, longitude: number, address: string) =>
-    postJson<{ ok: boolean; type: string; time: string }>('/attendance/mark', { type, latitude, longitude, address }),
+  myAttendanceToday: async (token?: string) => {
+    if (!token) throw new Error('Please log out and log in again to load attendance.');
+    const res = await fetch(`${API_URL}/api/erp/attendance/today`, {
+      headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load attendance');
+    return data as { ok: boolean; row: { inDateTime?: string; outDateTime?: string } | null };
+  },
+  markMyAttendance: (type: 'checkin' | 'checkout', latitude: number, longitude: number, address: string, accuracy: number) => {
+    let token: string | undefined;
+    try { token = (JSON.parse(localStorage.getItem('criticare.user') || 'null') as ErpUser | null)?.pushToken; } catch { /* Require a fresh login below. */ }
+    if (!token) return Promise.reject(new Error('Session expired. Please log out and log in again to mark attendance.'));
+    return postJson<{ ok: boolean; type: string; time: string }>('/attendance/mark', { type, latitude, longitude, address, accuracy }, token);
+  },
   // GPS points captured by visits (Check In / Check Out) in GPS-log row shape
   visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string } = {}) => {
     const qs = new URLSearchParams();

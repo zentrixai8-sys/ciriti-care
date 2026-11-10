@@ -7,6 +7,7 @@ import {
 import { erpApi, fmtMoney, fmtDate } from './erpApi';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { CustomSelect } from './CustomSelect';
+import { PRODUCTS } from '../../data/instrumentsData';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -27,6 +28,64 @@ interface CatalogProduct {
   createdAt?: string;
   updatedAt?: string;
 }
+
+const ProductPdfButton: React.FC<{ p: CatalogProduct }> = ({ p }) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const download = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const product = PRODUCTS.find((item) => item.name.trim().toLowerCase() === p.productName?.trim().toLowerCase());
+      if (product?.brochurePdf) {
+        const response = await fetch(product.brochurePdf);
+        if (!response.ok) throw new Error('Brochure unavailable');
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${p.productCode || 'product'}-brochure.pdf`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF();
+      let y = 26;
+      const write = (value: string, size = 11) => {
+        doc.setFontSize(size);
+        for (const line of doc.splitTextToSize(value, 170)) {
+          if (y > 275) { doc.addPage(); y = 24; }
+          doc.text(line, 20, y);
+          y += size * 0.5 + 2;
+        }
+        y += 4;
+      };
+      doc.setTextColor(20, 48, 68);
+      write('CRITI CARE MEDICAL EQUIPMENTS', 16);
+      write('PRODUCT INFORMATION', 10);
+      write(p.productName || 'Product', 18);
+      for (const [label, value] of [
+        ['Product code', p.productCode], ['Company', p.companyName], ['Category', p.category],
+        ['HSN', p.hsnCode], ['Unit price (INR)', p.unitPrice?.toLocaleString('en-IN')],
+        ['GST', p.gstRate != null ? `${p.gstRate}%` : undefined],
+      ]) if (value) write(`${label}: ${value}`);
+      if (p.description || product?.fullDescription) write(p.description || product!.fullDescription);
+      if (product?.features.length) {
+        write('Features', 14);
+        product.features.forEach((feature) => write(`- ${feature}`));
+      }
+      doc.save(`${(p.productCode || p.productName || 'product').replace(/[^a-z0-9_-]/gi, '-')}.pdf`);
+    } catch {
+      setError('PDF download failed. Please try again.');
+    } finally { setBusy(false); }
+  };
+  return <span className="inline-flex flex-col items-start">
+    <button type="button" onClick={download} disabled={busy} title="Download product PDF" aria-label={`Download PDF for ${p.productName || 'product'}`} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50">
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} PDF
+    </button>
+    {error && <span role="alert" className="max-w-40 text-xs text-red-600">{error}</span>}
+  </span>;
+};
 
 // ── product card ──
 const ProductCard: React.FC<{ p: CatalogProduct; onView: (p: CatalogProduct) => void; onEdit: (p: CatalogProduct) => void; onDelete: (p: CatalogProduct) => void }> = ({ p, onView, onEdit, onDelete }) => {
@@ -62,6 +121,7 @@ const ProductCard: React.FC<{ p: CatalogProduct; onView: (p: CatalogProduct) => 
         </div>
 
         <div className="mt-2 flex items-center justify-end gap-2 pt-2 sm:mt-3 sm:gap-1.5 sm:pt-3 border-t border-slate-100">
+          <ProductPdfButton p={p} />
           <button aria-label="View product" onClick={() => onView(p)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white min-h-9 min-w-9 justify-center px-2 sm:min-h-0 sm:min-w-0 sm:px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-sky-300 hover:text-sky-700"><Eye className="h-3.5 w-3.5" /></button>
           <button aria-label="Edit product" onClick={() => onEdit(p)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white min-h-9 min-w-9 justify-center px-2 sm:min-h-0 sm:min-w-0 sm:px-2.5 py-1.5 text-[11px] font-bold text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-50"><Pencil className="h-3.5 w-3.5" /></button>
           <button aria-label="Delete product" onClick={() => onDelete(p)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white min-h-9 min-w-9 justify-center px-2 sm:min-h-0 sm:min-w-0 sm:px-2.5 py-1.5 text-[11px] font-bold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -98,6 +158,7 @@ const ProductModal: React.FC<{ p: CatalogProduct; onClose: () => void; onEdit: (
         </div>
 
         <div data-lenis-prevent className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+          <ProductPdfButton p={p} />
           {p.category && <div><span className="text-[10px] font-bold uppercase text-slate-500">Category</span><div className="text-sm font-semibold text-slate-800">{p.category}</div></div>}
           {p.description && <div><span className="text-[10px] font-bold uppercase text-slate-500">Description</span><div className="text-sm text-slate-700 whitespace-pre-wrap">{p.description}</div></div>}
           {p.hsnCode && <div><span className="text-[10px] font-bold uppercase text-slate-500">HSN Code</span><div className="text-sm font-mono text-slate-800">{p.hsnCode}</div></div>}
@@ -454,6 +515,7 @@ export const CatalogPage: React.FC = () => {
                       </div></td>
                       <td data-label="Actions" className="px-4 py-3"><div className="erp-mobile-value">
                         <div className="flex items-center justify-center gap-1">
+                          <ProductPdfButton p={p} />
                           <button onClick={() => setViewing(p)} className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"><Eye className="w-4 h-4" /></button>
                           <button onClick={() => setEditing(p)} className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600 transition"><Pencil className="w-4 h-4" /></button>
                           <button onClick={() => handleDelete(p)} className="p-1.5 hover:bg-red-100 rounded-lg text-red-600 transition"><Trash2 className="w-4 h-4" /></button>

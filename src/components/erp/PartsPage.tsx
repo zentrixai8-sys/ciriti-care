@@ -188,7 +188,7 @@ export default function PartsPage() {
 
       {/* Grid View */}
       {viewMode === 'grid' && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3">
           <AnimatePresence>
             {filtered.length === 0 ? (
               <motion.div className="col-span-full text-center py-20">
@@ -208,7 +208,7 @@ export default function PartsPage() {
                   className="bg-white/60 ring-1 ring-white/80 rounded-2xl overflow-hidden hover:ring-[#f6d55c]/50 transition group"
                 >
                   {/* Image Section */}
-                  <div className="relative aspect-square bg-slate-50 overflow-hidden">
+                  <div className="relative h-28 sm:h-32 bg-slate-50 overflow-hidden">
                     {part.imageUrl ? (
                       <>
                         <img
@@ -267,15 +267,15 @@ export default function PartsPage() {
                   </div>
 
                   {/* Content Section */}
-                  <div className="p-3.5 space-y-3">
-                    <h3 className="font-medium text-slate-900 text-sm line-clamp-2">
+                  <div className="p-2.5 space-y-2">
+                    <h3 title={part.partName} className="min-h-8 font-medium text-slate-900 text-xs leading-4 line-clamp-2">
                       {part.partName}
                     </h3>
 
                     {part.totalPrice && (
-                      <div className="bg-[#f6d55c]/10 rounded-xl p-2.5 border border-[#f6d55c]/20">
+                      <div className="bg-[#f6d55c]/10 rounded-lg p-2 border border-[#f6d55c]/20">
                         <div className="text-[10px] text-slate-600 font-semibold mb-0.5">PRICE</div>
-                        <div className="text-lg font-bold text-[#2b2b2b]">
+                        <div className="text-sm font-bold text-[#2b2b2b]">
                           {fmtMoney(part.totalPrice)}
                         </div>
                         {part.gst && (

@@ -113,7 +113,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
   }
 
   return (
-    <section data-lenis-prevent className="fixed inset-0 z-[100] isolate overflow-y-auto overscroll-contain bg-[linear-gradient(155deg,#f3f1e7_0%,#f5f3ec_30%,#eeedf9_70%,#e1def7_100%)] lg:relative lg:inset-auto lg:z-auto lg:flex lg:min-h-screen lg:items-center lg:overflow-hidden lg:bg-none lg:bg-[#050b18] lg:pb-16 lg:pt-36">
+    <section data-lenis-prevent className="mobile-login fixed inset-0 z-[100] isolate overflow-y-auto overscroll-contain bg-[linear-gradient(155deg,#f3f1e7_0%,#f5f3ec_30%,#eeedf9_70%,#e1def7_100%)] lg:relative lg:inset-auto lg:z-auto lg:flex lg:min-h-screen lg:items-center lg:overflow-hidden lg:bg-none lg:bg-[#050b18] lg:pb-16 lg:pt-36">
       <AppPermissions />
       {/* Same drifting smoke as the policy hero */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
@@ -124,17 +124,41 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
         <div className="privacy-hero-grain absolute inset-0" />
       </div>
 
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:grid lg:min-h-0 lg:max-w-6xl lg:items-center lg:gap-16 lg:px-8 lg:py-0 lg:grid-cols-[1.05fr_1fr]">
-        <div className="mb-5 flex items-center justify-between lg:hidden">
-          <button onClick={onBackToHome} aria-label="Back to home" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white/60 text-slate-700"><ArrowLeft className="h-4 w-4" /></button>
-          <BrandLogo variant="light" eager className="h-9 w-auto max-w-[160px]" />
-          <span className="w-10" aria-hidden="true" />
-        </div>
-        <div className="mb-6 text-center lg:hidden">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/90 bg-white/60 text-[#9b75e9]"><ShieldCheck className="h-6 w-6" strokeWidth={1.6} /></span>
-          <h1 className="mt-4 text-[25px] font-semibold leading-tight tracking-tight text-slate-900">Access your workspace</h1>
-          <p className="mx-auto mt-2 max-w-[265px] text-xs leading-5 text-slate-600">Sign in to Criti Care and keep your team,<br />visits and customers connected.</p>
-        </div>
+      <div className="login-layout mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:grid lg:min-h-0 lg:max-w-6xl lg:items-center lg:gap-16 lg:px-8 lg:py-0 lg:grid-cols-[1.05fr_1fr]">
+        <header className="login-mobile-hero lg:hidden">
+          <div className="login-mobile-nav">
+            <button onClick={onBackToHome} aria-label="Back to home" className="login-back"><ArrowLeft className="h-5 w-5" /></button>
+            <motion.div
+              initial={still ? false : { opacity: 0, y: -24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: EASE }}
+            >
+              <span className="login-logo-badge"><BrandLogo variant="light" eager className="h-10 w-auto max-w-[165px]" /></span>
+            </motion.div>
+            <span className="w-10" aria-hidden="true" />
+          </div>
+          <div className="login-mobile-welcome">
+            <motion.h1
+              initial={still ? false : { opacity: 0, x: -28 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.8, ease: EASE, delay: 0.15 }}
+            >
+              Welcome<br />
+              <span>back.</span>
+            </motion.h1>
+            <motion.p
+              initial={still ? false : { opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.7, ease: EASE, delay: 0.45 }}
+            >Your workspace, all in one place.</motion.p>
+          </div>
+          <div aria-hidden="true" className="login-hero-orbit" />
+          <svg className="login-wave" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 87 C70 80 82 15 155 24 S273 83 331 44 S385 12 400 0 V100 H0Z" fill="#6cabb8" />
+            <path d="M0 100 C65 88 85 30 155 35 S270 94 333 57 S382 27 400 16 V100 H0Z" fill="#d9e8e8" />
+            <path d="M0 100 C65 99 87 43 157 46 S273 105 337 70 S383 40 400 29 V100 H0Z" fill="#faf9f6" />
+          </svg>
+        </header>
         {/* ── Left: welcome + what the portal will offer ── */}
         <div className="hidden text-white lg:block">
           <motion.nav {...fadeUp(0.05)} aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-sm">
@@ -212,14 +236,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
           initial={still ? false : { opacity: 0, y: 40, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.9, ease: EASE, delay: 0.2 }}
-          className="relative w-full"
+          className="login-form-panel relative w-full"
         >
           {/* ambient glow behind the card */}
           <div aria-hidden className="pointer-events-none absolute -inset-6 -z-10 hidden rounded-[3rem] bg-gradient-to-br from-cyan-500/20 via-transparent to-amber-500/20 blur-2xl lg:block" />
 
           {/* gradient ring */}
-          <div className="rounded-[2rem] bg-white/80 p-px shadow-[0_20px_50px_-30px_rgba(81,65,135,0.25)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-cyan-400/40 lg:via-white/10 lg:to-amber-400/40 lg:shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
-            <div className="rounded-[calc(2rem-1px)] bg-white/40 p-4 lg:bg-white lg:p-5 lg:rounded-[calc(2rem-1px)] lg:p-9">
+          <div className="login-card-ring rounded-[2rem] bg-white/80 p-px shadow-[0_20px_50px_-30px_rgba(81,65,135,0.25)] lg:rounded-[2rem] lg:bg-gradient-to-br lg:from-cyan-400/40 lg:via-white/10 lg:to-amber-400/40 lg:shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
+            <div className="login-card-inner rounded-[calc(2rem-1px)] bg-white/40 p-4 lg:bg-white lg:p-5 lg:rounded-[calc(2rem-1px)] lg:p-9">
+              <div className="login-mobile-form-title lg:hidden">
+                <span className="login-form-kicker"><ShieldCheck className="h-3.5 w-3.5" /> YOUR WORKSPACE</span>
+                <h2>Sign in to continue</h2>
+                <p>Everything you need. Beautifully connected.</p>
+              </div>
               <span className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/30 lg:flex">
                 <Lock className="h-5 w-5" />
               </span>
@@ -309,7 +338,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
               disabled={loading}
               whileHover={still || loading ? undefined : { scale: 1.015 }}
               whileTap={still || loading ? undefined : { scale: 0.98 }}
-              className="group relative w-full cursor-pointer overflow-hidden rounded-full bg-[#a17af2] py-3.5 text-sm font-semibold text-white shadow-sm shadow-violet-400/15 lg:rounded-2xl lg:bg-gradient-to-r lg:from-amber-400 lg:via-amber-500 lg:to-orange-500 lg:font-bold lg:text-slate-950 lg:shadow-lg lg:shadow-amber-500/30 transition-shadow hover:bg-[#9269e4] lg:hover:shadow-xl lg:hover:shadow-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+              className="login-submit group relative w-full cursor-pointer overflow-hidden rounded-full bg-[#a17af2] py-3.5 text-sm font-semibold text-white shadow-sm shadow-violet-400/15 lg:rounded-2xl lg:bg-gradient-to-r lg:from-amber-400 lg:via-amber-500 lg:to-orange-500 lg:font-bold lg:text-slate-950 lg:shadow-lg lg:shadow-amber-500/30 transition-shadow hover:bg-[#9269e4] lg:hover:shadow-xl lg:hover:shadow-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span aria-hidden className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               <span className="relative inline-flex items-center justify-center gap-2">{loading ? 'Logging in…' : 'Log in'}</span>
@@ -367,7 +396,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
             </div>
           </div>
         </motion.div>
-        <div className="mt-auto pt-5 text-center lg:hidden">
+        <div className="login-mobile-footer mt-auto pt-5 text-center lg:hidden">
           <p className="inline-flex items-center gap-1.5 text-[11px] text-slate-400"><Lock className="h-3 w-3" /> Your workspace. Securely connected.</p>
           <div className="mt-3 flex items-center justify-center gap-4">
             <a href={`tel:+91${BUSINESS_INFO.phone}`} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-600"><Phone className="h-3.5 w-3.5" /> Contact support</a>

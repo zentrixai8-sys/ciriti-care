@@ -24,6 +24,7 @@ export const MarkAttendanceModal: React.FC<{
   const still = useReducedMotion();
   const [lat, setLat] = useState<number | null>(null);
   const [lon, setLon] = useState<number | null>(null);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -37,6 +38,7 @@ export const MarkAttendanceModal: React.FC<{
       setError('');
       setSuccess('');
       setLat(null);
+      setAccuracy(null);
       setLon(null);
       setAddress('');
       // Load today's attendance
@@ -66,8 +68,10 @@ export const MarkAttendanceModal: React.FC<{
     setError('');
     try {
       const pos = await new Promise<GeolocationCoordinates>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { timeout: 10000 });
+        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
       });
+      if (!Number.isFinite(pos.accuracy) || pos.accuracy > 100) throw new Error('Location is not precise enough. Enable precise location/GPS and try again outdoors.');
+      setAccuracy(pos.accuracy);
       setLat(pos.latitude);
       setLon(pos.longitude);
       const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
@@ -88,7 +92,7 @@ export const MarkAttendanceModal: React.FC<{
   };
 
   const handleCheckIn = async () => {
-    if (lat === null || lon === null) {
+    if (lat === null || lon === null || accuracy === null) {
       setError('Location is required');
       return;
     }
@@ -96,7 +100,7 @@ export const MarkAttendanceModal: React.FC<{
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkin', lat, lon, address);
+      await erpApi.markMyAttendance('checkin', lat, lon, address, accuracy);
       setSuccess(`Checked in successfully at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckIn(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
@@ -111,7 +115,7 @@ export const MarkAttendanceModal: React.FC<{
   };
 
   const handleCheckOut = async () => {
-    if (lat === null || lon === null) {
+    if (lat === null || lon === null || accuracy === null) {
       setError('Location is required');
       return;
     }
@@ -119,7 +123,7 @@ export const MarkAttendanceModal: React.FC<{
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkout', lat, lon, address);
+      await erpApi.markMyAttendance('checkout', lat, lon, address, accuracy);
       setSuccess(`Checked out successfully at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckOut(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
@@ -249,13 +253,13 @@ export const MarkAttendanceModal: React.FC<{
             {/* Check In / Check Out Button */}
             <div className="border-t border-slate-100 p-4 sm:p-5">
               {canCheckIn ? (
-                <button onClick={handleCheckIn} disabled={loading || lat === null || lon === null}
+                <button onClick={handleCheckIn} disabled={loading || lat === null || lon === null || accuracy === null}
                   className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-600/30 transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
                   {loading ? 'Processing...' : 'Check IN'}
                 </button>
               ) : canCheckOut ? (
-                <button onClick={handleCheckOut} disabled={loading || lat === null || lon === null}
+                <button onClick={handleCheckOut} disabled={loading || lat === null || lon === null || accuracy === null}
                   className="w-full rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-4 py-3.5 text-base font-bold text-white shadow-lg shadow-rose-600/30 transition-opacity hover:opacity-90 disabled:opacity-60 flex items-center justify-center gap-2">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogOut className="h-5 w-5" />}
                   {loading ? 'Processing...' : 'Check OUT'}

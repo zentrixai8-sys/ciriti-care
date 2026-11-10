@@ -5,16 +5,6 @@ import { erpApi, type ErpUser } from './erpApi';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
-const getAddressFromCoords = async (lat: number, lon: number): Promise<string> => {
-  try {
-    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`, { signal: AbortSignal.timeout(5000) });
-    const data = await resp.json();
-    return data.address?.road || data.address?.city || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-  } catch {
-    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-  }
-};
-
 export const MarkAttendanceCard: React.FC<{
   user?: ErpUser;
   onRefresh?: () => void;
@@ -29,10 +19,10 @@ export const MarkAttendanceCard: React.FC<{
 
   const loadTodayAttendance = () => {
     if (user?.id) {
-      const today = new Date().toLocaleDateString('en-CA');
-      erpApi.attendance({ date: today, employeeId: user.id })
+      erpApi.myAttendanceToday(user.pushToken)
         .then((res) => {
-          const today_rec = (res.rows as any[] || []).find((r) => String(r.employeeId) === String(user.id));
+          setError('');
+          const today_rec = res.row;
           if (today_rec) {
             setTodayCheckIn(today_rec.inDateTime ? new Date(today_rec.inDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
             setTodayCheckOut(today_rec.outDateTime ? new Date(today_rec.outDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
@@ -41,16 +31,15 @@ export const MarkAttendanceCard: React.FC<{
             setTodayCheckOut('');
           }
         })
-        .catch(() => {
-          setTodayCheckIn('');
-          setTodayCheckOut('');
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : 'Could not load attendance. Tap Refresh to try again.');
         });
     }
   };
 
   useEffect(() => {
     loadTodayAttendance();
-  }, [user?.id]);
+  }, [user?.id, user?.pushToken]);
 
   const fetchLocation = async () => {
     setFetching(true);
@@ -58,10 +47,12 @@ export const MarkAttendanceCard: React.FC<{
     try {
       if (!navigator.geolocation) throw new Error('Location is not supported on this device.');
       const pos = await new Promise<GeolocationCoordinates>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+        navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
       });
-      const addr = await getAddressFromCoords(pos.latitude, pos.longitude);
-      return { latitude: pos.latitude, longitude: pos.longitude, address: addr };
+      if (!Number.isFinite(pos.accuracy) || pos.accuracy > 100) throw new Error('Location is not precise enough. Enable precise location/GPS and try again outdoors.');
+      // Coordinates are enough to save the punch and open its exact map pin.
+      // Do not make attendance wait on a third-party address lookup.
+      return { latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy, address: `${pos.latitude.toFixed(6)}, ${pos.longitude.toFixed(6)}` };
     } catch (err) {
       const code = (err as { code?: number })?.code;
       throw new Error(code === 1 ? 'Allow location access in browser settings, then tap punch again.' : code === 3 ? 'Location timed out. Please try punching again.' : err instanceof Error ? err.message : 'Location unavailable. Turn on GPS and try again.');
@@ -76,14 +67,13 @@ export const MarkAttendanceCard: React.FC<{
     setSuccess('');
     try {
       const location = await fetchLocation();
-      await erpApi.markMyAttendance('checkin', location.latitude, location.longitude, location.address);
+      await erpApi.markMyAttendance('checkin', location.latitude, location.longitude, location.address, location.accuracy);
       setSuccess(`Checked in at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckIn(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
-      setTimeout(() => {
-        onRefresh?.();
-      }, 1500);
+      onRefresh?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check in');
+      loadTodayAttendance();
     } finally {
       setLoading(false);
     }
@@ -95,14 +85,13 @@ export const MarkAttendanceCard: React.FC<{
     setSuccess('');
     try {
       const location = await fetchLocation();
-      await erpApi.markMyAttendance('checkout', location.latitude, location.longitude, location.address);
+      await erpApi.markMyAttendance('checkout', location.latitude, location.longitude, location.address, location.accuracy);
       setSuccess(`Checked out at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
       setTodayCheckOut(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
-      setTimeout(() => {
-        onRefresh?.();
-      }, 1500);
+      onRefresh?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check out');
+      loadTodayAttendance();
     } finally {
       setLoading(false);
     }
