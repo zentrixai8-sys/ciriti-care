@@ -94,15 +94,21 @@ interface DayStatusResult {
   label: string;
 }
 
-// Evaluate day status strictly by working timing
+// Sunday=0 … Saturday=6 — matches Date.getDay() and the EmployeePage week-off picker.
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Evaluate day status strictly by working timing. `weekOffDay` is the employee's
+// configured weekly-off day index (0-6); when no record exists on that day it's
+// marked as the weekly off instead of a working absence.
 function evaluateDayByTiming(
   rec: AttendanceRecord | undefined,
   dayNum: number,
   selectedMonth: number,
-  selectedYear: number
+  selectedYear: number,
+  weekOffDay: number = 0
 ): DayStatusResult {
   const cellDate = new Date(selectedYear, selectedMonth - 1, dayNum);
-  const isSunday = cellDate.getDay() === 0;
+  const isWeekOff = weekOffDay >= 0 && cellDate.getDay() === weekOffDay;
 
   const now = new Date();
   const isToday =
@@ -151,8 +157,8 @@ function evaluateDayByTiming(
   }
 
   // If NO record exists for this day:
-  if (isSunday) {
-    return { status: 'sunday', hours: null, label: 'Sunday (Weekly Off)' };
+  if (isWeekOff) {
+    return { status: 'sunday', hours: null, label: `${WEEKDAYS[weekOffDay]} (Weekly Off)` };
   }
 
   if (isToday) {
@@ -552,6 +558,17 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   }, [dayMap, selectedDayNumber]);
 
   // Month Calendar Days Generator
+  // Selected employee + their configured weekly-off day (defaults to Sunday).
+  const selectedEmployee = useMemo(
+    () => employees.find((e) => e._id === selectedEmpId),
+    [employees, selectedEmpId],
+  );
+  const weekOffDay = useMemo(() => {
+    const wo = selectedEmployee?.weekOff;
+    const idx = wo ? WEEKDAYS.indexOf(wo) : 0;
+    return idx >= 0 ? idx : 0;
+  }, [selectedEmployee]);
+
   const calendarGrid = useMemo(() => {
     const firstDayIndex = new Date(selectedYear, selectedMonth - 1, 1).getDay(); // 0 is Sunday
     const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
@@ -897,7 +914,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 const rec = dayMap.get(dayNum);
                 const isSelected = selectedDayNumber === dayNum;
 
-                const dayInfo = evaluateDayByTiming(rec, dayNum, selectedMonth, selectedYear);
+                const dayInfo = evaluateDayByTiming(rec, dayNum, selectedMonth, selectedYear, weekOffDay);
                 const now = new Date();
                 const isToday =
                   now.getFullYear() === selectedYear &&
@@ -976,9 +993,23 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#c4b5fd]" />
-                <span>Sunday</span>
+                <span>{WEEKDAYS[weekOffDay]} off</span>
               </div>
             </div>
+
+            {/* Shift & week-off applied for this employee */}
+            {selectedEmployee && (selectedEmployee.shiftStart || selectedEmployee.weekOff) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-medium text-slate-500">
+                {(selectedEmployee.shiftStart || selectedEmployee.shiftEnd) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 ring-1 ring-slate-200">
+                    ⏰ Shift {selectedEmployee.shiftStart || '—'}–{selectedEmployee.shiftEnd || '—'}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 ring-1 ring-slate-200">
+                  🗓️ Week off: {selectedEmployee.weekOff || 'Sunday'}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* ── Right Column: Summary KPI Cards & Day Log (7/12) ── */}

@@ -37,6 +37,11 @@ const COL = {
   billings: process.env.MONGODB_BILLINGS_COLLECTION || 'billings',
   // Seller details printed on every tax invoice (single document).
   companySettings: process.env.MONGODB_COMPANY_SETTINGS_COLLECTION || 'companysettings',
+  // Admin-set sales targets (new-client / amount, per daily/weekly/monthly/yearly).
+  // Created on first insert only; actuals are computed live from the orders collection.
+  targets: process.env.MONGODB_TARGETS_COLLECTION || 'targets',
+  // Generated salary slips / payroll records. Created on first insert only.
+  payslips: process.env.MONGODB_PAYSLIPS_COLLECTION || 'payslips',
 };
 
 const MAX = 300;
@@ -2013,6 +2018,7 @@ router.get('/employees', async (_req, res) => {
     const rows = await db.collection(COL.employees).find({}).limit(100).toArray();
     res.json({ ok: true, rows: rows.map((e) => ({
       _id: e._id, name: e.username || e.empCode || 'Employee', empCode: e.empCode || '', email: e.email || '',
+      weekOff: e.weekOff || '', shiftStart: e.shiftStart || '', shiftEnd: e.shiftEnd || '',
     })) });
   } catch (err) {
     console.error('[erp employees] error:', err);
@@ -2160,6 +2166,37 @@ router.patch('/quotations/:id/pdf', async (req, res) => {
 listRoute('/purchase-orders', COL.purchaseOrders);
 listRoute('/sales-orders', COL.salesOrders, { sort: { orderDate: -1 } });
 listRoute('/products', COL.catalogProducts, { sort: { updatedAt: -1 } });
+
+// Tag a sales order with the responsible salesperson (employee). This is what lets
+// per-employee targets measure their own order amount / new clients. Pass an empty
+// employeeId to clear the assignment. Writes ONLY the salesPerson* fields.
+router.patch('/sales-orders/:id/salesperson', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  const b = req.body || {};
+  const employeeId = b.employeeId ? String(b.employeeId).trim() : '';
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.salesOrders);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Order not found' });
+
+    let salesPersonName = String(b.employeeName || '').trim();
+    if (employeeId && !salesPersonName && (await collectionExists(db, COL.employees))) {
+      const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(employeeId) });
+      salesPersonName = emp?.username || emp?.empCode || '';
+    }
+
+    await coll.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { salesPersonId: employeeId || null, salesPersonName: employeeId ? salesPersonName : '', updatedAt: new Date() } },
+    );
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp assign salesperson] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to assign salesperson' });
+  }
+});
 
 // Create a new product with auto-generated product code
 async function nextProductCode(coll) {
@@ -3081,6 +3118,431 @@ router.get('/dashboard', async (_req, res) => {
   } catch (err) {
     console.error('[erp dashboard] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load dashboard' });
+  }
+});
+
+// Real segment breakdowns for the dashboard KPI pie tiles. Only the tiles that have
+// genuine data are returned (sales funnel, sale-order status, billing payment status,
+// today's attendance); the rest stay on the client's placeholder values.
+router.get('/kpi-breakdowns', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const out = {};
+    const sum = (a) => a.reduce((s, v) => s + v, 0);
+
+    // ── Sales funnel distribution (real counts) ──
+    const countSafe = async (name) => (await collectionExists(db, name)) ? db.collection(name).countDocuments({}) : 0;
+    const [enq, quo, so, po] = await Promise.all([
+      countSafe(COL.enquiries), countSafe(COL.quotations), countSafe(COL.salesOrders), countSafe(COL.purchaseOrders),
+    ]);
+    if (sum([enq, quo, so, po]) > 0) {
+      out.sales = { parts: ['Orders', 'Quotations', 'Enquiries', 'Purchase'], segments: [so, quo, enq, po] };
+    }
+
+    // ── Sale orders by status ──
+    if (await collectionExists(db, COL.salesOrders)) {
+      const rows = await db.collection(COL.salesOrders).aggregate([
+        { $group: { _id: { $toLower: { $ifNull: ['$status', 'pending'] } }, n: { $sum: 1 } } },
+      ]).toArray();
+      const by = Object.fromEntries(rows.map((r) => [r._id, r.n]));
+      const seg = [
+        (by.delivered || 0) + (by.completed || 0),
+        (by.processing || 0) + (by.shipped || 0) + (by.dispatched || 0),
+        (by.pending || 0) + (by.confirmed || 0) + (by.new || 0),
+        (by.cancelled || 0) + (by.returned || 0),
+      ];
+      if (sum(seg) > 0) out.salesOrders = { parts: ['Delivered', 'Processing', 'Pending', 'Cancelled'], segments: seg };
+    }
+
+    // ── Billing by payment status ──
+    if (await collectionExists(db, COL.billings)) {
+      const rows = await db.collection(COL.billings).aggregate([
+        { $group: { _id: { $toLower: { $ifNull: ['$payment.status', 'unpaid'] } }, n: { $sum: 1 } } },
+      ]).toArray();
+      const by = Object.fromEntries(rows.map((r) => [r._id, r.n]));
+      const seg = [by.paid || 0, by.partial || 0, by.unpaid || 0];
+      if (sum(seg) > 0) out.billing = { parts: ['Paid', 'Partial', 'Unpaid'], segments: seg };
+    }
+
+    // ── Today's attendance (present / half / punch-miss / absent) ──
+    if (await collectionExists(db, COL.attendanceLogs)) {
+      const empCount = (await collectionExists(db, COL.employees)) ? await db.collection(COL.employees).countDocuments({}) : 0;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+      const ds = today.toISOString().slice(0, 10);
+      const logs = await db.collection(COL.attendanceLogs).find({
+        $or: [{ date: { $gte: today, $lt: tomorrow } }, { date: ds }],
+      }).toArray();
+      let present = 0, half = 0, miss = 0;
+      const seen = new Set();
+      for (const r of logs) {
+        const emp = String(r.employeeId || r._id);
+        if (seen.has(emp)) continue;
+        seen.add(emp);
+        const st = String(r.status || '').toLowerCase();
+        if (st === 'half_day' || st.includes('half')) half++;
+        else if (st === 'punch_miss' || (r.inDateTime && !r.outDateTime) || (r.loginDateTime && !r.logoutDateTime)) miss++;
+        else if (st === 'present' || st === 'completed' || r.loginDateTime || r.inDateTime) present++;
+      }
+      const absent = Math.max(0, empCount - (present + half + miss));
+      const seg = [present, half, miss, absent];
+      if (sum(seg) > 0) out.attendance = { parts: ['Present', 'Half-day', 'Punch-miss', 'Absent'], segments: seg };
+    }
+
+    res.json({ ok: true, breakdowns: out });
+  } catch (err) {
+    console.error('[erp kpi-breakdowns] error:', err);
+    res.status(500).json({ ok: false, breakdowns: {} });
+  }
+});
+
+// ───────────────────────── SALES TARGETS ─────────────────────────
+// Admin sets a target (new clients or order amount) for a daily / weekly / monthly
+// / yearly window. The "actual" is always computed live from the orders collection
+// for the CURRENT window, so progress reflects real orders without any extra write.
+const TARGET_PERIODS = ['daily', 'weekly', 'monthly', 'yearly'];
+const TARGET_METRICS = ['amount', 'clients'];
+
+// [start, end) range for the current window of a given period (local server time).
+function periodRange(period, ref = new Date()) {
+  const start = new Date(ref);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  switch (period) {
+    case 'weekly': {
+      // Week starts Monday.
+      const dow = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - dow);
+      end.setTime(start.getTime());
+      end.setDate(start.getDate() + 7);
+      break;
+    }
+    case 'monthly':
+      start.setDate(1);
+      end.setTime(start.getTime());
+      end.setMonth(start.getMonth() + 1);
+      break;
+    case 'yearly':
+      start.setMonth(0, 1);
+      end.setTime(start.getTime());
+      end.setFullYear(start.getFullYear() + 1);
+      break;
+    case 'daily':
+    default:
+      end.setDate(start.getDate() + 1);
+      break;
+  }
+  return { start, end };
+}
+
+// Compute the actual value for a metric from real orders within [start, end).
+// When `employeeId` is given (an employee-assigned target), only orders tagged to
+// that salesperson count; otherwise every order in the window counts (company-wide).
+async function computeTargetActual(db, metric, start, end, employeeId = null) {
+  if (!(await collectionExists(db, COL.salesOrders))) return 0;
+  const coll = db.collection(COL.salesOrders);
+  // Orders carry `orderDate` (preferred) and fall back to `createdAt`. Cancelled
+  // orders are excluded from both amount and client counts.
+  const dateExpr = { $ifNull: ['$orderDate', '$createdAt'] };
+  const conds = [
+    { $gte: [dateExpr, start] },
+    { $lt: [dateExpr, end] },
+    { $ne: [{ $ifNull: ['$status', ''] }, 'cancelled'] },
+  ];
+  if (employeeId) conds.push({ $eq: [{ $ifNull: ['$salesPersonId', ''] }, String(employeeId)] });
+  const match = { $expr: { $and: conds } };
+  if (metric === 'clients') {
+    // Distinct customers (by `user`) who placed an order in the window.
+    const rows = await coll.aggregate([
+      { $match: match },
+      { $group: { _id: { $ifNull: ['$user', '$shippingAddress.phone'] } } },
+      { $count: 'n' },
+    ]).toArray();
+    return rows[0]?.n || 0;
+  }
+  // amount: grand total of orders in the window (falls back to subtotal).
+  const rows = await coll.aggregate([
+    { $match: match },
+    { $group: { _id: null, total: { $sum: { $ifNull: ['$totalPrice', '$subtotal'] } } } },
+  ]).toArray();
+  return +(rows[0]?.total || 0).toFixed(2);
+}
+
+// Enrich a stored target document with its live actual + percentage for this window.
+async function enrichTarget(db, doc) {
+  const { start, end } = periodRange(doc.period);
+  const actual = await computeTargetActual(db, doc.metric, start, end, doc.employeeId || null);
+  const target = Number(doc.target) || 0;
+  const pct = target > 0 ? Math.round((actual / target) * 100) : 0;
+  return {
+    _id: doc._id,
+    period: doc.period,
+    metric: doc.metric,
+    target,
+    note: doc.note || '',
+    // null/empty employeeId = company-wide target (visible to everyone).
+    employeeId: doc.employeeId ? String(doc.employeeId) : null,
+    employeeName: doc.employeeName || '',
+    actual,
+    pct,
+    periodStart: start,
+    periodEnd: end,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+// List targets, each with live actual vs target for the current window.
+// ?employeeId=<id> → that employee's own targets + company-wide ones (for the
+// employee's own view). No filter → every target (admin view).
+router.get('/targets', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.targets))) return res.json({ ok: true, rows: [] });
+    const employeeId = String(req.query.employeeId || '').trim();
+    const filter = employeeId ? { $or: [{ employeeId }, { employeeId: null }, { employeeId: { $exists: false } }] } : {};
+    const docs = await db.collection(COL.targets).find(filter).sort({ metric: 1, createdAt: 1 }).toArray();
+    const rows = await Promise.all(docs.map((d) => enrichTarget(db, d)));
+    res.json({ ok: true, rows });
+  } catch (err) {
+    console.error('[erp targets list] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load targets' });
+  }
+});
+
+// Create or update a target. One target per (period, metric, employee) — setting
+// the same combination again replaces it. employeeId omitted = company-wide.
+router.post('/targets', async (req, res) => {
+  const b = req.body || {};
+  const period = String(b.period || '').toLowerCase();
+  const metric = String(b.metric || '').toLowerCase();
+  const target = Number(b.target);
+  const employeeId = b.employeeId ? String(b.employeeId).trim() : null;
+  const employeeName = String(b.employeeName || '').trim();
+  if (!TARGET_PERIODS.includes(period)) return res.status(400).json({ ok: false, error: 'Invalid period' });
+  if (!TARGET_METRICS.includes(metric)) return res.status(400).json({ ok: false, error: 'Invalid metric' });
+  if (!isFinite(target) || target <= 0) return res.status(400).json({ ok: false, error: 'Target must be a positive number' });
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const coll = db.collection(COL.targets);
+    await coll.updateOne(
+      { period, metric, employeeId },
+      {
+        $set: { period, metric, target, note: String(b.note || '').trim(), employeeId, employeeName, updatedAt: now },
+        $setOnInsert: { createdAt: now },
+      },
+      { upsert: true },
+    );
+    const doc = await coll.findOne({ period, metric, employeeId });
+    res.status(201).json({ ok: true, row: await enrichTarget(db, doc) });
+  } catch (err) {
+    console.error('[erp targets create] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save target' });
+  }
+});
+
+// Update an existing target's value or note.
+router.patch('/targets/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  const b = req.body || {};
+  const $set = { updatedAt: new Date() };
+  if (b.target != null) {
+    const target = Number(b.target);
+    if (!isFinite(target) || target <= 0) return res.status(400).json({ ok: false, error: 'Target must be a positive number' });
+    $set.target = target;
+  }
+  if (b.note != null) $set.note = String(b.note).trim();
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.targets);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Target not found' });
+    await coll.updateOne({ _id: new ObjectId(id) }, { $set });
+    res.json({ ok: true, row: await enrichTarget(db, await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp targets update] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update target' });
+  }
+});
+
+// Delete a target.
+router.delete('/targets/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.targets).deleteOne({ _id: new ObjectId(id) });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp targets delete] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete target' });
+  }
+});
+
+// ───────────────────────── PAYROLL / SALARY SLIPS ─────────────────────────
+// Prefill a salary slip: employee details + salary + attendance summary for a month.
+router.get('/payroll/prefill', async (req, res) => {
+  const employeeId = String(req.query.employeeId || '');
+  const m = Number(req.query.month);
+  const y = Number(req.query.year);
+  if (!ObjectId.isValid(employeeId)) return res.status(400).json({ ok: false, error: 'Invalid employee' });
+  if (!m || m < 1 || m > 12 || !y) return res.status(400).json({ ok: false, error: 'month (1-12) and year required' });
+  try {
+    const db = await getDb();
+    const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(employeeId) });
+    if (!emp) return res.status(404).json({ ok: false, error: 'Employee not found' });
+
+    const daysInMonth = new Date(y, m, 0).getDate();
+
+    // Count present days from attendance logs (half-days count as 0.5).
+    let presentDays = 0;
+    if (await collectionExists(db, COL.attendanceLogs)) {
+      const d1 = new Date(Date.UTC(y, m - 1, 1));
+      const d2 = new Date(Date.UTC(y, m, 1));
+      const rows = await db.collection(COL.attendanceLogs).find({
+        employeeId: new ObjectId(employeeId),
+        $or: [
+          { date: { $gte: d1, $lt: d2 } },
+          { date: { $gte: d1.toISOString().slice(0, 10), $lt: d2.toISOString().slice(0, 10) } },
+        ],
+      }).toArray();
+      const dayWeight = new Map();
+      for (const r of rows) {
+        const dd = (r.date instanceof Date) ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10);
+        const status = String(r.status || '').toLowerCase();
+        const isPresent = status === 'present' || status === 'completed' || r.loginDateTime || r.inDateTime;
+        if (!isPresent) continue;
+        const weight = status.includes('half') ? 0.5 : 1;
+        dayWeight.set(dd, Math.max(dayWeight.get(dd) || 0, weight));
+      }
+      presentDays = Array.from(dayWeight.values()).reduce((s, v) => s + v, 0);
+    }
+
+    // Approved leave days overlapping the month.
+    let leaveDays = 0;
+    if (await collectionExists(db, COL.leaves)) {
+      const leaves = await db.collection(COL.leaves).find({
+        employeeId: new ObjectId(employeeId),
+        status: { $in: ['approved', 'Approved', 'APPROVED'] },
+      }).toArray();
+      const mStart = new Date(y, m - 1, 1), mEnd = new Date(y, m, 0, 23, 59, 59);
+      for (const lv of leaves) {
+        const from = new Date(lv.fromDate || lv.from || lv.startDate);
+        const to = new Date(lv.toDate || lv.to || lv.endDate || from);
+        if (isNaN(from) || isNaN(to)) continue;
+        const s = from < mStart ? mStart : from;
+        const e = to > mEnd ? mEnd : to;
+        if (e < s) continue;
+        const days = Math.floor((e - s) / 86400000) + 1;
+        leaveDays += lv.halfDay ? 0.5 : days;
+      }
+    }
+
+    res.json({
+      ok: true,
+      employee: {
+        _id: emp._id,
+        name: emp.username || emp.empCode || 'Employee',
+        empCode: emp.empCode || '',
+        designation: emp.designation || '',
+        department: emp.department || '',
+        email: emp.email || '',
+        phone: emp.phone != null ? String(emp.phone) : '',
+        salary: Number(emp.salary) || 0,
+        joiningDate: emp.createdAt || null,
+        bankName: emp.bankName || '',
+        accountNumber: emp.accountNumber != null ? String(emp.accountNumber) : '',
+        ifsc: emp.ifsc || emp.ifscCode || '',
+        pan: emp.pan || '',
+        uan: emp.uan || '',
+      },
+      daysInMonth,
+      presentDays,
+      leaveDays,
+    });
+  } catch (err) {
+    console.error('[erp payroll prefill] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load payroll data' });
+  }
+});
+
+// Save a generated salary slip (snapshot). Returns the stored record with a slip number.
+router.post('/payslips', async (req, res) => {
+  const b = req.body || {};
+  const employeeId = String(b.employeeId || '');
+  const month = Number(b.month);
+  const year = Number(b.year);
+  if (!ObjectId.isValid(employeeId)) return res.status(400).json({ ok: false, error: 'Invalid employee' });
+  if (!month || !year) return res.status(400).json({ ok: false, error: 'month and year required' });
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const coll = db.collection(COL.payslips);
+    const num = `PS-${year}${String(month).padStart(2, '0')}-${String(Date.now()).slice(-5)}`;
+    const toRows = (arr) => (Array.isArray(arr) ? arr : [])
+      .map((x) => ({ label: String(x.label || '').trim(), amount: Number(x.amount) || 0 }))
+      .filter((x) => x.label);
+    const earnings = toRows(b.earnings);
+    const deductions = toRows(b.deductions);
+    const grossEarnings = earnings.reduce((s, x) => s + x.amount, 0);
+    const totalDeductions = deductions.reduce((s, x) => s + x.amount, 0);
+    const doc = {
+      slipNo: num,
+      employeeId: new ObjectId(employeeId),
+      employeeName: String(b.employeeName || '').trim(),
+      empCode: String(b.empCode || '').trim(),
+      designation: String(b.designation || '').trim(),
+      department: String(b.department || '').trim(),
+      month, year,
+      workingDays: Number(b.workingDays) || 0,
+      paidDays: Number(b.paidDays) || 0,
+      lopDays: Number(b.lopDays) || 0,
+      earnings, deductions,
+      grossEarnings: +grossEarnings.toFixed(2),
+      totalDeductions: +totalDeductions.toFixed(2),
+      netPay: +(grossEarnings - totalDeductions).toFixed(2),
+      bank: { name: String(b.bankName || ''), account: String(b.accountNumber || ''), ifsc: String(b.ifsc || ''), pan: String(b.pan || ''), uan: String(b.uan || '') },
+      note: String(b.note || '').trim(),
+      createdAt: now,
+    };
+    const r = await coll.insertOne(doc);
+    res.status(201).json({ ok: true, row: clean({ _id: r.insertedId, ...doc }) });
+  } catch (err) {
+    console.error('[erp payslip save] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save salary slip' });
+  }
+});
+
+// List saved salary slips (newest first). Optional ?employeeId=&month=&year= filters.
+router.get('/payslips', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.payslips))) return res.json({ ok: true, rows: [] });
+    const q = {};
+    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) q.employeeId = new ObjectId(String(req.query.employeeId));
+    if (req.query.month) q.month = Number(req.query.month);
+    if (req.query.year) q.year = Number(req.query.year);
+    const rows = await db.collection(COL.payslips).find(q).sort({ createdAt: -1 }).limit(200).toArray();
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[erp payslips list] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load salary slips' });
+  }
+});
+
+// Delete a saved salary slip.
+router.delete('/payslips/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.payslips).deleteOne({ _id: new ObjectId(id) });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp payslip delete] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete salary slip' });
   }
 });
 

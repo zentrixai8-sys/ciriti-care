@@ -1,16 +1,16 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { BrandLogo } from '../BrandLogo';
-import { erpApi, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse } from './erpApi';
+import { erpApi, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse, type EmployeeOption } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
 import { QuotationPage } from './QuotationPage';
@@ -25,10 +25,13 @@ import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
 import { SalesPage } from './SalesPage';
 import { GpsTrackingPage } from './GpsTrackingPage';
+import { TargetsPage } from './TargetsPage';
+import { SettingsPage } from './SettingsPage';
+import { useChartStyle, type ChartStyle } from './chartPrefs';
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'profile';
+type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -47,6 +50,7 @@ const ADMIN_NAV: NavSection[] = [
           { key: 'directory', label: 'Employee Directory', icon: Users },
           { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
           { key: 'leaves', label: 'Leaves', icon: CalendarRange },
+          { key: 'salary', label: 'Salary Slips', icon: Wallet },
         ],
       },
   ] },
@@ -57,6 +61,7 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'customers', label: 'Customers', icon: Building2 },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
+      { key: 'targets', label: 'Targets', icon: Target },
       { key: 'billing', label: 'Billing', icon: Receipt },
       { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
       { key: 'followup', label: 'Follow-up', icon: Navigation },
@@ -77,6 +82,7 @@ const EMPLOYEE_NAV: NavSection[] = [
     title: 'My work',
     items: [
       { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+      { key: 'targets', label: 'My Targets', icon: Target },
       { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
       { key: 'gps', label: 'GPS Tracking', icon: MapPin },
     ],
@@ -108,6 +114,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   product: 'Products',
   followup: 'Sales Follow-up',
   gps: 'GPS Tracking',
+  targets: 'Sales Targets',
   profile: 'My Profile',
 };
 
@@ -123,6 +130,7 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   so: 'Sales orders and their fulfilment status.',
   followup: 'Morning / evening customer follow-ups, GPS-tracked.',
   gps: 'Real-time GPS pings & Excel upload, mapped by route.',
+  targets: 'Set daily, weekly, monthly or yearly targets — tracked live from orders.',
   hr: 'Employees, attendance and leaves.',
   attendance: 'Check in and check out, and see your history.',
   leaves: 'Apply for leave and track your requests.',
@@ -771,6 +779,237 @@ const DASHBOARD_MACHINES = [
   { name: 'L108', image: '/products/cutouts/l108_turbine_icu_ventilator_real.webp' },
 ];
 
+// ── Dashboard donut grid (placeholder/demo data, theme-matched + animated) ──
+// Premium dark KPI tiles — a single brand-yellow gradient ring glowing on charcoal.
+
+// Glossy 3D exploded-pie palette (teal · deep-teal · steel · slate): [light, mid, dark].
+const PIE_SEGS = [
+  ['#6fd0c2', '#2a9d8f', '#157a6e'],
+  ['#3f918c', '#136e69', '#0a4542'],
+  ['#8bb0c2', '#5f8aa1', '#3f6478'],
+  ['#c7ced5', '#9aa3ad', '#727b85'],
+];
+
+// Tilted (elliptical) 3D pie — viewed at an angle like a real pie chart, with
+// extruded side walls visible at the front. RX/RY give the perspective squash.
+const RX = 32, RY = 20, DEPTH = 8;
+const ellipsePt = (cx: number, cy: number, a: number) => ({ x: cx + RX * Math.cos(a), y: cy + RY * Math.sin(a) });
+const topWedge = (cx: number, cy: number, a0: number, a1: number) => {
+  const p0 = ellipsePt(cx, cy, a0), p1 = ellipsePt(cx, cy, a1);
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M${cx.toFixed(2)} ${cy.toFixed(2)} L${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A${RX} ${RY} 0 ${large} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} Z`;
+};
+const outerWall = (cx: number, cy: number, a0: number, a1: number) => {
+  const p0 = ellipsePt(cx, cy, a0), p1 = ellipsePt(cx, cy, a1);
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A${RX} ${RY} 0 ${large} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} L${p1.x.toFixed(2)} ${(p1.y + DEPTH).toFixed(2)} A${RX} ${RY} 0 ${large} 0 ${p0.x.toFixed(2)} ${(p0.y + DEPTH).toFixed(2)} Z`;
+};
+const radialWall = (cx: number, cy: number, a: number) => {
+  const p = ellipsePt(cx, cy, a);
+  return `M${cx.toFixed(2)} ${cy.toFixed(2)} L${p.x.toFixed(2)} ${p.y.toFixed(2)} L${p.x.toFixed(2)} ${(p.y + DEPTH).toFixed(2)} L${cx.toFixed(2)} ${(cy + DEPTH).toFixed(2)} Z`;
+};
+
+const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
+  const reduceMotion = useReducedMotion();
+  const uid = useId().replace(/:/g, '');
+  const total = segments.reduce((s, v) => s + v, 0) || 1;
+  const cx = 50, cy = 32, explode = 3;
+  let ang = -Math.PI / 2; // start at 12 o'clock
+  const slices = segments.map((v, i) => {
+    const frac = v / total;
+    const a0 = ang, a1 = ang + frac * Math.PI * 2;
+    ang = a1;
+    const mid = (a0 + a1) / 2;
+    return { i, a0, a1, mid, ecx: cx + Math.cos(mid) * explode, ecy: cy + Math.sin(mid) * explode * 0.6 };
+  });
+  // Draw side walls back-to-front (lowest bisector first) so the front rim wins.
+  const byDepth = [...slices].sort((a, b) => Math.sin(a.mid) - Math.sin(b.mid));
+  const nonZero = segments.filter((v) => v > 0).length;
+  const soleIdx = Math.max(0, segments.findIndex((v) => v > 0));
+  const defs = (
+    <defs>
+      {PIE_SEGS.map((c, i) => (
+        <linearGradient key={i} id={`pf-${uid}-${i}`} x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0%" stopColor={c[0]} />
+          <stop offset="55%" stopColor={c[1]} />
+          <stop offset="100%" stopColor={c[2]} />
+        </linearGradient>
+      ))}
+    </defs>
+  );
+  // A single 100% slice would be a degenerate full-circle arc — draw a solid 3D disc.
+  if (nonZero <= 1) {
+    return (
+      <motion.svg viewBox="0 0 100 72" className="mx-auto h-[120px] w-full"
+        initial={reduceMotion ? false : { scale: 0.84, opacity: 0, rotate: -8 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        transition={{ duration: 0.6, ease: EASE }} style={{ transformOrigin: '50% 50%' }}>
+        {defs}
+        <ellipse cx="50" cy="63" rx="33" ry="6" fill="rgba(0,0,0,0.13)" />
+        <path d={`M${cx - RX} ${cy} A${RX} ${RY} 0 0 1 ${cx + RX} ${cy} L${cx + RX} ${cy + DEPTH} A${RX} ${RY} 0 0 0 ${cx - RX} ${cy + DEPTH} Z`} fill={PIE_SEGS[soleIdx][2]} />
+        <ellipse cx={cx} cy={cy} rx={RX} ry={RY} fill={`url(#pf-${uid}-${soleIdx})`} stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
+      </motion.svg>
+    );
+  }
+  return (
+    <motion.svg viewBox="0 0 100 72" className="mx-auto h-[120px] w-full"
+      initial={reduceMotion ? false : { scale: 0.84, opacity: 0, rotate: -8 }}
+      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+      transition={{ duration: 0.6, ease: EASE }}
+      style={{ transformOrigin: '50% 50%' }}>
+      {defs}
+      {/* soft ground shadow */}
+      <ellipse cx="50" cy="63" rx="33" ry="6" fill="rgba(0,0,0,0.13)" />
+      {/* extruded 3D side walls */}
+      {byDepth.map((s) => (
+        <g key={`w${s.i}`}>
+          <path d={radialWall(s.ecx, s.ecy, s.a0)} fill={PIE_SEGS[s.i][2]} />
+          <path d={radialWall(s.ecx, s.ecy, s.a1)} fill={PIE_SEGS[s.i][2]} />
+          <path d={outerWall(s.ecx, s.ecy, s.a0, s.a1)} fill={PIE_SEGS[s.i][2]} />
+        </g>
+      ))}
+      {/* glossy top faces */}
+      {slices.map((s) => (
+        <path key={`t${s.i}`} d={topWedge(s.ecx, s.ecy, s.a0, s.a1)}
+          fill={`url(#pf-${uid}-${s.i})`} stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" strokeLinejoin="round" />
+      ))}
+    </motion.svg>
+  );
+};
+
+// Flat ring donut (the "normal" style) — rate shown in the centre.
+const FlatDonut: React.FC<{ segments: number[] }> = ({ segments }) => {
+  const reduceMotion = useReducedMotion();
+  const total = segments.reduce((s, v) => s + v, 0) || 1;
+  const hero = Math.round((segments[0] / total) * 100);
+  const r = 15.9155, gap = 0.016;
+  let start = 0;
+  return (
+    <div className="relative mx-auto h-[116px] w-[116px]">
+      <svg viewBox="0 0 42 42" className="h-[116px] w-[116px] -rotate-90">
+        <circle cx="21" cy="21" r={r} fill="transparent" stroke="#eef1f3" strokeWidth="5" />
+        {segments.map((v, i) => {
+          const frac = v / total;
+          const len = Math.max(frac - gap, 0.001);
+          const off = start;
+          start += frac;
+          return (
+            <motion.circle key={i} cx="21" cy="21" r={r} fill="transparent" stroke={PIE_SEGS[i % 4][1]} strokeWidth="5" strokeLinecap="round"
+              initial={reduceMotion ? { pathLength: len, pathOffset: off } : { pathLength: 0, pathOffset: off }}
+              animate={{ pathLength: len, pathOffset: off }} transition={{ duration: 0.8, ease: EASE, delay: 0.12 + i * 0.08 }} />
+          );
+        })}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[22px] font-bold tabular-nums text-slate-800">{hero}%</span>
+        <span className="text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-400">rate</span>
+      </div>
+    </div>
+  );
+};
+
+// Flat 2D pie (filled wedges, white separators).
+const FlatPie: React.FC<{ segments: number[] }> = ({ segments }) => {
+  const reduceMotion = useReducedMotion();
+  const total = segments.reduce((s, v) => s + v, 0) || 1;
+  const cx = 50, cy = 50, r = 42;
+  const nonZero = segments.filter((v) => v > 0).length;
+  const soleIdx = Math.max(0, segments.findIndex((v) => v > 0));
+  const wedge = (a0: number, a1: number) => {
+    const p0 = { x: cx + r * Math.cos(a0), y: cy + r * Math.sin(a0) };
+    const p1 = { x: cx + r * Math.cos(a1), y: cy + r * Math.sin(a1) };
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${cx} ${cy} L${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A${r} ${r} 0 ${large} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} Z`;
+  };
+  let ang = -Math.PI / 2;
+  const slices = segments.map((v, i) => { const frac = v / total; const a0 = ang, a1 = ang + frac * Math.PI * 2; ang = a1; return { i, a0, a1 }; });
+  return (
+    <motion.svg viewBox="0 0 100 100" className="mx-auto h-[116px] w-[116px]"
+      initial={reduceMotion ? false : { scale: 0.85, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }}
+      transition={{ duration: 0.5, ease: EASE }} style={{ transformOrigin: '50% 50%' }}>
+      {nonZero <= 1
+        ? <circle cx={cx} cy={cy} r={r} fill={PIE_SEGS[soleIdx][1]} />
+        : slices.map((s) => <path key={s.i} d={wedge(s.a0, s.a1)} fill={PIE_SEGS[s.i % 4][1]} stroke="#fff" strokeWidth="1.3" strokeLinejoin="round" />)}
+    </motion.svg>
+  );
+};
+
+// Renders the active chart style for a tile.
+const TileChart: React.FC<{ segments: number[]; style: ChartStyle }> = ({ segments, style }) =>
+  style === 'donut' ? <FlatDonut segments={segments} />
+    : style === 'pie' ? <FlatPie segments={segments} />
+      : <Pie3D segments={segments} />;
+
+type DonutTile = { label: string; segments: number[]; parts: string[]; icon: React.ComponentType<{ className?: string }>; delta: number; dataKey?: string };
+const DASHBOARD_DONUTS: DonutTile[] = [
+  { label: 'Attendance',     icon: CalendarCheck, delta: 4,  dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'],        segments: [58, 22, 8, 12] },
+  { label: 'Sales',          icon: ShoppingCart,  delta: 8,  dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'],            segments: [62, 20, 9, 9] },
+  { label: 'Sale Order',     icon: FileText,      delta: 3,  dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'],  segments: [55, 24, 11, 10] },
+  { label: 'Delivery',       icon: Truck,         delta: 5,  parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'], segments: [60, 23, 7, 10] },
+  { label: 'Service Calls',  icon: Bell,          delta: -2, parts: ['Resolved', 'Open', 'Escalated', 'Pending'],      segments: [65, 18, 8, 9] },
+  { label: 'Workshop Calls', icon: Package,       delta: 6,  parts: ['Completed', 'Active', 'Waiting', 'Hold'],        segments: [57, 21, 10, 12] },
+  { label: 'Amc Status',     icon: ShieldCheck,   delta: 2,  parts: ['Active', 'Due', 'Expired', 'Lapsed'],            segments: [63, 19, 9, 9] },
+  { label: 'Bill To Make',   icon: Receipt,       delta: -1, dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'],         segments: [59, 22, 8, 11] },
+];
+
+const DashboardDonutGrid: React.FC = () => {
+  const chartStyle = useChartStyle();
+  const [live, setLive] = useState<Record<string, { parts: string[]; segments: number[] }>>({});
+  useEffect(() => { erpApi.kpiBreakdowns().then((r) => setLive(r.breakdowns || {})).catch(() => {}); }, []);
+  return (
+  <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {DASHBOARD_DONUTS.map((tile) => {
+      const { label, icon: Icon, delta, dataKey } = tile;
+      // Use real data where the backend returned a non-empty breakdown; else placeholder.
+      const real = dataKey ? live[dataKey] : undefined;
+      const isLive = !!real && real.segments.reduce((s, v) => s + v, 0) > 0;
+      const segments = isLive ? real!.segments : tile.segments;
+      const parts = isLive ? real!.parts : tile.parts;
+      const up = delta >= 0;
+      const total = segments.reduce((s, v) => s + v, 0) || 1;
+      const pcts = segments.map((v) => Math.round((v / total) * 100));
+      return (
+        <motion.div
+          key={label}
+          variants={item}
+          whileHover={{ y: -6 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="group relative flex flex-col overflow-hidden rounded-[1.6rem] bg-gradient-to-b from-white to-[#f3f6f6] p-4 shadow-[0_10px_28px_-14px_rgba(15,78,74,0.35)] ring-1 ring-black/[0.045] transition-all duration-300 hover:shadow-[0_24px_48px_-18px_rgba(15,78,74,0.45)] hover:ring-[#2a9d8f]/45"
+        >
+          {/* top sheen */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
+          {/* soft accent glow on hover */}
+          <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#2a9d8f]/0 blur-2xl transition-colors duration-300 group-hover:bg-[#2a9d8f]/25" />
+          <div className="relative flex items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.7rem] bg-gradient-to-br from-[#2a9d8f] to-[#136e69] text-white shadow-md ring-1 ring-white/20 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-slate-700 transition-colors group-hover:text-[#0f4c4a]">{label}</span>
+            {isLive && <span className="relative flex h-1.5 w-1.5 shrink-0" title="Live data"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" /></span>}
+            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ${up ? 'bg-[#2a9d8f]/15 text-[#157a6e] ring-[#2a9d8f]/30' : 'bg-slate-100 text-slate-500 ring-slate-200'}`}>
+              <ArrowUpRight className={`h-3 w-3 ${up ? '' : 'rotate-90'}`} />{Math.abs(delta)}%
+            </span>
+          </div>
+          <div className="relative mt-1">
+            <TileChart segments={segments} style={chartStyle} />
+          </div>
+          {/* per-segment legend with percentages */}
+          <div className="relative mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+            {parts.map((pLabel, i) => (
+              <div key={pLabel} className="flex items-center gap-1.5 text-[10px]">
+                <span className="h-2 w-2 shrink-0 rounded-[3px] shadow-sm" style={{ backgroundColor: PIE_SEGS[i][1] }} />
+                <span className="min-w-0 flex-1 truncate text-slate-500">{pLabel}</span>
+                <span className="shrink-0 font-bold tabular-nums text-slate-800">{pcts[i]}%</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      );
+    })}
+  </motion.div>
+  );
+};
+
 const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = ({ user, onGo }) => {
   const [machineIndex, setMachineIndex] = useState(0);
   const reduceMotion = useReducedMotion();
@@ -986,23 +1225,10 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
 
       {/* ───────── Desktop / tablet dashboard (greeting lives in the topbar) ───────── */}
       <motion.div variants={container} initial="hidden" animate="show" className="hidden space-y-6 lg:block">
-        {/* KPI band: record mix pills + oversized numbers */}
-        <motion.div variants={item} className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div className="min-w-[320px] max-w-5xl flex-1">
-            <MixBar items={[
-              { label: 'Enquiries', value: enq },
-              { label: 'Quotations', value: quo },
-              { label: 'Sales orders', value: so },
-              { label: 'Purchase orders', value: po },
-            ]} />
-          </div>
-          <div className="flex items-end gap-8 xl:gap-10">
-            <BigStat value={counts ? counts.customers : null} label="Customers" icon={Users} />
-            <BigStat value={counts ? counts.products : null} label="Products" icon={Package} />
-            <BigStat value={counts ? enq + quo + so + po : null} label="Transactions" icon={Layers} />
-          </div>
+        {/* Donut overview grid */}
+        <motion.div variants={item}>
+          <DashboardDonutGrid />
         </motion.div>
-
         {error && (
           <motion.p variants={item} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</motion.p>
         )}
@@ -1255,6 +1481,48 @@ const QUOTATION_COLUMNS: Column[] = [
   { key: 'status', label: 'Status', render: (v) => <StatusPill value={v} /> },
 ];
 
+// Employees list, fetched once and shared across all order rows.
+let employeesCache: Promise<EmployeeOption[]> | null = null;
+function useEmployeesOnce(): EmployeeOption[] {
+  const [emps, setEmps] = useState<EmployeeOption[]>([]);
+  useEffect(() => {
+    if (!employeesCache) employeesCache = erpApi.employees().then((r) => r.rows || []).catch(() => []);
+    let alive = true;
+    employeesCache.then((rows) => { if (alive) setEmps(rows); });
+    return () => { alive = false; };
+  }, []);
+  return emps;
+}
+
+// Inline "assign salesperson" dropdown for a sales order — drives per-employee targets.
+const SalesPersonCell: React.FC<{ row: Record<string, unknown> }> = ({ row }) => {
+  const employees = useEmployeesOnce();
+  const id = String(row._id || '');
+  const [val, setVal] = useState<string>(String(row.salesPersonId || ''));
+  const [saving, setSaving] = useState(false);
+  const onChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const employeeId = e.target.value;
+    const prev = val;
+    setVal(employeeId); setSaving(true);
+    try {
+      const name = employees.find((em) => em._id === employeeId)?.name;
+      await erpApi.assignOrderSalesperson(id, employeeId || null, name);
+    } catch {
+      setVal(prev);
+    } finally { setSaving(false); }
+  };
+  return (
+    <div className="flex items-center gap-1.5">
+      <select value={val} onChange={onChange} disabled={saving}
+        className={`max-w-[150px] rounded-lg border px-2 py-1 text-xs outline-none focus:border-[#2b2b2b] ${val ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-400'}`}>
+        <option value="">Unassigned</option>
+        {employees.map((e) => <option key={e._id} value={e._id}>{e.name}</option>)}
+      </select>
+      {saving && <Loader2 className="h-3 w-3 animate-spin text-slate-400" />}
+    </div>
+  );
+};
+
 const SO_COLUMNS: Column[] = [
   { key: 'orderNumber', label: 'Order No', mono: true },
   { key: 'shippingAddress.name', label: 'Customer', render: (v, r) => (
@@ -1264,6 +1532,7 @@ const SO_COLUMNS: Column[] = [
     </div>
   ) },
   { key: 'totalPrice', label: 'Amount', align: 'right', render: (v) => fmtMoney(v) },
+  { key: 'salesPersonId', label: 'Salesperson', render: (_v, r) => <SalesPersonCell row={r} /> },
   { key: 'paymentMethod', label: 'Payment', render: (v) => (v ? <span className="capitalize">{String(v)}</span> : <span className="text-slate-300">—</span>) },
   { key: 'orderDate', label: 'Date', render: (v) => fmtDate(v) },
   { key: 'status', label: 'Status', render: (v) => <StatusPill value={v} /> },
@@ -1655,6 +1924,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
+                {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}
                 {page === 'profile' && (
                   <MyProfilePage user={profile} isEmployee={isEmployee} avatar={<Avatar sizes="h-28 w-28" text="text-4xl" ring="ring-4 ring-white/15" />}
                     uploading={uploading} uploadErr={uploadErr} onChangePhoto={() => fileRef.current?.click()} onGoHr={isEmployee ? undefined : () => go('hr')} />

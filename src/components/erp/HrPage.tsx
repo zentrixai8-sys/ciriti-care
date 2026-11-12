@@ -3,8 +3,9 @@ import type { ErpUser } from './erpApi';
 import { EmployeePage } from './EmployeePage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
+import { SalarySlipPage } from './SalarySlipPage';
 
-export type HrTab = 'directory' | 'attendance' | 'leaves';
+export type HrTab = 'directory' | 'attendance' | 'leaves' | 'salary';
 
 // HR navigation is provided by the sidebar submenu.
 export const HrPage: React.FC<{ user: ErpUser; tab?: HrTab; onTabChange?: (t: HrTab) => void }> = ({ user, tab = 'directory' }) => {
@@ -13,6 +14,7 @@ export const HrPage: React.FC<{ user: ErpUser; tab?: HrTab; onTabChange?: (t: Hr
       {tab === 'directory' && <EmployeePage />}
       {tab === 'attendance' && <AttendancePage user={user} admin />}
       {tab === 'leaves' && <LeavePage user={user} admin />}
+      {tab === 'salary' && <SalarySlipPage />}
     </div>
   );
 };

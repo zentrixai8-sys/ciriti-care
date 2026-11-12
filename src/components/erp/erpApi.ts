@@ -125,7 +125,7 @@ export interface QuotationQuery {
 }
 
 export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
-export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string }
+export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string }
 export interface ProductOption { _id: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number }
 
 export interface NewQuotation {
@@ -351,6 +351,85 @@ export interface CustomerDeleteResponse {
   hint?: string;
 }
 
+export type TargetPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type TargetMetric = 'amount' | 'clients';
+
+export interface Target {
+  _id: string;
+  period: TargetPeriod;
+  metric: TargetMetric;
+  target: number;
+  note?: string;
+  /** Assigned employee's id; null = company-wide (visible to everyone). */
+  employeeId?: string | null;
+  employeeName?: string;
+  /** Live value computed from real orders for the current window. */
+  actual: number;
+  /** Progress percentage (actual / target). */
+  pct: number;
+  periodStart?: string;
+  periodEnd?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface TargetListResponse {
+  ok: boolean;
+  rows: Target[];
+  error?: string;
+}
+
+export interface PayrollEmployee {
+  _id: string;
+  name: string;
+  empCode?: string;
+  designation?: string;
+  department?: string;
+  email?: string;
+  phone?: string;
+  salary: number;
+  joiningDate?: string | null;
+  bankName?: string;
+  accountNumber?: string;
+  ifsc?: string;
+  pan?: string;
+  uan?: string;
+}
+
+export interface PayrollPrefill {
+  ok: boolean;
+  employee: PayrollEmployee;
+  daysInMonth: number;
+  presentDays: number;
+  leaveDays: number;
+  error?: string;
+}
+
+export interface PayLine { label: string; amount: number }
+
+export interface Payslip {
+  _id: string;
+  slipNo: string;
+  employeeId: string;
+  employeeName: string;
+  empCode?: string;
+  designation?: string;
+  department?: string;
+  month: number;
+  year: number;
+  workingDays: number;
+  paidDays: number;
+  lopDays: number;
+  earnings: PayLine[];
+  deductions: PayLine[];
+  grossEarnings: number;
+  totalDeductions: number;
+  netPay: number;
+  bank?: { name?: string; account?: string; ifsc?: string; pan?: string; uan?: string };
+  note?: string;
+  createdAt?: string;
+}
+
 export async function updateAccountPhoto(email: string, profilePicture: string): Promise<{ ok: boolean; user?: ErpUser; error?: string }> {
   const res = await fetch(`${API_URL}/api/account/photo`, {
     method: 'PATCH',
@@ -366,6 +445,8 @@ export const erpApi = {
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
+  // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).
+  kpiBreakdowns: () => getJson<{ ok: boolean; breakdowns: Record<string, { parts: string[]; segments: number[] }> }>('/kpi-breakdowns'),
   enquiries: () => getJson<ListResponse>('/enquiries'),
   updateEnquiry: (id: string, data: EnquiryUpdate) => patchJson<UpdateResponse>(`/enquiries/${id}`, data),
   quotations: (params: QuotationQuery = {}) => {
@@ -578,6 +659,9 @@ export const erpApi = {
     postJson<{ ok: boolean }>(`/sales-visits/${id}/track`, data),
   purchaseOrders: () => getJson<ListResponse>('/purchase-orders'),
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
+  // Tag a sales order with the responsible salesperson (drives per-employee targets).
+  assignOrderSalesperson: (id: string, employeeId: string | null, employeeName?: string) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/sales-orders/${id}/salesperson`, { employeeId, employeeName }),
   products: () => getJson<ListResponse>('/products'),
   parts: () => getJson<ListResponse>('/parts'),
   createPart: (data: { partName: string; productId?: string; companyId?: string; price?: number; gst?: number; totalPrice?: number; description?: string; imageUrl?: string; status?: string }) =>
@@ -605,6 +689,32 @@ export const erpApi = {
     postJson<{ ok: boolean; _id?: string }>('/broadcasts', data),
   dismissBroadcast: (id: string) =>
     patchJson<{ ok: boolean; message?: string }>(`/broadcasts/${id}`, {}),
+  // ── Sales targets (admin-set; actual computed live from orders) ──
+  // Pass employeeId to get that employee's own + company-wide targets.
+  targets: (employeeId?: string) => getJson<TargetListResponse>(`/targets${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  saveTarget: (data: { period: TargetPeriod; metric: TargetMetric; target: number; note?: string; employeeId?: string | null; employeeName?: string }) =>
+    postJson<{ ok: boolean; row: Target }>('/targets', data),
+  updateTarget: (id: string, data: { target?: number; note?: string }) =>
+    patchJson<{ ok: boolean; row: Target }>(`/targets/${id}`, data),
+  deleteTarget: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/targets/${id}`),
+  // ── Payroll / salary slips ──
+  payrollPrefill: (employeeId: string, month: number, year: number) =>
+    getJson<PayrollPrefill>(`/payroll/prefill?employeeId=${encodeURIComponent(employeeId)}&month=${month}&year=${year}`),
+  payslips: (params: { employeeId?: string; month?: number; year?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.employeeId) qs.set('employeeId', params.employeeId);
+    if (params.month) qs.set('month', String(params.month));
+    if (params.year) qs.set('year', String(params.year));
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return getJson<{ ok: boolean; rows: Payslip[] }>(`/payslips${suffix}`);
+  },
+  savePayslip: (data: {
+    employeeId: string; employeeName: string; empCode?: string; designation?: string; department?: string;
+    month: number; year: number; workingDays: number; paidDays: number; lopDays: number;
+    earnings: PayLine[]; deductions: PayLine[];
+    bankName?: string; accountNumber?: string; ifsc?: string; pan?: string; uan?: string; note?: string;
+  }) => postJson<{ ok: boolean; row: Payslip }>('/payslips', data),
+  deletePayslip: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/payslips/${id}`),
 };
 
 // ── small formatting helpers shared by the pages ──
