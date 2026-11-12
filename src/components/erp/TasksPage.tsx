@@ -1,0 +1,247 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ListChecks, Plus, X, Loader2, RefreshCw, Trash2, CheckCircle2, Clock, Stethoscope,
+  Building2, MapPin, CalendarDays, User, NotebookPen,
+} from 'lucide-react';
+import { erpApi, fmtDate, type ErpUser, type EmployeeOption, type Task, type NewTask } from './erpApi';
+import { CustomSelect } from './CustomSelect';
+
+const EASE = [0.2, 0.8, 0.25, 1] as const;
+const GLASS = 'rounded-[1.75rem] bg-white/70 ring-1 ring-black/[0.05] backdrop-blur-xl';
+const lbl = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500';
+const fld = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b]';
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user, admin = true }) => {
+  const [rows, setRows] = useState<Task[]>([]);
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [busyId, setBusyId] = useState('');
+
+  // assign modal (admin)
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [form, setForm] = useState({ assignedToId: '', doctorName: '', hospital: '', city: '', purpose: '', dueDate: '' });
+  const [saving, setSaving] = useState(false);
+  const [formErr, setFormErr] = useState('');
+
+  // complete modal
+  const [completing, setCompleting] = useState<Task | null>(null);
+  const [remark, setRemark] = useState('');
+  const [requirement, setRequirement] = useState('');
+  const [completeSaving, setCompleteSaving] = useState(false);
+
+  const load = () => {
+    setLoading(true); setError('');
+    (admin ? erpApi.tasks() : erpApi.tasks(user?.id))
+      .then((r) => setRows(r.rows || []))
+      .catch(() => setError('Could not load tasks.'))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [admin, user?.id]);
+  useEffect(() => { if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => {}); }, [admin]);
+
+  const shown = useMemo(() => filter === 'all' ? rows : rows.filter((t) => t.status === filter), [rows, filter]);
+  const stats = useMemo(() => ({
+    total: rows.length,
+    pending: rows.filter((t) => t.status === 'pending').length,
+    completed: rows.filter((t) => t.status === 'completed').length,
+  }), [rows]);
+
+  const openAssign = () => { setForm({ assignedToId: '', doctorName: '', hospital: '', city: '', purpose: '', dueDate: '' }); setFormErr(''); setAssignOpen(true); };
+  const submitAssign = async () => {
+    if (!form.doctorName.trim()) { setFormErr('Enter the doctor / person to meet.'); return; }
+    if (!form.assignedToId) { setFormErr('Select an employee to assign.'); return; }
+    setSaving(true); setFormErr('');
+    try {
+      const assignedToName = employees.find((e) => e._id === form.assignedToId)?.name || '';
+      const payload: NewTask = { ...form, assignedToName, assignedByName: user?.name || 'Admin', dueDate: form.dueDate || undefined };
+      await erpApi.createTask(payload);
+      setAssignOpen(false); load();
+    } catch (e) { setFormErr(e instanceof Error ? e.message : 'Could not assign task.'); }
+    finally { setSaving(false); }
+  };
+
+  const openComplete = (t: Task) => { setCompleting(t); setRemark(t.remark || ''); setRequirement(t.requirement || ''); };
+  const submitComplete = async () => {
+    if (!completing) return;
+    setCompleteSaving(true);
+    try { await erpApi.updateTask(completing._id, { status: 'completed', remark, requirement }); setCompleting(null); load(); }
+    catch { setError('Could not complete task.'); }
+    finally { setCompleteSaving(false); }
+  };
+  const removeTask = async (t: Task) => {
+    if (!window.confirm(`Delete task to meet ${t.doctorName}?`)) return;
+    setBusyId(t._id);
+    try { await erpApi.deleteTask(t._id); load(); } catch { setError('Could not delete.'); } finally { setBusyId(''); }
+  };
+
+  const set = (k: keyof typeof form, v: string) => setForm((p) => ({ ...p, [k]: v }));
+
+  return (
+    <div className="space-y-5">
+      {/* header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-md ring-1 ring-white/10"><ListChecks className="h-5 w-5" /></span>
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-[#1f1f1f]">{admin ? 'One-Time Tasks' : 'My Tasks'}</h2>
+            <p className="text-xs text-slate-500">{admin ? 'Assign a doctor / person to meet, and track completion.' : 'Tasks assigned to you — complete with a remark.'}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={load} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
+          {admin && <button onClick={openAssign} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign task</button>}
+        </div>
+      </div>
+
+      {/* stats */}
+      {rows.length > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { label: 'Total', value: stats.total, icon: ListChecks, tone: 'bg-slate-100 text-slate-600' },
+            { label: 'Pending', value: stats.pending, icon: Clock, tone: 'bg-amber-100 text-amber-700' },
+            { label: 'Completed', value: stats.completed, icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-700' },
+          ].map(({ label, value, icon: Icon, tone }) => (
+            <div key={label} className={`${GLASS} flex items-center gap-3 px-4 py-3`}>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span>
+              <div><p className="text-xl font-bold tabular-nums text-[#1f1f1f]">{value}</p><p className="text-[11px] text-slate-500">{label}</p></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>}
+
+      {/* filter */}
+      {rows.length > 0 && (
+        <div className="flex items-center gap-2">
+          {(['all', 'pending', 'completed'] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors ${filter === f ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{f}</button>
+          ))}
+        </div>
+      )}
+
+      {/* list */}
+      {loading ? (
+        <div className="flex items-center justify-center py-16 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
+      ) : shown.length === 0 ? (
+        <div className={`${GLASS} flex flex-col items-center justify-center gap-2 py-16 text-center`}>
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><ListChecks className="h-6 w-6" /></span>
+          <p className="text-base font-semibold text-slate-800">{admin ? 'No tasks yet' : 'No tasks assigned'}</p>
+          <p className="max-w-sm text-sm text-slate-500">{admin ? 'Assign a task — pick an employee and the doctor they should meet.' : 'Tasks your manager assigns will appear here.'}</p>
+          {admin && <button onClick={openAssign} className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign your first task</button>}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AnimatePresence>
+            {shown.map((t) => {
+              const done = t.status === 'completed';
+              return (
+                <motion.div key={t._id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.35, ease: EASE }}
+                  className={`${GLASS} flex flex-col gap-3 p-4`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2a9d8f] to-[#136e69] text-white shadow-sm"><Stethoscope className="h-4.5 w-4.5" /></span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-800">Meet {t.doctorName}</p>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                          {t.hospital && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" />{t.hospital}</span>}
+                          {t.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{t.city}</span>}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                      {done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}{t.status}
+                    </span>
+                  </div>
+
+                  {t.purpose && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{t.purpose}</p>}
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                    {admin && t.assignedToName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {t.assignedToName}</span>}
+                    {!admin && t.assignedByName && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> by {t.assignedByName}</span>}
+                    {t.dueDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> Due {fmtDate(t.dueDate)}</span>}
+                  </div>
+
+                  {done && (t.remark || t.requirement) && (
+                    <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-xs">
+                      {t.remark && <p><span className="font-semibold text-emerald-800">Remark:</span> <span className="text-slate-600">{t.remark}</span></p>}
+                      {t.requirement && <p><span className="font-semibold text-emerald-800">Requirement:</span> <span className="text-slate-600">{t.requirement}</span></p>}
+                      {t.completedAt && <p className="text-[10px] text-slate-400">Completed {fmtDate(t.completedAt)}</p>}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    {!done && <button onClick={() => openComplete(t)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"><NotebookPen className="h-3.5 w-3.5" /> Complete</button>}
+                    {admin && <button onClick={() => removeTask(t)} disabled={busyId === t._id} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200 transition hover:text-rose-600 disabled:opacity-50">{busyId === t._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Delete</button>}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* Assign modal */}
+      <AnimatePresence>
+        {assignOpen && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !saving && setAssignOpen(false)}>
+            <motion.div initial={{ y: 30, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}
+              onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white p-6 shadow-2xl sm:rounded-[1.75rem]">
+              <div className="flex items-center justify-between"><h3 className="text-lg font-semibold text-[#1f1f1f]">Assign task</h3><button onClick={() => !saving && setAssignOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+
+              <label className={`${lbl} mt-5`}>Assign to</label>
+              <CustomSelect value={form.assignedToId} onChange={(v) => set('assignedToId', v)} placeholder="Select employee"
+                options={employees.map((e) => ({ value: e._id, label: e.empCode ? `${e.name} · ${e.empCode}` : e.name }))} />
+
+              <label className={`${lbl} mt-4`}>Doctor / person to meet *</label>
+              <input value={form.doctorName} onChange={(e) => set('doctorName', e.target.value)} placeholder="e.g. Dr. Rajesh Sharma" className={fld} autoFocus />
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div><label className={lbl}>Hospital / clinic</label><input value={form.hospital} onChange={(e) => set('hospital', e.target.value)} placeholder="e.g. Apollo" className={fld} /></div>
+                <div><label className={lbl}>City</label><input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Raipur" className={fld} /></div>
+              </div>
+
+              <label className={`${lbl} mt-4`}>Purpose / notes</label>
+              <textarea value={form.purpose} onChange={(e) => set('purpose', e.target.value)} rows={2} placeholder="What's this visit about?" className={`${fld} resize-none`} />
+
+              <label className={`${lbl} mt-4`}>Due date <span className="font-normal normal-case text-slate-400">(optional)</span></label>
+              <input type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} className={fld} />
+
+              {formErr && <p className="mt-3 text-sm text-red-600">{formErr}</p>}
+              <button onClick={submitAssign} disabled={saving} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-3 text-sm font-semibold text-white shadow-md transition hover:bg-black disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Assign task</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Complete modal */}
+      <AnimatePresence>
+        {completing && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !completeSaving && setCompleting(null)}>
+            <motion.div initial={{ y: 30, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}
+              onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-t-[1.75rem] bg-white p-6 shadow-2xl sm:rounded-[1.75rem]">
+              <div className="flex items-center justify-between"><h3 className="text-lg font-semibold text-[#1f1f1f]">Complete task</h3><button onClick={() => !completeSaving && setCompleting(null)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+              <p className="mt-1 text-sm text-slate-500">Meeting <span className="font-semibold text-slate-700">{completing.doctorName}</span>{completing.hospital ? ` · ${completing.hospital}` : ''}</p>
+
+              <label className={`${lbl} mt-5`}>Remark *</label>
+              <textarea value={remark} onChange={(e) => setRemark(e.target.value)} rows={3} placeholder="How did the meeting go?" className={`${fld} resize-none`} autoFocus />
+
+              <label className={`${lbl} mt-4`}>Requirement / pending</label>
+              <textarea value={requirement} onChange={(e) => setRequirement(e.target.value)} rows={3} placeholder="Anything needed or still pending?" className={`${fld} resize-none`} />
+
+              <button onClick={submitComplete} disabled={completeSaving || !remark.trim()} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-700 disabled:opacity-60">{completeSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Mark completed</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default TasksPage;

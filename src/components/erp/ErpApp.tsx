@@ -5,7 +5,7 @@ import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -27,11 +27,13 @@ import { SalesPage } from './SalesPage';
 import { GpsTrackingPage } from './GpsTrackingPage';
 import { TargetsPage } from './TargetsPage';
 import { SettingsPage } from './SettingsPage';
-import { useChartStyle, type ChartStyle } from './chartPrefs';
+import { NotificationsPage } from './NotificationsPage';
+import { TasksPage } from './TasksPage';
+import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSettings, type ChartStyle } from './chartPrefs';
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'dashboard' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'profile';
+type PageKey = 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -41,6 +43,8 @@ type NavSection = { title?: string; items: NavItem[] };
 
 const ADMIN_NAV: NavSection[] = [
   { items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
+  { items: [{ key: 'tasks', label: 'One-Time Tasks', icon: ListChecks }] },
+  { items: [{ key: 'notices', label: 'Notifications', icon: Bell }] },
   { items: [
       {
         key: 'hr',
@@ -75,12 +79,19 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'parts', label: 'Parts', icon: Layers },
     ],
   },
+  {
+    title: 'System',
+    items: [
+      { key: 'settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ];
 
 const EMPLOYEE_NAV: NavSection[] = [
   {
     title: 'My work',
     items: [
+      { key: 'tasks', label: 'My Tasks', icon: ListChecks },
       { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
       { key: 'targets', label: 'My Targets', icon: Target },
       { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
@@ -98,6 +109,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 
 const PAGE_TITLE: Record<PageKey, string> = {
   dashboard: 'Dashboard',
+  tasks: 'One-Time Tasks',
   enquiry: 'Website Enquiries',
   quotation: 'Quotations',
   billing: 'Billing',
@@ -115,11 +127,14 @@ const PAGE_TITLE: Record<PageKey, string> = {
   followup: 'Sales Follow-up',
   gps: 'GPS Tracking',
   targets: 'Sales Targets',
+  notices: 'Notifications',
+  settings: 'Settings',
   profile: 'My Profile',
 };
 
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   dashboard: 'Overview of everything happening across Criti Care.',
+  tasks: 'Assign doctor visits and track completion with remarks.',
   enquiry: 'Live enquiries submitted through the website.',
   catalog: 'Manage product inventory with images and details.',
   billing: 'Tax invoices, payments and outstanding balances.',
@@ -131,6 +146,8 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   followup: 'Morning / evening customer follow-ups, GPS-tracked.',
   gps: 'Real-time GPS pings & Excel upload, mapped by route.',
   targets: 'Set daily, weekly, monthly or yearly targets — tracked live from orders.',
+  notices: 'Attendance, tasks and edit / delete approvals in one feed.',
+  settings: 'Personalise your dashboard — chart style and more.',
   hr: 'Employees, attendance and leaves.',
   attendance: 'Check in and check out, and see your history.',
   leaves: 'Apply for leave and track your requests.',
@@ -809,7 +826,7 @@ const radialWall = (cx: number, cy: number, a: number) => {
   return `M${cx.toFixed(2)} ${cy.toFixed(2)} L${p.x.toFixed(2)} ${p.y.toFixed(2)} L${p.x.toFixed(2)} ${(p.y + DEPTH).toFixed(2)} L${cx.toFixed(2)} ${(cy + DEPTH).toFixed(2)} Z`;
 };
 
-const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
+const Pie3D: React.FC<{ segments: number[]; palette?: string[][] }> = ({ segments, palette = PIE_SEGS }) => {
   const reduceMotion = useReducedMotion();
   const uid = useId().replace(/:/g, '');
   const total = segments.reduce((s, v) => s + v, 0) || 1;
@@ -828,7 +845,7 @@ const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
   const soleIdx = Math.max(0, segments.findIndex((v) => v > 0));
   const defs = (
     <defs>
-      {PIE_SEGS.map((c, i) => (
+      {palette.map((c, i) => (
         <linearGradient key={i} id={`pf-${uid}-${i}`} x1="0" y1="0" x2="0.4" y2="1">
           <stop offset="0%" stopColor={c[0]} />
           <stop offset="55%" stopColor={c[1]} />
@@ -846,7 +863,7 @@ const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
         transition={{ duration: 0.6, ease: EASE }} style={{ transformOrigin: '50% 50%' }}>
         {defs}
         <ellipse cx="50" cy="63" rx="33" ry="6" fill="rgba(0,0,0,0.13)" />
-        <path d={`M${cx - RX} ${cy} A${RX} ${RY} 0 0 1 ${cx + RX} ${cy} L${cx + RX} ${cy + DEPTH} A${RX} ${RY} 0 0 0 ${cx - RX} ${cy + DEPTH} Z`} fill={PIE_SEGS[soleIdx][2]} />
+        <path d={`M${cx - RX} ${cy} A${RX} ${RY} 0 0 1 ${cx + RX} ${cy} L${cx + RX} ${cy + DEPTH} A${RX} ${RY} 0 0 0 ${cx - RX} ${cy + DEPTH} Z`} fill={palette[soleIdx][2]} />
         <ellipse cx={cx} cy={cy} rx={RX} ry={RY} fill={`url(#pf-${uid}-${soleIdx})`} stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
       </motion.svg>
     );
@@ -863,9 +880,9 @@ const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
       {/* extruded 3D side walls */}
       {byDepth.map((s) => (
         <g key={`w${s.i}`}>
-          <path d={radialWall(s.ecx, s.ecy, s.a0)} fill={PIE_SEGS[s.i][2]} />
-          <path d={radialWall(s.ecx, s.ecy, s.a1)} fill={PIE_SEGS[s.i][2]} />
-          <path d={outerWall(s.ecx, s.ecy, s.a0, s.a1)} fill={PIE_SEGS[s.i][2]} />
+          <path d={radialWall(s.ecx, s.ecy, s.a0)} fill={palette[s.i][2]} />
+          <path d={radialWall(s.ecx, s.ecy, s.a1)} fill={palette[s.i][2]} />
+          <path d={outerWall(s.ecx, s.ecy, s.a0, s.a1)} fill={palette[s.i][2]} />
         </g>
       ))}
       {/* glossy top faces */}
@@ -878,7 +895,7 @@ const Pie3D: React.FC<{ segments: number[] }> = ({ segments }) => {
 };
 
 // Flat ring donut (the "normal" style) — rate shown in the centre.
-const FlatDonut: React.FC<{ segments: number[] }> = ({ segments }) => {
+const FlatDonut: React.FC<{ segments: number[]; palette?: string[][] }> = ({ segments, palette = PIE_SEGS }) => {
   const reduceMotion = useReducedMotion();
   const total = segments.reduce((s, v) => s + v, 0) || 1;
   const hero = Math.round((segments[0] / total) * 100);
@@ -894,7 +911,7 @@ const FlatDonut: React.FC<{ segments: number[] }> = ({ segments }) => {
           const off = start;
           start += frac;
           return (
-            <motion.circle key={i} cx="21" cy="21" r={r} fill="transparent" stroke={PIE_SEGS[i % 4][1]} strokeWidth="5" strokeLinecap="round"
+            <motion.circle key={i} cx="21" cy="21" r={r} fill="transparent" stroke={palette[i % 4][1]} strokeWidth="5" strokeLinecap="round"
               initial={reduceMotion ? { pathLength: len, pathOffset: off } : { pathLength: 0, pathOffset: off }}
               animate={{ pathLength: len, pathOffset: off }} transition={{ duration: 0.8, ease: EASE, delay: 0.12 + i * 0.08 }} />
           );
@@ -909,7 +926,7 @@ const FlatDonut: React.FC<{ segments: number[] }> = ({ segments }) => {
 };
 
 // Flat 2D pie (filled wedges, white separators).
-const FlatPie: React.FC<{ segments: number[] }> = ({ segments }) => {
+const FlatPie: React.FC<{ segments: number[]; palette?: string[][] }> = ({ segments, palette = PIE_SEGS }) => {
   const reduceMotion = useReducedMotion();
   const total = segments.reduce((s, v) => s + v, 0) || 1;
   const cx = 50, cy = 50, r = 42;
@@ -928,17 +945,17 @@ const FlatPie: React.FC<{ segments: number[] }> = ({ segments }) => {
       initial={reduceMotion ? false : { scale: 0.85, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }}
       transition={{ duration: 0.5, ease: EASE }} style={{ transformOrigin: '50% 50%' }}>
       {nonZero <= 1
-        ? <circle cx={cx} cy={cy} r={r} fill={PIE_SEGS[soleIdx][1]} />
-        : slices.map((s) => <path key={s.i} d={wedge(s.a0, s.a1)} fill={PIE_SEGS[s.i % 4][1]} stroke="#fff" strokeWidth="1.3" strokeLinejoin="round" />)}
+        ? <circle cx={cx} cy={cy} r={r} fill={palette[soleIdx][1]} />
+        : slices.map((s) => <path key={s.i} d={wedge(s.a0, s.a1)} fill={palette[s.i % 4][1]} stroke="#fff" strokeWidth="1.3" strokeLinejoin="round" />)}
     </motion.svg>
   );
 };
 
 // Renders the active chart style for a tile.
-const TileChart: React.FC<{ segments: number[]; style: ChartStyle }> = ({ segments, style }) =>
-  style === 'donut' ? <FlatDonut segments={segments} />
-    : style === 'pie' ? <FlatPie segments={segments} />
-      : <Pie3D segments={segments} />;
+const TileChart: React.FC<{ segments: number[]; style: ChartStyle; palette: string[][] }> = ({ segments, style, palette }) =>
+  style === 'donut' ? <FlatDonut segments={segments} palette={palette} />
+    : style === 'pie' ? <FlatPie segments={segments} palette={palette} />
+      : <Pie3D segments={segments} palette={palette} />;
 
 type DonutTile = { label: string; segments: number[]; parts: string[]; icon: React.ComponentType<{ className?: string }>; delta: number; dataKey?: string };
 const DASHBOARD_DONUTS: DonutTile[] = [
@@ -954,6 +971,7 @@ const DASHBOARD_DONUTS: DonutTile[] = [
 
 const DashboardDonutGrid: React.FC = () => {
   const chartStyle = useChartStyle();
+  const palette = usePaletteColors();
   const [live, setLive] = useState<Record<string, { parts: string[]; segments: number[] }>>({});
   useEffect(() => { erpApi.kpiBreakdowns().then((r) => setLive(r.breakdowns || {})).catch(() => {}); }, []);
   return (
@@ -991,13 +1009,13 @@ const DashboardDonutGrid: React.FC = () => {
             </span>
           </div>
           <div className="relative mt-1">
-            <TileChart segments={segments} style={chartStyle} />
+            <TileChart segments={segments} style={chartStyle} palette={palette} />
           </div>
           {/* per-segment legend with percentages */}
           <div className="relative mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
             {parts.map((pLabel, i) => (
               <div key={pLabel} className="flex items-center gap-1.5 text-[10px]">
-                <span className="h-2 w-2 shrink-0 rounded-[3px] shadow-sm" style={{ backgroundColor: PIE_SEGS[i][1] }} />
+                <span className="h-2 w-2 shrink-0 rounded-[3px] shadow-sm" style={{ backgroundColor: palette[i % 4][1] }} />
                 <span className="min-w-0 flex-1 truncate text-slate-500">{pLabel}</span>
                 <span className="shrink-0 font-bold tabular-nums text-slate-800">{pcts[i]}%</span>
               </div>
@@ -1576,6 +1594,10 @@ interface ErpAppProps {
 }
 
 export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) => {
+  useApplyFont();
+  useApplyTheme();
+  // Global appearance is stored in the DB — sync it on load (local cache applies instantly first).
+  useEffect(() => { erpApi.uiSettings().then((r) => applyUiSettings(r.ui)).catch(() => {}); }, []);
   const pushSetup = usePushSetup(user.pushToken);
   const onLogout = async () => {
     try { await disablePush(user.pushToken); } finally { finishLogout(); }
@@ -1925,6 +1947,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}
+                {page === 'tasks' && <TasksPage user={profile} admin={!isEmployee} />}
+                {page === 'notices' && <NotificationsPage />}
+                {page === 'settings' && <SettingsPage />}
                 {page === 'profile' && (
                   <MyProfilePage user={profile} isEmployee={isEmployee} avatar={<Avatar sizes="h-28 w-28" text="text-4xl" ring="ring-4 ring-white/15" />}
                     uploading={uploading} uploadErr={uploadErr} onChangePhoto={() => fileRef.current?.click()} onGoHr={isEmployee ? undefined : () => go('hr')} />

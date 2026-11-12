@@ -5,7 +5,7 @@ import {
   Building2, Search, Plus, Eye, Pencil, Trash2, X, Loader2, Check, RefreshCw, Inbox,
   MapPin, Phone, Mail, Users, CircleCheck, CircleSlash, Download, ChevronLeft, ChevronRight,
 } from 'lucide-react';
-import { erpApi, fmtDate, type Customer } from './erpApi';
+import { erpApi, fmtDate, notifyActivity, type Customer } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -108,7 +108,7 @@ const CustomerFormModal: React.FC<{ initial?: Customer | null; onClose: () => vo
     if (!toText(form.name)) return setErr('Customer name is required');
     setSaving(true);
     try {
-      if (initial) await erpApi.updateCustomer(initial._id, form);
+      if (initial) { await erpApi.updateCustomer(initial._id, form); notifyActivity('edit', 'customer', toText(form.name)); }
       else await erpApi.createCustomer(form);
       onSaved();
       onClose();
@@ -221,7 +221,7 @@ const RemoveCustomerModal: React.FC<{ c: Customer; onClose: () => void; onRemove
     setBusy(true);
     try {
       const res = await erpApi.deleteCustomer(c._id, force);
-      if (res.ok) return onRemoved(c._id);
+      if (res.ok) { notifyActivity('delete', 'customer', c.name || ''); return onRemoved(c._id); }
       if (res.linked) setLinked(res.linked);
       else setErr(res.error || 'Could not remove this customer');
     } catch (ex) {

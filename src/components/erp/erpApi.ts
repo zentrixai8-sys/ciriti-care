@@ -715,7 +715,98 @@ export const erpApi = {
     bankName?: string; accountNumber?: string; ifsc?: string; pan?: string; uan?: string; note?: string;
   }) => postJson<{ ok: boolean; row: Payslip }>('/payslips', data),
   deletePayslip: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/payslips/${id}`),
+  // ── Global UI settings (chart style / theme / font) ──
+  uiSettings: () => getJson<{ ok: boolean; ui: { chartStyle: string; theme: string; font: string } }>('/settings/ui'),
+  saveUiSettings: (ui: { chartStyle: string; theme: string; font: string }) =>
+    patchJson<{ ok: boolean; ui: { chartStyle: string; theme: string; font: string } }>('/settings/ui', { ui }),
+  // ── Attendance settings (auto out-punch) ──
+  attendanceSettings: () => getJson<{ ok: boolean; autoOutPunch: { enabled: boolean; time: string } }>('/settings/attendance'),
+  saveAttendanceSettings: (autoOutPunch: { enabled: boolean; time: string }) =>
+    patchJson<{ ok: boolean; autoOutPunch: { enabled: boolean; time: string } }>('/settings/attendance', { autoOutPunch }),
+  // ── Notification settings (which categories are sent) ──
+  notificationSettings: () => getJson<{ ok: boolean; notifications: Record<string, boolean> }>('/settings/notifications'),
+  saveNotificationSettings: (notifications: Record<string, boolean>) =>
+    patchJson<{ ok: boolean; notifications: Record<string, boolean> }>('/settings/notifications', { notifications }),
+  // ── Notification feed (attendance, tasks, edit/delete approvals) ──
+  notices: (status?: string) => getJson<NoticeListResponse>(`/notices${status ? `?status=${status}` : ''}`),
+  createNotice: (data: NewNotice) => postJson<{ ok: boolean; row?: Notice; skipped?: boolean }>('/notices', data),
+  updateNotice: (id: string, status: string) => patchJson<{ ok: boolean }>(`/notices/${id}`, { status }),
+  markAllNotices: () => postJson<{ ok: boolean; updated?: number }>('/notices/read-all', {}),
+  // ── One-time tasks ──
+  tasks: (employeeId?: string) => getJson<{ ok: boolean; rows: Task[] }>(`/tasks${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  createTask: (data: NewTask) => postJson<{ ok: boolean; row: Task }>('/tasks', data),
+  updateTask: (id: string, data: Partial<NewTask> & { status?: string; remark?: string; requirement?: string }) =>
+    patchJson<{ ok: boolean; row: Task }>(`/tasks/${id}`, data),
+  deleteTask: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/tasks/${id}`),
 };
+
+export interface Task {
+  _id: string;
+  doctorName: string;
+  hospital?: string;
+  city?: string;
+  purpose?: string;
+  dueDate?: string | null;
+  assignedToId: string;
+  assignedToName?: string;
+  assignedByName?: string;
+  status: 'pending' | 'completed';
+  remark?: string;
+  requirement?: string;
+  completedAt?: string | null;
+  createdAt?: string;
+}
+export interface NewTask {
+  doctorName: string;
+  hospital?: string;
+  city?: string;
+  purpose?: string;
+  dueDate?: string;
+  assignedToId: string;
+  assignedToName?: string;
+  assignedByName?: string;
+}
+
+export interface Notice {
+  _id: string;
+  category: string;
+  title: string;
+  body?: string;
+  actorName?: string;
+  actorRole?: string;
+  entity?: string;
+  requiresApproval?: boolean;
+  status: 'pending' | 'unread' | 'read' | 'approved' | 'rejected' | 'dismissed';
+  createdAt?: string;
+}
+export interface NoticeListResponse {
+  ok: boolean;
+  rows: Notice[];
+  counts: { pending: number; unread: number };
+  error?: string;
+}
+export interface NewNotice {
+  category: string;
+  title: string;
+  body?: string;
+  actorName?: string;
+  actorRole?: string;
+  entity?: string;
+  requiresApproval?: boolean;
+}
+
+// Fire-and-forget: record a user edit/delete so the admin gets an approval notice.
+// Reads the logged-in user from local storage for the actor name/role.
+export function notifyActivity(action: 'edit' | 'delete', entity: string, name: string): void {
+  let actorName = 'A user'; let actorRole = '';
+  try {
+    const u = JSON.parse(localStorage.getItem('criticare.user') || 'null') as ErpUser | null;
+    if (u) { actorName = u.name || u.email || actorName; actorRole = u.role || ''; }
+  } catch { /* ignore */ }
+  const category = action === 'edit' ? 'editApproval' : 'deleteApproval';
+  const title = `${actorName} ${action === 'edit' ? 'edited' : 'deleted'} ${entity}`;
+  erpApi.createNotice({ category, title, body: name, actorName, actorRole, entity, requiresApproval: true }).catch(() => { /* non-blocking */ });
+}
 
 // ── small formatting helpers shared by the pages ──
 

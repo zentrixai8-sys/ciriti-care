@@ -42,6 +42,12 @@ const COL = {
   targets: process.env.MONGODB_TARGETS_COLLECTION || 'targets',
   // Generated salary slips / payroll records. Created on first insert only.
   payslips: process.env.MONGODB_PAYSLIPS_COLLECTION || 'payslips',
+  // Global app settings (e.g. auto out-punch). Single doc per key.
+  appSettings: process.env.MONGODB_APP_SETTINGS_COLLECTION || 'appsettings',
+  // In-app notification feed (attendance, tasks, edit/delete approvals…).
+  notifications: process.env.MONGODB_NOTIFICATIONS_COLLECTION || 'notifications',
+  // One-time tasks assigned by admin to employees (e.g. "meet Dr. X").
+  tasks: process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks',
 };
 
 const MAX = 300;
@@ -67,15 +73,18 @@ router.get('/notification-summary', async (req, res) => {
   if (employeeId && !ObjectId.isValid(String(employeeId))) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
   try {
     const db = await getDb();
+    // Respect the admin's notification on/off settings.
+    const notif = (await db.collection(COL.appSettings).findOne({ key: 'notifications' }))?.notifications || {};
+    const on = (k) => notif[k] !== false;
     const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
     const [leaves, visits, enquiries] = await Promise.all([
-      db.collection(COL.leaves).aggregate([
+      on('leave') ? db.collection(COL.leaves).aggregate([
         { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
         { $project: { type: 1, status: 1, fromDate: 1, toDate: 1, halfDay: 1, session: 1, createdAt: 1, updatedAt: 1, employeeName: { $ifNull: [{ $arrayElemAt: ['$_employee.username', 0] }, 'Employee'] } } },
-      ]).toArray(),
-      employeeId ? [] : liveMeetingRows(db),
-      employeeId ? [] : db.collection(COL.enquiries).find({ followUpStatus: { $in: ['new', null, ''] } }, { projection: { name: 1, product: 1, phone: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray(),
+      ]).toArray() : [],
+      (employeeId || !on('visit')) ? [] : liveMeetingRows(db),
+      (employeeId || !on('enquiry')) ? [] : db.collection(COL.enquiries).find({ followUpStatus: { $in: ['new', null, ''] } }, { projection: { name: 1, product: 1, phone: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray(),
     ]);
     res.json({ ok: true, leaves, visits, enquiries });
   } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
@@ -682,6 +691,9 @@ router.post('/attendance/mark', pushSession, async (req, res) => {
         { $set: doc },
         { upsert: true }
       );
+      const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.pushUserId) }, { projection: { username: 1, empCode: 1 } });
+      const who = emp?.username || emp?.empCode || 'Employee';
+      await emitNotification(db, { category: 'attendance', title: `${who} checked in`, body: `${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}${address ? ' · ' + address : ''}`, actorName: who, actorRole: 'employee', entity: 'attendance' });
       res.json({ ok: true, type: 'checkin', time: now });
     } else {
       if (!existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Check in first' });
@@ -698,6 +710,9 @@ router.post('/attendance/mark', pushSession, async (req, res) => {
           },
         }
       );
+      const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.pushUserId) }, { projection: { username: 1, empCode: 1 } });
+      const who = emp?.username || emp?.empCode || 'Employee';
+      await emitNotification(db, { category: 'attendance', title: `${who} checked out`, body: `${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}${address ? ' · ' + address : ''}`, actorName: who, actorRole: 'employee', entity: 'attendance' });
       res.json({ ok: true, type: 'checkout', time: now });
     }
   } catch (err) {
@@ -1117,7 +1132,7 @@ router.post('/leaves', async (req, res) => {
     const r = await db.collection(COL.leaves).insertOne({ ...doc, pushPending: true });
     try {
       const employee = await db.collection(COL.employees).findOne({ _id: doc.employeeId }, { projection: { username: 1, name: 1, fullName: 1 } });
-      await sendLeavePush({ ...doc, _id: r.insertedId, employeeName: employee?.username || employee?.fullName || employee?.name });
+      if (await notifyEnabled(db, 'leave')) await sendLeavePush({ ...doc, _id: r.insertedId, employeeName: employee?.username || employee?.fullName || employee?.name });
       await db.collection(COL.leaves).updateOne({ _id: r.insertedId }, { $unset: { pushPending: '' } });
     } catch { console.error('[push] Could not queue leave notification:', String(r.insertedId)); }
     res.status(201).json({ ok: true, row: { _id: r.insertedId, ...doc } });
@@ -1650,7 +1665,7 @@ router.post('/visits/plan', async (req, res) => {
     }));
     const r = await db.collection(COL.visits).insertMany(docs.map((doc, index) => index === 0 ? { ...doc, pushPending: true, pushCount: companies.length } : doc));
     try {
-      await sendVisitPush(employeeId?.toString(), companies.length, String(r.insertedIds[0]));
+      if (await notifyEnabled(db, 'visit')) await sendVisitPush(employeeId?.toString(), companies.length, String(r.insertedIds[0]));
       await db.collection(COL.visits).updateOne({ _id: r.insertedIds[0] }, { $unset: { pushPending: '', pushCount: '' } });
     }
     catch { console.error('[push] Could not queue visit notification.'); }
@@ -3543,6 +3558,316 @@ router.delete('/payslips/:id', async (req, res) => {
   } catch (err) {
     console.error('[erp payslip delete] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to delete salary slip' });
+  }
+});
+
+// ───────────────────────── UI SETTINGS (global appearance) ─────────────────────────
+// Dashboard chart style, system theme and font — stored globally so every device
+// and login shows the same configured look.
+const UI_VALID = {
+  chartStyle: ['pie3d', 'donut', 'pie'],
+  theme: ['brand', 'teal', 'amber', 'ocean', 'berry'],
+  font: ['default', 'rounded', 'serif', 'mono'],
+};
+const DEFAULT_UI = { chartStyle: 'pie3d', theme: 'brand', font: 'default' };
+
+router.get('/settings/ui', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const doc = await db.collection(COL.appSettings).findOne({ key: 'ui' });
+    const ui = { ...DEFAULT_UI, ...(doc?.ui || {}) };
+    res.json({ ok: true, ui });
+  } catch (err) {
+    console.error('[erp ui settings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load settings' });
+  }
+});
+
+router.patch('/settings/ui', async (req, res) => {
+  const b = req.body?.ui || {};
+  const ui = { ...DEFAULT_UI };
+  for (const k of Object.keys(UI_VALID)) {
+    if (b[k] != null && UI_VALID[k].includes(String(b[k]))) ui[k] = String(b[k]);
+  }
+  try {
+    const db = await getDb();
+    await db.collection(COL.appSettings).updateOne(
+      { key: 'ui' },
+      { $set: { key: 'ui', ui, updatedAt: new Date() } },
+      { upsert: true },
+    );
+    res.json({ ok: true, ui });
+  } catch (err) {
+    console.error('[erp ui settings save] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save settings' });
+  }
+});
+
+// ───────────────────────── ATTENDANCE SETTINGS (auto out-punch) ─────────────────────────
+const DEFAULT_ATTENDANCE_SETTINGS = { autoOutPunch: { enabled: false, time: '20:00' } };
+
+router.get('/settings/attendance', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const doc = await db.collection(COL.appSettings).findOne({ key: 'attendance' });
+    const autoOutPunch = { ...DEFAULT_ATTENDANCE_SETTINGS.autoOutPunch, ...(doc?.autoOutPunch || {}) };
+    res.json({ ok: true, autoOutPunch });
+  } catch (err) {
+    console.error('[erp attendance settings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load settings' });
+  }
+});
+
+router.patch('/settings/attendance', async (req, res) => {
+  const b = req.body?.autoOutPunch || {};
+  const enabled = !!b.enabled;
+  // Validate HH:MM; fall back to 20:00.
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time || '')) ? String(b.time) : '20:00';
+  try {
+    const db = await getDb();
+    await db.collection(COL.appSettings).updateOne(
+      { key: 'attendance' },
+      { $set: { key: 'attendance', autoOutPunch: { enabled, time }, updatedAt: new Date() } },
+      { upsert: true },
+    );
+    res.json({ ok: true, autoOutPunch: { enabled, time } });
+  } catch (err) {
+    console.error('[erp attendance settings save] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save settings' });
+  }
+});
+
+// ───────────────────────── NOTIFICATION SETTINGS ─────────────────────────
+// Admin controls which categories of notifications are sent. All default ON.
+const NOTIFY_KEYS = ['attendance', 'oneTimeTask', 'leave', 'visit', 'enquiry', 'editApproval', 'deleteApproval'];
+const DEFAULT_NOTIFY = Object.fromEntries(NOTIFY_KEYS.map((k) => [k, true]));
+
+// Returns true unless the admin has explicitly turned a category off.
+async function notifyEnabled(db, key) {
+  try {
+    const doc = await db.collection(COL.appSettings).findOne({ key: 'notifications' });
+    return (doc?.notifications || {})[key] !== false;
+  } catch { return true; }
+}
+
+router.get('/settings/notifications', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const doc = await db.collection(COL.appSettings).findOne({ key: 'notifications' });
+    const notifications = { ...DEFAULT_NOTIFY, ...(doc?.notifications || {}) };
+    res.json({ ok: true, notifications });
+  } catch (err) {
+    console.error('[erp notification settings] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load settings' });
+  }
+});
+
+router.patch('/settings/notifications', async (req, res) => {
+  const b = req.body?.notifications || {};
+  const notifications = { ...DEFAULT_NOTIFY };
+  for (const k of NOTIFY_KEYS) if (typeof b[k] === 'boolean') notifications[k] = b[k];
+  try {
+    const db = await getDb();
+    await db.collection(COL.appSettings).updateOne(
+      { key: 'notifications' },
+      { $set: { key: 'notifications', notifications, updatedAt: new Date() } },
+      { upsert: true },
+    );
+    res.json({ ok: true, notifications });
+  } catch (err) {
+    console.error('[erp notification settings save] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save settings' });
+  }
+});
+
+// ───────────────────────── NOTIFICATION FEED ─────────────────────────
+// Writes a notice to the in-app feed, but only if that category is enabled.
+// `requiresApproval` notices start as 'pending' (admin must act); others 'unread'.
+async function emitNotification(db, n) {
+  try {
+    if (!NOTIFY_KEYS.includes(n.category)) return null;
+    if (!(await notifyEnabled(db, n.category))) return null;
+    const doc = {
+      category: n.category,
+      title: String(n.title || '').slice(0, 160),
+      body: String(n.body || '').slice(0, 400),
+      actorName: String(n.actorName || '').slice(0, 120),
+      actorRole: String(n.actorRole || '').slice(0, 40),
+      entity: String(n.entity || '').slice(0, 120),
+      requiresApproval: !!n.requiresApproval,
+      status: n.requiresApproval ? 'pending' : 'unread',
+      createdAt: new Date(),
+    };
+    await db.collection(COL.notifications).insertOne(doc);
+    return doc;
+  } catch (err) {
+    console.error('[notify] emit error:', err);
+    return null;
+  }
+}
+
+// List recent notices (admin feed). ?status=pending|unread|read filters.
+router.get('/notices', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.notifications))) return res.json({ ok: true, rows: [], counts: { pending: 0, unread: 0 } });
+    const q = {};
+    if (req.query.status) q.status = String(req.query.status);
+    const coll = db.collection(COL.notifications);
+    const [rows, pending, unread] = await Promise.all([
+      coll.find(q).sort({ createdAt: -1 }).limit(60).toArray(),
+      coll.countDocuments({ status: 'pending' }),
+      coll.countDocuments({ status: { $in: ['pending', 'unread'] } }),
+    ]);
+    res.json({ ok: true, rows: rows.map(clean), counts: { pending, unread } });
+  } catch (err) {
+    console.error('[erp notices] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load notifications' });
+  }
+});
+
+// Create a notice from the client (edit/delete approvals, one-time tasks).
+const NOTICE_STATUSES = ['pending', 'unread', 'read', 'approved', 'rejected', 'dismissed'];
+router.post('/notices', async (req, res) => {
+  const b = req.body || {};
+  if (!NOTIFY_KEYS.includes(b.category)) return res.status(400).json({ ok: false, error: 'Invalid category' });
+  try {
+    const db = await getDb();
+    const requiresApproval = b.requiresApproval ?? (b.category === 'editApproval' || b.category === 'deleteApproval');
+    const doc = await emitNotification(db, { ...b, requiresApproval });
+    res.status(201).json({ ok: true, row: doc, skipped: !doc });
+  } catch (err) {
+    console.error('[erp notice create] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create notification' });
+  }
+});
+
+// Update a notice's status (approve / reject / read / dismiss).
+router.patch('/notices/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  const status = String(req.body?.status || '');
+  if (!NOTICE_STATUSES.includes(status)) return res.status(400).json({ ok: false, error: 'Invalid status' });
+  try {
+    const db = await getDb();
+    await db.collection(COL.notifications).updateOne({ _id: new ObjectId(id) }, { $set: { status, updatedAt: new Date() } });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[erp notice update] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update notification' });
+  }
+});
+
+// Mark all unread notices as read (leaves pending-approval ones untouched).
+router.post('/notices/read-all', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.notifications).updateMany({ status: 'unread' }, { $set: { status: 'read', updatedAt: new Date() } });
+    res.json({ ok: true, updated: r.modifiedCount });
+  } catch (err) {
+    console.error('[erp notices read-all] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update notifications' });
+  }
+});
+
+// ───────────────────────── ONE-TIME TASKS ─────────────────────────
+// Admin assigns a task (who to meet) to an employee; the employee completes it
+// with a remark and any remaining requirement.
+
+// List tasks. ?employeeId= → that employee's tasks (their own view); none → all.
+router.get('/tasks', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.tasks))) return res.json({ ok: true, rows: [] });
+    const q = {};
+    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) q.assignedToId = new ObjectId(String(req.query.employeeId));
+    if (req.query.status) q.status = String(req.query.status);
+    const rows = await db.collection(COL.tasks).find(q).sort({ createdAt: -1 }).limit(300).toArray();
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[erp tasks] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load tasks' });
+  }
+});
+
+// Assign a task to an employee.
+router.post('/tasks', async (req, res) => {
+  const b = req.body || {};
+  const doctorName = String(b.doctorName || '').trim();
+  const assignedToId = String(b.assignedToId || '');
+  if (!doctorName) return res.status(400).json({ ok: false, error: 'Doctor / person to meet is required' });
+  if (!ObjectId.isValid(assignedToId)) return res.status(400).json({ ok: false, error: 'Select an employee to assign' });
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const doc = {
+      doctorName,
+      hospital: String(b.hospital || '').trim(),
+      city: String(b.city || '').trim(),
+      purpose: String(b.purpose || '').trim(),
+      dueDate: b.dueDate ? new Date(b.dueDate) : null,
+      assignedToId: new ObjectId(assignedToId),
+      assignedToName: String(b.assignedToName || '').trim(),
+      assignedByName: String(b.assignedByName || 'Admin').trim(),
+      status: 'pending',
+      remark: '',
+      requirement: '',
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const r = await db.collection(COL.tasks).insertOne(doc);
+    await emitNotification(db, { category: 'oneTimeTask', title: `New task: meet ${doctorName}`, body: `Assigned to ${doc.assignedToName || 'employee'}${doc.hospital ? ' · ' + doc.hospital : ''}`, actorName: doc.assignedByName, actorRole: 'admin', entity: 'task' });
+    res.status(201).json({ ok: true, row: clean({ _id: r.insertedId, ...doc }) });
+  } catch (err) {
+    console.error('[erp task create] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to assign task' });
+  }
+});
+
+// Update a task — complete it (remark + requirement) or edit its details.
+router.patch('/tasks/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  const b = req.body || {};
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.tasks);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Task not found' });
+
+    const $set = { updatedAt: new Date() };
+    if (b.remark != null) $set.remark = String(b.remark).trim();
+    if (b.requirement != null) $set.requirement = String(b.requirement).trim();
+    for (const k of ['doctorName', 'hospital', 'city', 'purpose', 'assignedToName']) if (b[k] != null) $set[k] = String(b[k]).trim();
+    if (b.dueDate !== undefined) $set.dueDate = b.dueDate ? new Date(b.dueDate) : null;
+    if (b.assignedToId && ObjectId.isValid(String(b.assignedToId))) $set.assignedToId = new ObjectId(String(b.assignedToId));
+    let completedNow = false;
+    if (b.status === 'completed' && existing.status !== 'completed') { $set.status = 'completed'; $set.completedAt = new Date(); completedNow = true; }
+    else if (b.status === 'pending') { $set.status = 'pending'; $set.completedAt = null; }
+
+    await coll.updateOne({ _id: new ObjectId(id) }, { $set });
+    if (completedNow) {
+      await emitNotification(db, { category: 'oneTimeTask', title: `${existing.assignedToName || 'Employee'} completed a task`, body: `Met ${existing.doctorName}${$set.requirement ? ' · needs: ' + $set.requirement : ''}`, actorName: existing.assignedToName, actorRole: 'employee', entity: 'task' });
+    }
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp task update] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update task' });
+  }
+});
+
+// Delete a task.
+router.delete('/tasks/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.tasks).deleteOne({ _id: new ObjectId(id) });
+    res.json({ ok: true, deleted: r.deletedCount });
+  } catch (err) {
+    console.error('[erp task delete] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete task' });
   }
 });
 

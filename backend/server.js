@@ -7,6 +7,7 @@ import authRoutes from './src/routes/auth.js';
 import enquiryRoutes from './src/routes/enquiry.js';
 import erpRoutes from './src/routes/erp.js';
 import { startPushWorker } from './src/pushQueue.js';
+import { startAutoPunchWorker } from './src/autoPunch.js';
 
 // Criti Care API server — a standalone backend, separate from the frontend.
 // Run with `npm run dev` (watch) or `npm start`.
@@ -136,5 +137,6 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, () => {
   startPushWorker();
+  startAutoPunchWorker();
   console.log(`Criti Care API listening on http://localhost:${PORT}`);
 });

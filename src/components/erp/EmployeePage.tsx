@@ -5,7 +5,7 @@ import {
   Download, Eye, X, UsersRound, ShieldCheck, Sparkles, Pencil, Trash2, Briefcase, Loader2, Check, UserPlus,
   Clock, IndianRupee, CalendarX,
 } from 'lucide-react';
-import { erpApi, fmtDate, type EmployeeLinkedCounts } from './erpApi';
+import { erpApi, fmtDate, notifyActivity, type EmployeeLinkedCounts } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { CustomSelect } from './CustomSelect';
 
@@ -179,6 +179,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
         shiftStart: form.shiftStart.trim(), shiftEnd: form.shiftEnd.trim(),
         weekOff: form.weekOff.trim(), salary: form.salary.trim(),
       });
+      notifyActivity('edit', 'employee', form.name.trim());
       onSaved((res.row as Employee) ?? { ...e, ...form });
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Could not save.');
@@ -280,7 +281,7 @@ const RemoveEmployeeModal: React.FC<{ e: Employee; onClose: () => void; onRemove
     setBusy(true);
     try {
       const res = await erpApi.deleteEmployee(e._id as string, force);
-      if (res.ok) return onRemoved(e._id as string);
+      if (res.ok) { notifyActivity('delete', 'employee', e.name || e.empCode || ''); return onRemoved(e._id as string); }
       if (res.linked) setLinked(res.linked);
       else setErr(res.error || 'Could not remove this employee');
     } catch (ex) {
