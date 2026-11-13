@@ -10,7 +10,7 @@ import {
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { BrandLogo } from '../BrandLogo';
-import { erpApi, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse, type EmployeeOption } from './erpApi';
+import { erpApi, setErpSession, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse, type EmployeeOption } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
 import { QuotationPage } from './QuotationPage';
@@ -44,7 +44,6 @@ type NavSection = { title?: string; items: NavItem[] };
 const ADMIN_NAV: NavSection[] = [
   { items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
   { items: [{ key: 'tasks', label: 'One-Time Tasks', icon: ListChecks }] },
-  { items: [{ key: 'notices', label: 'Notifications', icon: Bell }] },
   { items: [
       {
         key: 'hr',
@@ -570,6 +569,14 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
       if (disposed || !feed) return;
       const out: Notice[] = [];
       if (isEmployee) {
+        for (const task of feed.tasks || []) {
+          out.push({
+            id: `task-${task._id}`, page: 'tasks', at: tsOf(task.createdAt),
+            title: `New task: meet ${String(task.doctorName || '')}`,
+            sub: [task.hospital, task.purpose].filter(Boolean).join(' · '),
+            tone: 'bg-amber-50 text-amber-600', icon: ListChecks,
+          });
+        }
         const r = { rows: feed.leaves };
         for (const l of r?.rows || []) {
           const st = String(l.status || 'pending').toLowerCase();
@@ -1594,6 +1601,7 @@ interface ErpAppProps {
 }
 
 export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) => {
+  setErpSession(user.pushToken);
   useApplyFont();
   useApplyTheme();
   // Global appearance is stored in the DB — sync it on load (local cache applies instantly first).
@@ -1604,11 +1612,20 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   };
   const still = useReducedMotion();
   const isEmployee = user.role === 'employee';
-  const navSections = isEmployee ? EMPLOYEE_NAV : ADMIN_NAV;
+  const departmentPages: Record<string, PageKey[]> = {
+    hr: ['hr'],
+    sales: ['tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
+    accounts: ['billing', 'payments'],
+    inventory: ['catalog', 'parts'],
+  };
+  const allowedPages = departmentPages[user.role];
+  const navSections = isEmployee ? EMPLOYEE_NAV : allowedPages
+    ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => allowedPages.includes(item.key)) })).filter((section) => section.items.length)
+    : ADMIN_NAV;
   const nav = navSections.flatMap((s) => s.items);
-  const mobilePrimary = isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
+  const mobilePrimary = allowedPages ? allowedPages.slice(0, 4) : isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
-  const [page, setPage] = useState<PageKey>(entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
+  const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0]) : entryPage === 'tasks' ? 'tasks' : entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
   const pageScrollRef = useRef<HTMLElement>(null);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -1629,6 +1646,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const fileRef = useRef<HTMLInputElement>(null);
 
   const go = (p: PageKey, tab?: HrTab) => {
+    if (allowedPages && p !== 'profile' && !allowedPages.includes(p)) return;
     pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     setPage(p);
     if (tab) setHrTab(tab);
@@ -1908,7 +1926,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
               <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
-            <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />
+            {!allowedPages && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />}
             <button
               onClick={() => go('profile')}
               title="My Profile"
@@ -1952,7 +1970,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'settings' && <SettingsPage />}
                 {page === 'profile' && (
                   <MyProfilePage user={profile} isEmployee={isEmployee} avatar={<Avatar sizes="h-28 w-28" text="text-4xl" ring="ring-4 ring-white/15" />}
-                    uploading={uploading} uploadErr={uploadErr} onChangePhoto={() => fileRef.current?.click()} onGoHr={isEmployee ? undefined : () => go('hr')} />
+                    uploading={uploading} uploadErr={uploadErr} onChangePhoto={() => fileRef.current?.click()} onGoHr={isEmployee || (allowedPages && !allowedPages.includes('hr')) ? undefined : () => go('hr')} />
                 )}
                 {page === 'leaves' && <LeavePage user={profile} admin={false} />}
                 {page === 'po' && (
@@ -2023,7 +2041,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
           const active = page === key;
           return (
             <React.Fragment key={key}>
-              {index === 2 && (
+              {index === 2 && (!allowedPages || allowedPages.includes('followup')) && (
                 <button
                   onClick={() => { setNewVisitRequested(true); go('followup'); }}
                   aria-label="New Visit Plan"

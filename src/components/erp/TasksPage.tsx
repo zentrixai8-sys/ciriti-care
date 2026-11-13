@@ -19,6 +19,7 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [employeeFilter, setEmployeeFilter] = useState('');
   const [busyId, setBusyId] = useState('');
 
   // assign modal (admin)
@@ -43,7 +44,16 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [admin, user?.id]);
   useEffect(() => { if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => {}); }, [admin]);
 
-  const shown = useMemo(() => filter === 'all' ? rows : rows.filter((t) => t.status === filter), [rows, filter]);
+  const employeeOptions = useMemo(() => {
+    const names = new Map(employees.map((e) => [e._id, e.name]));
+    for (const task of rows) {
+      if (task.assignedToId && !names.has(task.assignedToId)) names.set(task.assignedToId, task.assignedToName || 'Employee');
+    }
+    return [{ value: '', label: 'All employees' }, ...Array.from(names, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))];
+  }, [employees, rows]);
+  const shown = useMemo(() => rows.filter((t) =>
+    (filter === 'all' || t.status === filter) && (!admin || !employeeFilter || t.assignedToId === employeeFilter)
+  ), [rows, filter, employeeFilter, admin]);
   const stats = useMemo(() => ({
     total: rows.length,
     pending: rows.filter((t) => t.status === 'pending').length,
@@ -116,13 +126,15 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>}
 
       {/* filter */}
-      {rows.length > 0 && (
-        <div className="flex items-center gap-2">
-          {(['all', 'pending', 'completed'] as const).map((f) => (
-            <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors ${filter === f ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{f}</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Task status filter">
+          {([{ value: 'all', label: 'All Tasks' }, { value: 'pending', label: 'Pending Tasks' }, { value: 'completed', label: 'Done Tasks' }] as const).map(({ value, label }) => (
+            <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${filter === value ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{label}</button>
           ))}
         </div>
-      )}
+        {admin && <div className="w-full sm:w-60"><p className={lbl}>Employee</p><CustomSelect value={employeeFilter} onChange={setEmployeeFilter} options={employeeOptions} placeholder="All employees" /></div>}
+        {(filter !== 'all' || (admin && employeeFilter)) && <button onClick={() => { setFilter('all'); setEmployeeFilter(''); }} className="text-xs font-semibold text-slate-500 hover:text-slate-900">Clear filters</button>}
+      </div>
 
       {/* list */}
       {loading ? (
@@ -130,9 +142,9 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       ) : shown.length === 0 ? (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-2 py-16 text-center`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><ListChecks className="h-6 w-6" /></span>
-          <p className="text-base font-semibold text-slate-800">{admin ? 'No tasks yet' : 'No tasks assigned'}</p>
-          <p className="max-w-sm text-sm text-slate-500">{admin ? 'Assign a task — pick an employee and the doctor they should meet.' : 'Tasks your manager assigns will appear here.'}</p>
-          {admin && <button onClick={openAssign} className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign your first task</button>}
+          <p className="text-base font-semibold text-slate-800">{rows.length > 0 ? 'No matching tasks' : admin ? 'No tasks yet' : 'No tasks assigned'}</p>
+          <p className="max-w-sm text-sm text-slate-500">{rows.length > 0 ? 'Change the status or employee filter to see other tasks.' : admin ? 'Assign a task — pick an employee and the doctor they should meet.' : 'Tasks your manager assigns will appear here.'}</p>
+          {admin && rows.length === 0 && <button onClick={openAssign} className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign your first task</button>}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

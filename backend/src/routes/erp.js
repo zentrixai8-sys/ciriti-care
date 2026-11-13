@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { departmentAccess } from '../access.js';
 import { ObjectId } from 'mongodb';
 import bcrypt from 'bcryptjs';
 import { getDb } from '../db.js';
 import { pushConfigured, pushSession } from '../push.js';
-import { sendVisitPush, sendLeavePush, drainPushQueue, queuePushEvent } from '../pushQueue.js';
+import { sendVisitPush, sendLeavePush, sendTaskPush, drainPushQueue, queuePushEvent } from '../pushQueue.js';
 
 // ERP routes. All reads are pure listings. The ONLY write is the enquiry follow-up
 // update below, which touches just the WebEnquiry collection — no other collection
@@ -53,6 +54,7 @@ const COL = {
 const MAX = 300;
 
 const router = Router();
+router.use(departmentAccess);
 
 // Small polling payloads: never send complete records or tracking histories.
 async function liveMeetingRows(db) {
@@ -77,7 +79,7 @@ router.get('/notification-summary', async (req, res) => {
     const notif = (await db.collection(COL.appSettings).findOne({ key: 'notifications' }))?.notifications || {};
     const on = (k) => notif[k] !== false;
     const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
-    const [leaves, visits, enquiries] = await Promise.all([
+    const [leaves, visits, enquiries, tasks] = await Promise.all([
       on('leave') ? db.collection(COL.leaves).aggregate([
         { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
@@ -85,8 +87,9 @@ router.get('/notification-summary', async (req, res) => {
       ]).toArray() : [],
       (employeeId || !on('visit')) ? [] : liveMeetingRows(db),
       (employeeId || !on('enquiry')) ? [] : db.collection(COL.enquiries).find({ followUpStatus: { $in: ['new', null, ''] } }, { projection: { name: 1, product: 1, phone: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray(),
+      (employeeId && on('oneTimeTask')) ? db.collection(COL.tasks).find({ assignedToId: new ObjectId(String(employeeId)), status: 'pending' }, { projection: { doctorName: 1, hospital: 1, purpose: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
     ]);
-    res.json({ ok: true, leaves, visits, enquiries });
+    res.json({ ok: true, leaves, visits, enquiries, tasks });
   } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
 });
 
@@ -3809,6 +3812,7 @@ router.post('/tasks', async (req, res) => {
       assignedToId: new ObjectId(assignedToId),
       assignedToName: String(b.assignedToName || '').trim(),
       assignedByName: String(b.assignedByName || 'Admin').trim(),
+      pushPending: await notifyEnabled(db, 'oneTimeTask'),
       status: 'pending',
       remark: '',
       requirement: '',
@@ -3817,6 +3821,12 @@ router.post('/tasks', async (req, res) => {
       updatedAt: now,
     };
     const r = await db.collection(COL.tasks).insertOne(doc);
+    if (doc.pushPending) {
+      try {
+        await sendTaskPush({ ...doc, _id: r.insertedId });
+        await db.collection(COL.tasks).updateOne({ _id: r.insertedId }, { $unset: { pushPending: '' } });
+      } catch (err) { console.error('[push] Task notification saved for retry:', err.message); }
+    }
     await emitNotification(db, { category: 'oneTimeTask', title: `New task: meet ${doctorName}`, body: `Assigned to ${doc.assignedToName || 'employee'}${doc.hospital ? ' · ' + doc.hospital : ''}`, actorName: doc.assignedByName, actorRole: 'admin', entity: 'task' });
     res.status(201).json({ ok: true, row: clean({ _id: r.insertedId, ...doc }) });
   } catch (err) {

@@ -22,10 +22,18 @@ export function sendLeavePush(leave) {
   return queuePushEvent(`leave-${leave._id}`, { admins: true }, { title: 'New leave application', body: `${leave.employeeName || 'An employee'} applied for ${leave.type || 'leave'} (${new Date(leave.fromDate).toLocaleDateString('en-IN')}${leave.halfDay ? ', half day' : ''}).`, tag: `leave-${leave._id}`, page: 'hr', tab: 'leaves' });
 }
 
+export function sendTaskPush(task) {
+  return queuePushEvent(`task-${task._id}`, { userIds: [String(task.assignedToId)] }, {
+    title: 'New One-Time Task assigned',
+    body: `Meet ${task.doctorName}${task.hospital ? ' · ' + task.hospital : ''}${task.purpose ? ' · ' + task.purpose : ''}`.slice(0, 400),
+    tag: `task-${task._id}`, page: 'tasks',
+  });
+}
+
 async function adminIds(db) {
   const roles = { role: { $in: ['admin', 'hr', 'superadmin'] } };
   const groups = await Promise.all([
-    db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').find({}, { projection: { _id: 1 } }).toArray(),
+    db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').find({ $or: [roles, { role: { $exists: false } }] }, { projection: { _id: 1 } }).toArray(),
     db.collection(process.env.MONGODB_USERS_COLLECTION || 'users').find(roles, { projection: { _id: 1 } }).toArray(),
     db.collection(process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees').find(roles, { projection: { _id: 1 } }).toArray(),
   ]);
@@ -42,11 +50,14 @@ export async function drainPushQueue() {
     // a leave/plan and queueing its alert is recovered after server restart.
     const leavesCollection = process.env.MONGODB_LEAVES_COLLECTION || 'leaves';
     const visitsCollection = process.env.MONGODB_VISITS_COLLECTION || 'visits';
-    for (const collection of [leavesCollection, visitsCollection]) {
+    const tasksCollection = process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks';
+    for (const collection of [leavesCollection, visitsCollection, tasksCollection]) {
       const pending = await db.collection(collection).find({ pushPending: true }).limit(20).toArray();
       for (const record of pending) {
         if (new Date(record.createdAt).getTime() + 3 * 86400000 > Date.now()) {
-          if (collection === leavesCollection) {
+          if (collection === tasksCollection) {
+            await sendTaskPush(record);
+          } else if (collection === leavesCollection) {
             const employee = await db.collection(process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees').findOne({ _id: record.employeeId }, { projection: { username: 1, name: 1, fullName: 1 } });
             await sendLeavePush({ ...record, employeeName: employee?.username || employee?.fullName || employee?.name });
           } else { await sendVisitPush(String(record.employeeId), record.pushCount || 1, String(record._id)); }
@@ -101,5 +112,6 @@ export function startPushWorker() {
     await db.collection('pushsessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await db.collection(process.env.MONGODB_LEAVES_COLLECTION || 'leaves').createIndex({ pushPending: 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_VISITS_COLLECTION || 'visits').createIndex({ pushPending: 1 }, { sparse: true });
+    await db.collection(process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks').createIndex({ pushPending: 1 }, { sparse: true });
   }).catch(() => console.error('[push] Could not prepare queue indexes.'));
 }

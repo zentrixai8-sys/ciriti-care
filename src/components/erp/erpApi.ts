@@ -2,6 +2,14 @@
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
+let sessionToken: string | undefined;
+export function setErpSession(token?: string) { if (sessionToken !== token) pendingReads.clear(); sessionToken = token; }
+async function authenticatedFetch(url: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (sessionToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${sessionToken}`);
+  return fetch(url, { ...init, headers });
+}
+
 export interface ErpUser {
   pushToken?: string;
   id?: string;
@@ -14,7 +22,7 @@ export interface ErpUser {
 
 export async function manageLeave(id: string, token: string | undefined, details?: unknown) {
   if (!token) throw new Error('Please log out and log in again to edit or delete leaves.');
-  const response = await fetch(`${API_URL}/api/erp/leaves/${id}${details ? '/details' : ''}`, {
+  const response = await authenticatedFetch(`${API_URL}/api/erp/leaves/${id}${details ? '/details' : ''}`, {
     method: details ? 'PATCH' : 'DELETE',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: details ? JSON.stringify(details) : undefined,
@@ -55,7 +63,7 @@ async function getJson<T>(path: string): Promise<T> {
   const pending = pendingReads.get(path);
   if (pending) return pending as Promise<T>;
   const request = (async () => {
-    const res = await fetch(`${API_URL}/api/erp${path}`);
+    const res = await authenticatedFetch(`${API_URL}/api/erp${path}`);
     if (!res.ok) throw new Error(`Request failed (${res.status})`);
     return await res.json() as T;
   })();
@@ -76,7 +84,7 @@ export interface UpdateResponse {
 }
 
 async function patchJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}/api/erp${path}`, {
+  const res = await authenticatedFetch(`${API_URL}/api/erp${path}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -87,7 +95,7 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function postJson<T>(path: string, body: unknown, token?: string): Promise<T> {
-  const res = await fetch(`${API_URL}/api/erp${path}`, {
+  const res = await authenticatedFetch(`${API_URL}/api/erp${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
@@ -98,7 +106,7 @@ async function postJson<T>(path: string, body: unknown, token?: string): Promise
 }
 
 async function deleteJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}/api/erp${path}`, {
+  const res = await authenticatedFetch(`${API_URL}/api/erp${path}`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
   });
@@ -431,7 +439,7 @@ export interface Payslip {
 }
 
 export async function updateAccountPhoto(email: string, profilePicture: string): Promise<{ ok: boolean; user?: ErpUser; error?: string }> {
-  const res = await fetch(`${API_URL}/api/account/photo`, {
+  const res = await authenticatedFetch(`${API_URL}/api/account/photo`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, profilePicture }),
@@ -443,7 +451,7 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 
 export const erpApi = {
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
-  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).
   kpiBreakdowns: () => getJson<{ ok: boolean; breakdowns: Record<string, { parts: string[]; segments: number[] }> }>('/kpi-breakdowns'),
@@ -475,7 +483,7 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Customer }>(`/customers/${id}`, data),
   // Resolves on 409 so the caller can show what the customer is still linked to.
   deleteCustomer: async (id: string, force = false): Promise<CustomerDeleteResponse> => {
-    const res = await fetch(`${API_URL}/api/erp/customers/${id}${force ? '?force=true' : ''}`, {
+    const res = await authenticatedFetch(`${API_URL}/api/erp/customers/${id}${force ? '?force=true' : ''}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -529,7 +537,7 @@ export const erpApi = {
   // Resolves (rather than throwing) on 409 so the caller can show what the
   // employee is still linked to and offer a forced delete.
   deleteEmployee: async (id: string, force = false): Promise<EmployeeDeleteResponse> => {
-    const res = await fetch(`${API_URL}/api/erp/team/${id}${force ? '?force=true' : ''}`, {
+    const res = await authenticatedFetch(`${API_URL}/api/erp/team/${id}${force ? '?force=true' : ''}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -611,7 +619,7 @@ export const erpApi = {
   },
   myAttendanceToday: async (token?: string) => {
     if (!token) throw new Error('Please log out and log in again to load attendance.');
-    const res = await fetch(`${API_URL}/api/erp/attendance/today`, {
+    const res = await authenticatedFetch(`${API_URL}/api/erp/attendance/today`, {
       headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
     });
     const data = await res.json();
