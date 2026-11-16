@@ -109,16 +109,16 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
 
       {/* stats */}
       {rows.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div role="group" aria-label="Task status filter" className="grid grid-cols-3 gap-2 sm:gap-3">
           {[
-            { label: 'Total', value: stats.total, icon: ListChecks, tone: 'bg-slate-100 text-slate-600' },
-            { label: 'Pending', value: stats.pending, icon: Clock, tone: 'bg-amber-100 text-amber-700' },
-            { label: 'Completed', value: stats.completed, icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-700' },
-          ].map(({ label, value, icon: Icon, tone }) => (
-            <div key={label} className={`${GLASS} flex flex-col items-center gap-1.5 px-2 py-3 text-center sm:flex-row sm:gap-3 sm:px-4 sm:text-left`}>
+            { status: 'all' as const, label: 'Total', value: stats.total, icon: ListChecks, tone: 'bg-slate-100 text-slate-600' },
+            { status: 'pending' as const, label: 'Pending', value: stats.pending, icon: Clock, tone: 'bg-amber-100 text-amber-700' },
+            { status: 'completed' as const, label: 'Completed', value: stats.completed, icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-700' },
+          ].map(({ status, label, value, icon: Icon, tone }) => (
+            <button type="button" key={label} onClick={() => setFilter(status)} aria-pressed={filter === status} className={`${GLASS} flex flex-col items-center gap-1.5 px-2 py-3 text-center transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 sm:flex-row sm:gap-3 sm:px-4 sm:text-left ${filter === status ? 'ring-2 ring-amber-400' : ''}`}>
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span>
               <div><p className="text-xl font-bold tabular-nums text-[#1f1f1f]">{value}</p><p className="text-[11px] text-slate-500">{label}</p></div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -127,11 +127,6 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
 
       {/* filter */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center" role="group" aria-label="Task status filter">
-          {([{ value: 'all', label: 'All Tasks' }, { value: 'pending', label: 'Pending Tasks' }, { value: 'completed', label: 'Done Tasks' }] as const).map(({ value, label }) => (
-            <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`min-h-11 rounded-full px-2 py-2 text-[11px] font-semibold transition-colors sm:min-h-0 sm:px-3.5 sm:text-xs ${filter === value ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{label}</button>
-          ))}
-        </div>
         {admin && <div className="w-full sm:w-60"><p className={lbl}>Employee</p><CustomSelect value={employeeFilter} onChange={setEmployeeFilter} options={employeeOptions} placeholder="All employees" /></div>}
         {(filter !== 'all' || (admin && employeeFilter)) && <button onClick={() => { setFilter('all'); setEmployeeFilter(''); }} className="text-xs font-semibold text-slate-500 hover:text-slate-900">Clear filters</button>}
       </div>
