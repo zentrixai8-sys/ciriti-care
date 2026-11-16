@@ -66,6 +66,18 @@ export interface DashboardResponse {
 }
 
 const pendingReads = new Map<string, Promise<unknown>>();
+export function clearPendingErpReads() { pendingReads.clear(); }
+export async function waitForErpRefresh() {
+  // Let remounted page effects start their reads, then wait for their results.
+  await new Promise((resolve) => window.setTimeout(resolve, 100));
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled([...pendingReads.values()]),
+      new Promise((resolve) => { timeout = setTimeout(resolve, 15000); }),
+    ]);
+  } finally { if (timeout) clearTimeout(timeout); }
+}
 async function getJson<T>(path: string): Promise<T> {
   const pending = pendingReads.get(path);
   if (pending) return pending as Promise<T>;
@@ -141,7 +153,7 @@ export interface QuotationQuery {
 
 export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
 export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string }
-export interface ProductOption { _id: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number }
+export interface ProductOption { _id: string; productCode?: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number }
 
 export interface NewQuotation {
   customer: { customerId?: string; customerName: string; city?: string };
@@ -312,6 +324,21 @@ export interface PaymentFollowUpResponse {
   error?: string;
 }
 
+export interface EmployeeExpense {
+  _id: string; employeeId: string; employeeName?: string; empCode?: string; expenseType?: string;
+  date?: string; time?: string; grandTotal: number; status?: string; displayStatus: string;
+  expenseList?: { _id?: string; name: string; amount: number }[]; paymentMethod?: string;
+  locationName?: string; reviewNote?: string; createdAt?: string;
+}
+export interface ExpenseInput {
+  requestId: string; date: string; expenseType: string; paymentMethod: string;
+  locationName: string; expenseList: { name: string; amount: number }[];
+}
+export interface ExpenseResponse {
+  ok: boolean; rows: EmployeeExpense[]; total: number; page: number; limit: number;
+  summary: { amount: number; paid: number; pending: number };
+}
+
 export interface EmployeeLinkedCounts {
   attendance: number;
   leaves: number;
@@ -469,7 +496,10 @@ export const erpApi = {
   addUserDepartment: (name: string) => postJson<{ ok: boolean; row: { _id: string; name: string } }>('/user-management/departments', { name }),
   managedUsers: (q: string, page: number) => getJson<{ ok: boolean; rows: ManagedUser[]; total: number }>('/user-management?' + new URLSearchParams({ q, page: String(page) })),
   saveManagedUser: (user: ManagedUser) => user._id ? patchJson<{ ok: boolean }>('/user-management/' + user.source + '/' + user._id, user) : postJson<{ ok: boolean }>('/user-management', user),
-  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  dismissNotifications: (ids: string[]) => postJson<{ ok: boolean }>('/notification-summary/dismiss', { ids }),
+  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
+  myDashboard: () => getJson<{ ok: boolean; personal: boolean; counts: Record<string, number>; recentTasks: Task[] }>('/dashboard'),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).
   kpiBreakdowns: () => getJson<{ ok: boolean; breakdowns: Record<string, { parts: string[]; segments: number[] }> }>('/kpi-breakdowns'),
@@ -684,6 +714,11 @@ export const erpApi = {
   pingTrack: (id: string, data: { latitude: number; longitude: number }) =>
     postJson<{ ok: boolean }>(`/sales-visits/${id}/track`, data),
   purchaseOrders: () => getJson<ListResponse>('/purchase-orders'),
+  searchOrderProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?source=catalog&q=${encodeURIComponent(q)}`),
+  createSalesOrder: (data: { requestId: string; customer: { name: string; phone: string; city: string; address: string }; items: { productId?: string; productName: string; quantity: number; unitPrice: number; gstRate: number }[]; paymentMethod: string }) => postJson<{ ok: boolean; row: Record<string, unknown> }>('/sales-orders', data),
+  expenses: (params: Record<string, string>) => getJson<ExpenseResponse>(`/expenses?${new URLSearchParams(params)}`),
+  createExpense: (data: ExpenseInput) => postJson<{ ok: boolean }>('/expenses', data),
+  reviewExpense: (id: string, status: string, note?: string) => patchJson<{ ok: boolean }>(`/expenses/${id}/status`, { status, note }),
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
   // Tag a sales order with the responsible salesperson (drives per-employee targets).
   assignOrderSalesperson: (id: string, employeeId: string | null, employeeName?: string) =>

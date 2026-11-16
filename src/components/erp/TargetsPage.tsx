@@ -219,16 +219,16 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
   const assignLabel = (t: Target) => (t.employeeId ? (t.employeeName || 'Employee') : 'Company-wide');
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-md ring-1 ring-white/10">
+      <div className="flex flex-nowrap items-center justify-between gap-2 sm:flex-wrap sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none sm:gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 sm:rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-md ring-1 ring-white/10">
             <TargetIcon className="h-5 w-5" />
           </span>
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight text-[#1f1f1f]">{admin ? 'Sales Targets' : 'My Targets'}</h2>
-            <p className="text-xs text-slate-500">{admin ? 'Assign targets to your team and track live progress from real orders.' : 'Your assigned targets, tracked live from orders.'}</p>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-xl font-semibold tracking-tight text-[#1f1f1f]">{admin ? 'Sales Targets' : 'My Targets'}</h2>
+            <p className="mt-0.5 text-[10px] leading-4 text-slate-500 sm:text-xs">{admin ? 'Assign targets to your team and track live progress from real orders.' : 'Your assigned targets, tracked live from orders.'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -241,9 +241,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
               </button>
             ))}
           </div>
-          <button onClick={load} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]" title="Refresh">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <button onClick={load} aria-label="Refresh" className="erp-refresh-icon text-slate-500" title="Refresh"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
           {admin && (
             <button onClick={openNew} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black">
               <Plus className="h-4 w-4" /> New target
@@ -254,26 +252,32 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
 
       {/* Summary tiles */}
       {rows.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-0 overflow-hidden rounded-2xl border border-white/80 bg-white/80 py-3 shadow-sm sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:py-0 sm:shadow-none">
           {[
             { label: admin ? 'Targets set' : 'My targets', value: summary.total, icon: TargetIcon },
             { label: 'Targets met', value: summary.met, icon: CheckCircle2 },
             { label: 'Avg progress', value: `${summary.avg}%`, icon: TrendingUp },
           ].map(({ label, value: v, icon: Icon }) => (
-            <div key={label} className={`${GLASS} flex items-center gap-3 px-4 py-3`}>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6d55c]/30 text-[#8a6500]"><Icon className="h-4 w-4" /></span>
-              <div>
-                <p className="text-xl font-bold tabular-nums text-[#1f1f1f]">{v}</p>
-                <p className="text-[11px] text-slate-500">{label}</p>
+            <div key={label} className="flex min-w-0 flex-col items-center gap-1 border-r border-slate-100 px-2 last:border-r-0 sm:flex-row sm:gap-3 sm:rounded-[1.75rem] sm:border-0 sm:bg-white/70 sm:px-4 sm:py-3 sm:ring-1 sm:ring-black/5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#f6d55c]/30 sm:h-9 sm:w-9 sm:rounded-xl text-[#8a6500]"><Icon className="h-4 w-4" /></span>
+              <div className="text-center sm:text-left">
+                <p className="text-lg sm:text-xl font-bold tabular-nums text-[#1f1f1f]">{v}</p>
+                <p className="mt-0.5 text-[10px] leading-4 text-slate-500 sm:text-[11px]">{label}</p>
               </div>
             </div>
           ))}
         </div>
       )}
 
+      {!admin && rows.length > 0 && <div className="flex items-center gap-2 sm:hidden">
+        <div role="group" aria-label="Target frequency" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[{ key: '', label: 'All' }, ...PERIODS].map((frequency) => <button type="button" key={frequency.key} onClick={() => setFilterPeriod(frequency.key as '' | TargetPeriod)} aria-pressed={filterPeriod === frequency.key} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-semibold transition-colors ${filterPeriod === frequency.key ? 'border-[#2b2b2b] bg-[#2b2b2b] text-[#f6d55c]' : 'border-slate-200/70 bg-white/70 text-slate-500'}`}>{frequency.label}</button>)}
+        </div>
+        <span className="shrink-0 text-[10px] text-slate-400">{filtered.length}/{rows.length}</span>
+      </div>}
       {/* Filters */}
       {rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`${admin ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-2`}>
           {admin && (
             <CustomSelect
               className="w-[calc(50%-0.25rem)] sm:w-48"
@@ -330,7 +334,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
         <motion.div
           initial={reduceMotion ? false : 'hidden'} animate="show"
           variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           <AnimatePresence>
             {filtered.map((t) => {
@@ -345,13 +349,13 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   layout
                   variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } } }}
                   exit={{ opacity: 0, scale: 0.96 }}
-                  className={`group relative flex flex-col overflow-hidden ${GLASS} p-5 shadow-sm transition-shadow hover:shadow-xl`}
+                  className="group relative flex flex-col overflow-hidden rounded-[20px] border border-white/90 bg-white/90 p-3.5 shadow-sm transition-shadow hover:shadow-md sm:rounded-[1.75rem] sm:bg-white/70 sm:p-5"
                 >
                   <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#f6d55c]/0 blur-2xl transition-colors duration-300 group-hover:bg-[#f6d55c]/30" />
                   {/* top row */}
                   <div className="relative flex items-start justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-sm ring-1 ring-white/10">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-sm ring-1 ring-white/10">
                         <Icon className="h-4 w-4" />
                       </span>
                       <div>
@@ -362,7 +366,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                       </div>
                     </div>
                     {admin && (
-                      <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <div className="flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                         <button onClick={() => openEdit(t)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
                         <button onClick={() => remove(t)} disabled={busyId === t._id} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600" title="Delete">
                           {busyId === t._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -372,7 +376,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   </div>
 
                   {/* assignee */}
-                  <div className="relative mt-3">
+                  <div className="relative mt-2 sm:mt-3">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.employeeId ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'}`}>
                       {t.employeeId ? <User className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
                       {mine ? 'Assigned to you' : assignLabel(t)}
@@ -380,9 +384,9 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   </div>
 
                   {/* numbers */}
-                  <div className="relative mt-3 flex items-end justify-between">
+                  <div className="relative mt-3 flex items-end justify-between gap-2">
                     <div>
-                      <p className="text-2xl font-bold tabular-nums text-[#1f1f1f]">{fmtMetric(t.metric, t.actual)}</p>
+                      <p className="text-xl font-bold tabular-nums sm:text-2xl text-[#1f1f1f]">{fmtMetric(t.metric, t.actual)}</p>
                       <p className="text-[11px] text-slate-500">of {fmtMetric(t.metric, t.target)} target</p>
                     </div>
                     <span className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-[#f6d55c]/30 text-[#8a6500]'}`}>
@@ -391,7 +395,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   </div>
 
                   {/* progress bar */}
-                  <div className="relative mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                  <div role="progressbar" aria-label={`${periodLabel(t.period)} ${t.metric === 'amount' ? 'order amount' : 'new clients'} target progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, pctClamped)} className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 sm:h-2.5">
                     <motion.div
                       initial={reduceMotion ? false : { width: 0 }}
                       animate={{ width: `${pctClamped}%` }}
@@ -400,11 +404,11 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                     />
                   </div>
 
-                  <p className="relative mt-2.5 text-[11px] text-slate-500">
+                  <p className="relative mt-2 text-[10px] leading-4 text-slate-500 sm:mt-2.5 sm:text-[11px]">
                     {done
                       ? <span className="font-semibold text-emerald-600">Target achieved 🎉</span>
                       : <>{fmtMetric(t.metric, remaining)} to go</>}
-                    {t.note && <span className="block truncate text-slate-400">“{t.note}”</span>}
+                    {t.note && <span className="mt-2 block break-words border-t border-slate-100 pt-2 text-slate-400">“{t.note}”</span>}
                   </p>
                 </motion.div>
               );

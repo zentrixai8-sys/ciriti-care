@@ -1,0 +1,87 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Plus, X, Trash2, Loader2, Truck, Check, Banknote, Landmark, Clock } from 'lucide-react';
+import { erpApi, fmtMoney, type ProductOption } from './erpApi';
+import { OrderProductPicker } from './OrderProductPicker';
+
+type Item = { key: string; productId: string; productName: string; quantity: string; unitPrice: string; gstRate: string };
+const newItem = (): Item => ({ key: crypto.randomUUID(), productId: '', productName: '', quantity: '1', unitPrice: '', gstRate: '0' });
+const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const field = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-base font-normal text-slate-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 sm:text-sm';
+
+export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [customer, setCustomer] = useState({ name: '', phone: '', city: '', address: '' });
+  const [items, setItems] = useState<Item[]>(() => [newItem()]);
+  const [paymentMethod, setPaymentMethod] = useState('credit');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const savingRef = useRef(false), closeRef = useRef(onClose);
+  savingRef.current = saving; closeRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    formRef.current?.querySelector<HTMLButtonElement>('[aria-label="Close order form"]')?.focus();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingRef.current) closeRef.current();
+      if (event.key !== 'Tab') return;
+      const nodes = formRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+      if (!nodes?.length) return;
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', keydown);
+    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keydown); previous?.focus(); };
+  }, []);
+  const subtotalOf = (item: Item) => round((Number(item.quantity) || 0) * round(Number(item.unitPrice) || 0));
+  const subtotal = round(items.reduce((sum, item) => sum + subtotalOf(item), 0));
+  const tax = round(items.reduce((sum, item) => sum + round(subtotalOf(item) * (Number(item.gstRate) || 0) / 100), 0));
+  const total = round(subtotal + tax);
+  const changeItem = (key: string, field: 'quantity' | 'unitPrice' | 'gstRate', value: string) => setItems((rows) => rows.map((item) => item.key === key ? { ...item, [field]: value } : item));
+  const selectProduct = (key: string, product: ProductOption) => setItems((rows) => rows.map((item) => item.key === key ? { ...item, productId: product._id, productName: product.productName, unitPrice: String(product.unitPrice ?? 0), gstRate: String(product.gstRate ?? 0) } : item));
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); if (saving) return;
+    if (items.some((item) => !item.productId)) { setError('Select a product for every item.'); return; }
+    setSaving(true); setError('');
+    try {
+      await erpApi.createSalesOrder({ requestId, customer, paymentMethod, items: items.map((item) => ({ productId: item.productId, productName: item.productName, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice), gstRate: Number(item.gstRate) })) });
+      onSaved();
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not create order.'); }
+    finally { setSaving(false); }
+  };
+
+  return createPortal(<div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !saving && onClose()}>
+    <form ref={formRef} role="dialog" aria-modal="true" aria-labelledby="new-so-title" onSubmit={submit} onClick={(event) => event.stopPropagation()} className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-[#faf9f5] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl">
+      <header className="shrink-0 border-b border-amber-900/5 bg-gradient-to-br from-[#fffdf6] to-[#f7efcf] px-4 pb-3 pt-2 sm:px-5 sm:pt-4">
+        <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#d9d1b7] sm:hidden" />
+        <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2b2b2b] text-[#f6d55c]"><Truck className="h-4 w-4" /></span><div><h2 id="new-so-title" className="text-base font-bold tracking-tight text-slate-900">New sales order</h2><p className="mt-0.5 text-[10px] text-slate-500">Customer details, products and payment</p></div></div><button type="button" disabled={saving} onClick={onClose} aria-label="Close order form" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-amber-500"><X className="h-4 w-4" /></button></div>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <fieldset disabled={saving} className="min-w-0 space-y-4 p-4 sm:p-5">
+          <section className="space-y-2.5" aria-labelledby="so-customer-label"><h3 id="so-customer-label" className="text-xs font-semibold text-slate-700">Customer details</h3><div className="grid grid-cols-2 gap-2.5">
+            <label className="col-span-2 space-y-1 text-[11px] font-medium text-slate-500">Customer name<input required maxLength={160} autoComplete="organization" placeholder="Hospital or customer name" value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} className={field} /></label>
+            <label className="min-w-0 space-y-1 text-[11px] font-medium text-slate-500">Phone<input required type="tel" maxLength={20} inputMode="tel" placeholder="Phone number" value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} className={field} /></label>
+            <label className="min-w-0 space-y-1 text-[11px] font-medium text-slate-500">City<input maxLength={160} placeholder="City" value={customer.city} onChange={(event) => setCustomer({ ...customer, city: event.target.value })} className={field} /></label>
+            <label className="col-span-2 space-y-1 text-[11px] font-medium text-slate-500">Address <span className="font-normal text-slate-400">(optional)</span><input maxLength={1000} placeholder="Street, area or delivery location" value={customer.address} onChange={(event) => setCustomer({ ...customer, address: event.target.value })} className={field} /></label>
+          </div></section>
+
+          <section aria-labelledby="so-items-label" className="space-y-2"><div className="flex items-center justify-between"><h3 id="so-items-label" className="text-xs font-semibold text-slate-700">Order items <span className="ml-1 text-[10px] font-normal text-slate-400">({items.length})</span></h3><span className="text-[10px] text-slate-400">Prices in INR</span></div>
+            {items.map((item, index) => <div key={item.key} className="space-y-2.5 rounded-2xl border border-slate-200/70 bg-white p-3"><div className="flex items-center justify-between"><span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Item {index + 1}</span>{items.length > 1 && <button type="button" onClick={() => setItems((rows) => rows.filter((row) => row.key !== item.key))} aria-label={`Remove item ${index + 1}`} className="flex h-7 w-7 items-center justify-center text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>}</div>
+              <div><p className="mb-1 text-[10px] font-medium text-slate-500">Product / equipment</p><OrderProductPicker value={item.productName} selectedId={item.productId} disabled={saving} onSelect={(product) => selectProduct(item.key, product)} /></div>
+              <div className="grid grid-cols-[.7fr_1.3fr_.8fr] gap-2">{([{ field: 'quantity', label: 'Qty', min: '0.001', max: '1000000', step: '0.001' }, { field: 'unitPrice', label: 'Unit price', min: '0', max: '1000000000', step: '0.01' }, { field: 'gstRate', label: 'GST %', min: '0', max: '100', step: '0.01' }] as const).map(({ field: key, label, ...limits }) => <label key={key} className="min-w-0 space-y-1 text-[10px] font-medium text-slate-500">{label}<input required type="number" inputMode="decimal" {...limits} value={item[key]} onChange={(event) => changeItem(item.key, key, event.target.value)} className={field + ' px-2 tabular-nums'} /></label>)}</div>
+              {item.productId && <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] text-slate-400"><span>Item total incl. GST</span><span className="font-semibold tabular-nums text-slate-600">{fmtMoney(round(subtotalOf(item) + round(subtotalOf(item) * (Number(item.gstRate) || 0) / 100)))}</span></div>}
+            </div>)}
+            <button type="button" disabled={items.length >= 100} onClick={() => setItems([...items, newItem()])} className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#d9c98e] text-[11px] font-semibold text-[#8a6b18] disabled:opacity-40"><Plus className="h-3.5 w-3.5" />Add another item</button>
+          </section>
+
+          <section aria-labelledby="so-payment-label"><h3 id="so-payment-label" className="mb-2 text-xs font-semibold text-slate-700">Payment method</h3><div role="group" aria-labelledby="so-payment-label" className="grid grid-cols-3 gap-2">{[{ value: 'credit', label: 'Credit', icon: Clock }, { value: 'cash', label: 'Cash', icon: Banknote }, { value: 'bank_transfer', label: 'Bank transfer', icon: Landmark }].map(({ value, label, icon: Icon }) => <button type="button" key={value} onClick={() => setPaymentMethod(value)} aria-pressed={paymentMethod === value} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-1.5 text-[10px] font-medium ${paymentMethod === value ? 'border-[#d9be59] bg-[#fff3ca] text-[#735917]' : 'border-slate-200/70 bg-white text-slate-500'}`}><Icon className="h-3.5 w-3.5 shrink-0" />{label}</button>)}</div></section>
+          {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
+        </fieldset>
+      </div>
+
+      <footer className="shrink-0 border-t border-slate-200/60 bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 sm:px-5"><div className="mb-2 flex justify-between text-[10px] text-slate-400"><span>Subtotal {fmtMoney(subtotal)}</span><span>GST {fmtMoney(tax)}</span></div><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] text-slate-400">Total incl. GST</p><strong className="break-words text-lg font-bold tabular-nums text-slate-900">{fmtMoney(total)}</strong></div><button type="submit" disabled={saving} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2b2b2b] px-4 text-xs font-semibold text-[#f6d55c] disabled:opacity-50">{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}Create order</button></div></footer>
+    </form>
+  </div>, document.body);
+}

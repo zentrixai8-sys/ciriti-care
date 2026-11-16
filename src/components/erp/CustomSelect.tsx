@@ -13,6 +13,8 @@ interface CustomSelectProps {
   options: Option[];
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
 }
 
 export const CustomSelect: React.FC<CustomSelectProps> = ({
@@ -21,6 +23,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   options,
   placeholder = 'Select an option',
   className = 'w-full',
+  disabled = false,
+  ariaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,6 +57,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200 flex items-center justify-between"
@@ -68,13 +77,18 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className={`absolute left-0 z-50 w-max min-w-full max-w-[320px] rounded-xl border border-slate-300 bg-white shadow-lg overflow-hidden ${
+            role="listbox"
+            aria-label={ariaLabel || placeholder}
+            className={`absolute left-0 z-50 w-full min-w-0 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden ${
               position === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1'
             }`}
           >
             <div data-lenis-prevent className="erp-slim-scroll max-h-60 overflow-y-auto">
               {options.map((option) => (
                 <button
+                  type="button"
+                  role="option"
+                  aria-selected={value === option.value}
                   key={option.value}
                   onClick={() => {
                     onChange(option.value);

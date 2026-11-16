@@ -530,14 +530,14 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
 const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string; onClick?: () => void }>; accent: string; tint: string; className?: string; onClick?: () => void }> = ({ label, value, icon: Icon, accent, tint, className = '', onClick }) => {
   const Container = onClick ? 'button' : 'div';
   return (
-  <Container onClick={onClick} type={onClick ? 'button' : undefined} className={`w-full text-left ${onClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400' : ''} group relative overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-br from-white/95 to-white/60 px-4 py-3 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_8px_24px_-14px_rgba(15,23,42,0.25)] ${className}`}>
+  <Container onClick={onClick} type={onClick ? 'button' : undefined} className={`w-full text-left ${onClick ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400' : ''} group relative overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-br from-white/95 to-white/60 px-3 py-2.5 sm:px-4 sm:py-3 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_8px_24px_-14px_rgba(15,23,42,0.25)] ${className}`}>
     <span aria-hidden="true" className={`absolute bottom-4 left-0 top-4 w-[3px] rounded-r-full ${accent}`} />
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0 flex-1">
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 sm:text-[11px]">{label}</p>
         <p className={`break-words font-semibold leading-tight tracking-tight text-[#1f1f1f] tabular-nums ${label === 'Selected Date' ? 'text-xl sm:text-2xl' : 'text-[28px]'}`}>{value}</p>
       </div>
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint} ring-1 ring-inset ring-white/60`}>
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl ${tint} ring-1 ring-inset ring-white/60`}>
         <Icon className="h-5 w-5" />
       </span>
     </div>
@@ -667,17 +667,17 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const headAccent = morning ? 'from-amber-400 to-orange-500' : 'from-indigo-400 to-violet-600';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Banner */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
-        className={`relative overflow-hidden rounded-3xl border border-amber-100 bg-gradient-to-r ${morning ? 'from-amber-50 via-orange-50 to-white' : 'from-indigo-50 via-violet-50 to-white'} p-5 shadow-sm sm:p-6`}>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${headAccent} text-white shadow-lg`}>
-            {morning ? <Sun className="h-6 w-6" /> : <Moon className="h-6 w-6" />}
+        className={`relative overflow-hidden rounded-2xl border border-amber-100 sm:rounded-3xl bg-gradient-to-r ${morning ? 'from-amber-50 via-orange-50 to-white' : 'from-indigo-50 via-violet-50 to-white'} p-3.5 shadow-sm sm:p-6`}>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <span className={`flex h-10 w-10 shrink-0 items-center sm:h-12 sm:w-12 justify-center rounded-2xl bg-gradient-to-br ${headAccent} text-white shadow-lg`}>
+            {morning ? <Sun className="h-5 w-5 sm:h-6 sm:w-6" /> : <Moon className="h-5 w-5 sm:h-6 sm:w-6" />}
           </span>
-          <div className="min-w-0">
-            <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">Visit Plans</h2>
-            <p className="text-sm text-slate-500">Sales team daily planned company visits &amp; follow ups</p>
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-2xl">Visit Plans</h2>
+            <p className="mt-0.5 text-xs leading-4 text-slate-500 sm:text-sm">Sales team daily planned company visits &amp; follow ups</p>
           </div>
           <button onClick={() => setPlanOpen(true)}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 sm:ml-auto sm:w-auto text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400">
@@ -687,25 +687,25 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       </motion.div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/70 bg-white p-2.5 sm:gap-3 sm:p-3 shadow-sm">
         <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sales person, company name, address…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pl-9 pr-3 text-base outline-none sm:text-sm focus:border-cyan-400 focus:bg-white" />
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-base outline-none sm:text-sm focus:border-cyan-400 focus:bg-white" />
         </div>
         <div className="relative flex-1 sm:flex-none">
           <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-500" />
           <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-base font-semibold sm:w-auto sm:text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-base font-semibold sm:w-auto sm:text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
         </div>
         {/* morning / live meeting toggle */}
         <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
           <button onClick={() => { setShift('morning'); setLive(false); }}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${!live ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${!live ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
             <Sun className="h-3.5 w-3.5" /> Morning
           </button>
           <button onClick={() => setLive(true)}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${live ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+            className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${live ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
@@ -715,8 +715,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
         </div>
         {/* summary / all toggle */}
         <div className="flex flex-1 rounded-xl bg-slate-100 p-1 sm:inline-flex sm:flex-none">
-          <button onClick={() => setTab('summary')} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sales Person</span> Summary</button>
-          <button onClick={() => setTab('all')} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors sm:flex-none ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> All Plans ({totalCompanies})</button>
+          <button onClick={() => setTab('summary')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sales Person</span> Summary</button>
+          <button onClick={() => setTab('all')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> <span className="whitespace-nowrap">All Plans ({totalCompanies})</span></button>
         </div>
         {/* grid / list toggle */}
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
@@ -726,7 +726,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
         <StatCard onClick={() => setTab('all')} label="Total Companies Planned" value={totalCompanies} icon={Building2} accent="bg-orange-500" tint="bg-amber-100 text-amber-600" />
         <StatCard onClick={() => setTab('summary')} label="Active Sales Executives" value={activeExecs} icon={Users} accent="bg-sky-500" tint="bg-sky-100 text-sky-600" />
         <StatCard label="Selected Date" value={<span className="text-emerald-600">{date.split('-').reverse().join('-')}</span>} icon={Calendar} accent="bg-emerald-500" tint="bg-emerald-100 text-emerald-600" className="col-span-2 sm:col-span-1" />
@@ -734,9 +734,9 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
 
       {/* Body */}
       {loading ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-20 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
+        <div className="rounded-2xl border border-slate-200/70 bg-white py-10 text-center sm:py-20 shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
       ) : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
+        <div className="rounded-2xl border border-slate-200/70 bg-white px-3 py-8 text-center sm:py-16 shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm text-slate-400">{live ? 'No one is in a live meeting right now.' : `No ${shift} plans for this day.`}</p>
           <button onClick={() => setPlanOpen(true)} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-400"><Plus className="h-3.5 w-3.5" /> Create a plan</button>

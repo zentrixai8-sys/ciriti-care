@@ -11,7 +11,7 @@ for (const [role, own] of Object.entries(modules)) {
         if (other !== role) assert.equal(canAccess(role, path, method), false);
       }
       assert.equal(canAccess(role, '/settings/notifications', method), false);
-      assert.equal(canAccess(role, '/dashboard', method), false);
+      assert.equal(canAccess(role, '/dashboard', method), role === 'sales' && method === 'GET');
     }
   });
 }
@@ -24,4 +24,12 @@ test('shared lookups are read only; admin keeps access', () => {
   assert.equal(canAccess('inventory', '/settings/ui', 'PATCH'), false);
   for (const path of Object.values(modules)) assert.equal(canAccess('admin', path, 'DELETE'), true);
   assert.equal(canAccess('client', '/team'), false);
+});
+
+test('employee sales order permissions follow assigned page access', () => {
+  for (const role of ['employee', 'user', 'sales']) {
+    assert.equal(canAccess(role, '/sales-orders', 'POST', ['so']), true);
+    assert.equal(canAccess(role, '/sales-orders', 'GET', ['so']), true);
+    assert.equal(canAccess(role, '/sales-orders', 'POST', ['attendance']), false);
+  }
 });

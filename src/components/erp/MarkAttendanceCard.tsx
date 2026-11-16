@@ -113,9 +113,7 @@ export const MarkAttendanceCard: React.FC<{
 
       {/* Refresh Button */}
       <button onClick={loadTodayAttendance}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 flex items-center justify-center gap-2">
-        <RefreshCw className="h-4 w-4" /> Refresh
-      </button>
+        aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className="h-3.5 w-3.5" /></button>
 
       {/* Location Guard Card */}
       <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 space-y-3">

@@ -1,3 +1,6 @@
+import expenseRoutes from './expenses.js';
+import { buildEmployeeOrder, targetActualPipeline } from '../salesOrders.js';
+import { isEmployee, leaveChanges, resolveLeaveChange, leaveDecisionNotice } from '../leaveChanges.js';
 import userManagementRoutes from './userManagement.js';
 import careerJobsRoutes from './careerJobs.js';
 import customerEquipmentRoutes from './customerEquipment.js';
@@ -26,6 +29,7 @@ const COL = {
   attendances: process.env.MONGODB_ATTENDANCE_COLLECTION || 'attendances',
   attendanceLogs: process.env.MONGODB_ATTENDANCE_LOGS_COLLECTION || 'attendancelogs',
   leaves: process.env.MONGODB_LEAVES_COLLECTION || 'leaves',
+  expenses: process.env.MONGODB_EXPENSES_COLLECTION || 'employeeexpenses',
   // Brand-new collection for the sales field-visit / follow-up tracker. Nothing else
   // in the database is touched — this collection is created on first insert only.
   salesVisits: process.env.MONGODB_SALES_VISITS_COLLECTION || 'salesvisits',
@@ -61,6 +65,7 @@ router.use(departmentAccess);
 router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
+router.use('/expenses', expenseRoutes);
 
 // Small polling payloads: never send complete records or tracking histories.
 async function liveMeetingRows(db) {
@@ -77,7 +82,7 @@ router.get('/live-meetings', async (_req, res) => {
 });
 
 router.get('/notification-summary', async (req, res) => {
-  const employeeId = req.query.employeeId;
+  const employeeId = isEmployee(req.accountRole) ? req.accountUserId : req.query.employeeId;
   if (employeeId && !ObjectId.isValid(String(employeeId))) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
   try {
     const db = await getDb();
@@ -85,7 +90,8 @@ router.get('/notification-summary', async (req, res) => {
     const notif = (await db.collection(COL.appSettings).findOne({ key: 'notifications' }))?.notifications || {};
     const on = (k) => notif[k] !== false;
     const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
-    const [leaves, visits, enquiries, tasks] = await Promise.all([
+    leaveMatch.deletedAt = { $exists: false };
+    const [leaves, visits, enquiries, tasks, leaveDecisions, expenses] = await Promise.all([
       on('leave') ? db.collection(COL.leaves).aggregate([
         { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
@@ -94,9 +100,22 @@ router.get('/notification-summary', async (req, res) => {
       (employeeId || !on('visit')) ? [] : liveMeetingRows(db),
       (employeeId || !on('enquiry')) ? [] : db.collection(COL.enquiries).find({ followUpStatus: { $in: ['new', null, ''] } }, { projection: { name: 1, product: 1, phone: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray(),
       (employeeId && on('oneTimeTask')) ? db.collection(COL.tasks).find({ assignedToId: new ObjectId(String(employeeId)), status: 'pending' }, { projection: { doctorName: 1, hospital: 1, purpose: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
+      employeeId ? db.collection(COL.notifications).find({ recipientId: String(employeeId), entity: 'leave-result' }, { projection: { title: 1, body: 1, decision: 1, action: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
+      db.collection(COL.expenses).find(employeeId ? { employeeId: { $in: [new ObjectId(String(employeeId)), String(employeeId)] }, grandTotal: { $gt: 0 }, status: { $in: ['Approved', 'Rejected', 'Paid'] } } : { grandTotal: { $gt: 0 }, status: 'Pending' }, { projection: { employeeId: 1, grandTotal: 1, date: 1, status: 1, updatedAt: 1, createdAt: 1, reviewNote: 1 } }).sort({ updatedAt: -1 }).limit(20).toArray(),
     ]);
-    res.json({ ok: true, leaves, visits, enquiries, tasks });
+    const state = await db.collection('notificationstates').findOne({ _id: req.accountUserId });
+    res.json({ ok: true, leaves, visits, enquiries, tasks, leaveDecisions, expenses, dismissedIds: state?.dismissedIds || [] });
   } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
+});
+
+router.post('/notification-summary/dismiss', async (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || ids.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,180}$/.test(id))) return res.status(400).json({ ok: false, error: 'Select valid notifications' });
+  try {
+    const db = await getDb();
+    await db.collection('notificationstates').updateOne({ _id: req.accountUserId }, { $addToSet: { dismissedIds: { $each: [...new Set(ids)] } }, $set: { updatedAt: new Date() } }, { upsert: true });
+    res.json({ ok: true });
+  } catch { res.status(500).json({ ok: false, error: 'Could not delete notifications. Please try again.' }); }
 });
 
 router.get('/push/config', (_req, res) => res.json({ ok: true, publicKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY : null }));
@@ -774,8 +793,10 @@ router.get('/attendance', async (req, res) => {
         { date: dateStr },
       ];
     }
-    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
-      match.employeeId = new ObjectId(String(req.query.employeeId));
+    const employeeId = ['user', 'employee', 'sales'].includes(req.accountRole)
+      ? req.accountUserId : req.query.employeeId;
+    if (employeeId && ObjectId.isValid(String(employeeId))) {
+      match.employeeId = { $in: [new ObjectId(String(employeeId)), String(employeeId)] };
     }
 
     const lookupStage = {
@@ -1100,8 +1121,9 @@ router.patch('/attendance/checkout', async (req, res) => {
 router.get('/leaves', async (req, res) => {
   try {
     const db = await getDb();
-    const match = {};
-    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
+    const match = { deletedAt: { $exists: false } };
+    if (isEmployee(req.accountRole)) match.employeeId = { $in: [new ObjectId(req.accountUserId), req.accountUserId] };
+    if (!isEmployee(req.accountRole) && req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) {
       match.employeeId = new ObjectId(String(req.query.employeeId));
     }
     const rows = await db.collection(COL.leaves).aggregate([
@@ -1120,7 +1142,7 @@ router.get('/leaves', async (req, res) => {
 
 router.post('/leaves', async (req, res) => {
   const b = req.body || {};
-  const id = String(b.employeeId || '');
+  const id = String(isEmployee(req.accountRole) ? req.accountUserId : b.employeeId || '');
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid employee id' });
   const halfDay = b.halfDay === true || b.halfDay === 'true';
   const fromDate = b.fromDate ? new Date(b.fromDate) : null;
@@ -1166,6 +1188,30 @@ async function leaveAdmin(req, res, next) {
   } catch { res.status(500).json({ ok: false, error: 'Could not verify admin access' }); }
 }
 
+router.post('/leaves/:id/change-request', async (req, res) => {
+  if (!isEmployee(req.accountRole)) return res.status(403).json({ ok: false, error: 'Employee access required' });
+  if (!ObjectId.isValid(req.params.id) || !['edit', 'delete'].includes(req.body?.action)) return res.status(400).json({ ok: false, error: 'Invalid request' });
+  try {
+    const db = await getDb();
+    const leaves = db.collection(COL.leaves);
+    const leave = await leaves.findOne({ _id: new ObjectId(req.params.id), employeeId: { $in: [new ObjectId(req.accountUserId), req.accountUserId] }, deletedAt: { $exists: false } });
+    if (!leave) return res.status(404).json({ ok: false, error: 'Leave not found' });
+    const changes = req.body.action === 'edit' ? leaveChanges(req.body.details || {}) : null;
+    const id = new ObjectId();
+    const changeRequest = { id, action: req.body.action, changes, status: 'pending', requestedAt: new Date(), requestedBy: req.accountUserId, baseUpdatedAt: leave.updatedAt };
+    const result = await leaves.updateOne({ _id: leave._id, updatedAt: leave.updatedAt, 'changeRequest.status': { $ne: 'pending' } }, { $set: { changeRequest } });
+    if (!result.matchedCount) return res.status(409).json({ ok: false, error: 'A request is already pending or this leave changed. Refresh and try again.' });
+    const employee = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.accountUserId) });
+    const name = employee?.username || employee?.name || 'Employee';
+    const summary = (value) => `${value.type} | ${new Date(value.fromDate).toISOString().slice(0, 10)} to ${new Date(value.toDate).toISOString().slice(0, 10)}${value.halfDay ? ' | Half day ' + value.session : ''} | ${value.reason || 'No reason'}`;
+    const notice = { category: req.body.action === 'edit' ? 'editApproval' : 'deleteApproval', title: `${name}: leave ${req.body.action} request`, body: `Current: ${summary(leave)}${changes ? '\nRequested: ' + summary(changes) : '\nRequest to delete this leave.'}`, actorName: name, actorRole: req.accountRole, entity: 'leave', leaveId: leave._id, requestId: id, requiresApproval: true, status: 'pending', createdAt: new Date() };
+    try { await db.collection(COL.notifications).insertOne({ _id: id, ...notice }); }
+    catch (error) { await leaves.updateOne({ _id: leave._id, 'changeRequest.id': id }, { $unset: { changeRequest: '' } }); throw error; }
+    await queuePushEvent('leave-change-' + id, { admins: true }, { title: notice.title, body: 'Review the request in Notifications.', tag: 'leave-change-' + id, page: 'notices' }).catch(() => {});
+    res.status(201).json({ ok: true });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message || 'Could not submit request' }); }
+});
+
 router.patch('/leaves/:id/details', pushSession, leaveAdmin, async (req, res) => {
   const { id } = req.params;
   const b = req.body || {};
@@ -1195,7 +1241,7 @@ router.delete('/leaves/:id', pushSession, leaveAdmin, async (req, res) => {
   } catch { res.status(500).json({ ok: false, error: 'Could not delete leave' }); }
 });
 
-router.patch('/leaves/:id', async (req, res) => {
+router.patch('/leaves/:id', pushSession, leaveAdmin, async (req, res) => {
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid leave id' });
   const status = String(req.body?.status || '').trim().toLowerCase();
@@ -2070,7 +2116,7 @@ router.get('/employees', async (_req, res) => {
 router.get('/products-list', async (req, res) => {
   try {
     const db = await getDb();
-    const q = String(req.query.q || '').trim();
+    const q = String(req.query.q || '').trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const filter = q
       ? { $or: [
           { productName: { $regex: q, $options: 'i' } },
@@ -2079,9 +2125,9 @@ router.get('/products-list', async (req, res) => {
         ] }
       : {};
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const rows = await db.collection(COL.products).find(filter).sort({ productName: 1 }).limit(limit).toArray();
+    const rows = await db.collection(req.query.source === 'catalog' ? COL.catalogProducts : COL.products).find(filter).sort({ productName: 1 }).limit(limit).toArray();
     res.json({ ok: true, rows: rows.map((p) => ({
-      _id: p._id, productName: p.productName || '', hsnCode: p.hsnCode || '',
+      _id: p._id, productCode: p.productCode || '', productName: p.productName || '', hsnCode: p.hsnCode || '',
       unitPrice: Number(p.unitPrice) || 0, gstRate: Number(p.gstRate) || 0,
     })) });
   } catch (err) {
@@ -2204,13 +2250,45 @@ router.patch('/quotations/:id/pdf', async (req, res) => {
 });
 
 listRoute('/purchase-orders', COL.purchaseOrders);
-listRoute('/sales-orders', COL.salesOrders, { sort: { orderDate: -1 } });
+router.get('/sales-orders', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (isEmployee(req.accountRole)) {
+      const rows = await db.collection(COL.salesOrders).find({ salesPersonId: { $in: [req.accountUserId, new ObjectId(req.accountUserId)] } }).sort({ orderDate: -1 }).limit(MAX).toArray();
+      return res.json({ ok: true, exists: true, count: rows.length, rows: rows.map(clean) });
+    }
+    const { exists, rows } = await listCollection(db, COL.salesOrders, { sort: { orderDate: -1 } });
+    res.json({ ok: true, exists, count: rows.length, rows });
+  } catch { res.status(500).json({ ok: false, error: 'Could not load sales orders' }); }
+});
+router.post('/sales-orders', async (req, res) => {
+  if (!isEmployee(req.accountRole)) return res.status(403).json({ ok: false, error: 'Use an employee account to create an employee sales order.' });
+  try {
+    const db = await getDb();
+    const employee = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.accountUserId) });
+    const body = req.body || {};
+    let items = body.items;
+    if (Array.isArray(items) && items.some((item) => item?.productId)) {
+      if (items.length > 100 || items.some((item) => item?.productId && !ObjectId.isValid(String(item.productId)))) return res.status(400).json({ ok: false, error: 'Select valid catalog products.' });
+      const ids = items.filter((item) => item?.productId).map((item) => new ObjectId(String(item.productId)));
+      const products = await db.collection(COL.catalogProducts).find({ _id: { $in: ids } }, { projection: { productName: 1 } }).toArray();
+      const byId = new Map(products.map((product) => [String(product._id), product]));
+      if (items.some((item) => item?.productId && !byId.has(String(item.productId)))) return res.status(400).json({ ok: false, error: 'A selected product is no longer available. Please select it again.' });
+      items = items.map((item) => item.productId ? { ...item, productName: byId.get(String(item.productId)).productName } : item);
+    }
+    const doc = buildEmployeeOrder({ ...body, items }, { id: req.accountUserId, name: employee?.username || employee?.name || 'Employee' });
+    const coll = db.collection(COL.salesOrders);
+    await coll.updateOne({ _id: doc._id }, { $setOnInsert: doc }, { upsert: true });
+    res.status(201).json({ ok: true, row: clean(await coll.findOne({ _id: doc._id })) });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message || 'Could not create sales order' }); }
+});
 listRoute('/products', COL.catalogProducts, { sort: { updatedAt: -1 } });
 
 // Tag a sales order with the responsible salesperson (employee). This is what lets
 // per-employee targets measure their own order amount / new clients. Pass an empty
 // employeeId to clear the assignment. Writes ONLY the salesPerson* fields.
 router.patch('/sales-orders/:id/salesperson', async (req, res) => {
+  if (isEmployee(req.accountRole)) return res.status(403).json({ ok: false, error: 'Only an administrator can reassign orders.' });
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid id' });
   const b = req.body || {};
@@ -3036,9 +3114,26 @@ router.patch('/billings/:id/followup', async (req, res) => {
 });
 
 // Dashboard — counts and a few recent enquiries.
-router.get('/dashboard', async (_req, res) => {
+router.get('/dashboard', async (req, res) => {
   try {
     const db = await getDb();
+    if (['employee', 'user', 'sales'].includes(req.accountRole)) {
+      const ids = [new ObjectId(req.accountUserId), String(req.accountUserId)];
+      const own = (field) => ({ [field]: { $in: ids } });
+      const count = async (name, filter) => (await collectionExists(db, name)) ? db.collection(name).countDocuments(filter) : 0;
+      const [attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks] = await Promise.all([
+        count(COL.attendanceLogs, own('employeeId')),
+        count(COL.leaves, { ...own('employeeId'), deletedAt: { $exists: false } }),
+        count(COL.visits, own('employeeId')),
+        count(COL.quotations, own('employeeId')),
+        count(COL.salesOrders, own('salesPersonId')),
+        count(COL.tasks, { ...own('assignedToId'), status: 'pending' }),
+        count(COL.tasks, { ...own('assignedToId'), status: 'completed' }),
+      ]);
+      const recentTasks = (await collectionExists(db, COL.tasks))
+        ? (await db.collection(COL.tasks).find(own('assignedToId')).sort({ createdAt: -1 }).limit(5).toArray()).map(clean) : [];
+      return res.json({ ok: true, personal: true, counts: { attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks }, recentTasks });
+    }
     const countSafe = async (name) =>
       (await collectionExists(db, name)) ? db.collection(name).countDocuments({}) : 0;
 
@@ -3280,38 +3375,14 @@ function periodRange(period, ref = new Date()) {
 // that salesperson count; otherwise every order in the window counts (company-wide).
 async function computeTargetActual(db, metric, start, end, employeeId = null) {
   if (!(await collectionExists(db, COL.salesOrders))) return 0;
-  const coll = db.collection(COL.salesOrders);
-  // Orders carry `orderDate` (preferred) and fall back to `createdAt`. Cancelled
-  // orders are excluded from both amount and client counts.
-  const dateExpr = { $ifNull: ['$orderDate', '$createdAt'] };
-  const conds = [
-    { $gte: [dateExpr, start] },
-    { $lt: [dateExpr, end] },
-    { $ne: [{ $ifNull: ['$status', ''] }, 'cancelled'] },
-  ];
-  if (employeeId) conds.push({ $eq: [{ $ifNull: ['$salesPersonId', ''] }, String(employeeId)] });
-  const match = { $expr: { $and: conds } };
-  if (metric === 'clients') {
-    // Distinct customers (by `user`) who placed an order in the window.
-    const rows = await coll.aggregate([
-      { $match: match },
-      { $group: { _id: { $ifNull: ['$user', '$shippingAddress.phone'] } } },
-      { $count: 'n' },
-    ]).toArray();
-    return rows[0]?.n || 0;
-  }
-  // amount: grand total of orders in the window (falls back to subtotal).
-  const rows = await coll.aggregate([
-    { $match: match },
-    { $group: { _id: null, total: { $sum: { $ifNull: ['$totalPrice', '$subtotal'] } } } },
-  ]).toArray();
-  return +(rows[0]?.total || 0).toFixed(2);
+  const rows = await db.collection(COL.salesOrders).aggregate(targetActualPipeline(metric, start, end, employeeId)).toArray();
+  return metric === 'clients' ? rows[0]?.n || 0 : +(rows[0]?.total || 0).toFixed(2);
 }
 
 // Enrich a stored target document with its live actual + percentage for this window.
-async function enrichTarget(db, doc) {
+async function enrichTarget(db, doc, viewerEmployeeId = null) {
   const { start, end } = periodRange(doc.period);
-  const actual = await computeTargetActual(db, doc.metric, start, end, doc.employeeId || null);
+  const actual = await computeTargetActual(db, doc.metric, start, end, viewerEmployeeId || doc.employeeId || null);
   const target = Number(doc.target) || 0;
   const pct = target > 0 ? Math.round((actual / target) * 100) : 0;
   return {
@@ -3339,10 +3410,10 @@ router.get('/targets', async (req, res) => {
   try {
     const db = await getDb();
     if (!(await collectionExists(db, COL.targets))) return res.json({ ok: true, rows: [] });
-    const employeeId = String(req.query.employeeId || '').trim();
+    const employeeId = String(isEmployee(req.accountRole) ? req.accountUserId : req.query.employeeId || '').trim();
     const filter = employeeId ? { $or: [{ employeeId }, { employeeId: null }, { employeeId: { $exists: false } }] } : {};
     const docs = await db.collection(COL.targets).find(filter).sort({ metric: 1, createdAt: 1 }).toArray();
-    const rows = await Promise.all(docs.map((d) => enrichTarget(db, d)));
+    const rows = await Promise.all(docs.map((d) => enrichTarget(db, d, isEmployee(req.accountRole) ? req.accountUserId : null)));
     res.json({ ok: true, rows });
   } catch (err) {
     console.error('[erp targets list] error:', err);
@@ -3464,6 +3535,7 @@ router.get('/payroll/prefill', async (req, res) => {
     let leaveDays = 0;
     if (await collectionExists(db, COL.leaves)) {
       const leaves = await db.collection(COL.leaves).find({
+        deletedAt: { $exists: false },
         employeeId: new ObjectId(employeeId),
         status: { $in: ['approved', 'Approved', 'APPROVED'] },
       }).toArray();
@@ -3738,13 +3810,13 @@ router.get('/notices', async (req, res) => {
   try {
     const db = await getDb();
     if (!(await collectionExists(db, COL.notifications))) return res.json({ ok: true, rows: [], counts: { pending: 0, unread: 0 } });
-    const q = {};
+    const q = { recipientId: { $exists: false } };
     if (req.query.status) q.status = String(req.query.status);
     const coll = db.collection(COL.notifications);
     const [rows, pending, unread] = await Promise.all([
       coll.find(q).sort({ createdAt: -1 }).limit(60).toArray(),
-      coll.countDocuments({ status: 'pending' }),
-      coll.countDocuments({ status: { $in: ['pending', 'unread'] } }),
+      coll.countDocuments({ recipientId: { $exists: false }, status: 'pending' }),
+      coll.countDocuments({ recipientId: { $exists: false }, status: { $in: ['pending', 'unread'] } }),
     ]);
     res.json({ ok: true, rows: rows.map(clean), counts: { pending, unread } });
   } catch (err) {
@@ -3777,11 +3849,19 @@ router.patch('/notices/:id', async (req, res) => {
   if (!NOTICE_STATUSES.includes(status)) return res.status(400).json({ ok: false, error: 'Invalid status' });
   try {
     const db = await getDb();
+    const notice = await db.collection(COL.notifications).findOne({ _id: new ObjectId(id) });
+    if (notice?.entity === 'leave' && notice.requestId) {
+      if (!['admin', 'superadmin', 'hr'].includes(req.accountRole)) return res.status(403).json({ ok: false, error: 'Admin access required' });
+      const leave = await resolveLeaveChange(db, COL.leaves, notice, status, req.accountUserId);
+      const resultNotice = leaveDecisionNotice(leave, notice, status);
+      await db.collection(COL.notifications).updateOne({ _id: resultNotice._id }, { $setOnInsert: resultNotice }, { upsert: true });
+      await queuePushEvent(resultNotice._id, { userIds: [resultNotice.recipientId] }, { title: resultNotice.title, body: resultNotice.body, tag: resultNotice._id, page: 'leaves' });
+    }
     await db.collection(COL.notifications).updateOne({ _id: new ObjectId(id) }, { $set: { status, updatedAt: new Date() } });
     res.json({ ok: true });
   } catch (err) {
     console.error('[erp notice update] error:', err);
-    res.status(500).json({ ok: false, error: 'Failed to update notification' });
+    res.status(500).json({ ok: false, error: err.message || 'Failed to update notification' });
   }
 });
 

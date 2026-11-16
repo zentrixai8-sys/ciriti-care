@@ -91,31 +91,31 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
   const set = (k: keyof typeof form, v: string) => setForm((p) => ({ ...p, [k]: v }));
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-3 sm:flex">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-md ring-1 ring-white/10"><ListChecks className="h-5 w-5" /></span>
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-[#1f1f1f]">{admin ? 'One-Time Tasks' : 'My Tasks'}</h2>
             <p className="text-xs text-slate-500">{admin ? 'Assign a doctor / person to meet, and track completion.' : 'Tasks assigned to you — complete with a remark.'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={load} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
-          {admin && <button onClick={openAssign} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign task</button>}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <button aria-label="Refresh tasks" onClick={load} title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+          {admin && <button onClick={openAssign} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black sm:min-h-0 sm:flex-none"><Plus className="h-4 w-4" /> Assign task</button>}
         </div>
       </div>
 
       {/* stats */}
       {rows.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {[
             { label: 'Total', value: stats.total, icon: ListChecks, tone: 'bg-slate-100 text-slate-600' },
             { label: 'Pending', value: stats.pending, icon: Clock, tone: 'bg-amber-100 text-amber-700' },
             { label: 'Completed', value: stats.completed, icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-700' },
           ].map(({ label, value, icon: Icon, tone }) => (
-            <div key={label} className={`${GLASS} flex items-center gap-3 px-4 py-3`}>
+            <div key={label} className={`${GLASS} flex flex-col items-center gap-1.5 px-2 py-3 text-center sm:flex-row sm:gap-3 sm:px-4 sm:text-left`}>
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span>
               <div><p className="text-xl font-bold tabular-nums text-[#1f1f1f]">{value}</p><p className="text-[11px] text-slate-500">{label}</p></div>
             </div>
@@ -127,9 +127,9 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
 
       {/* filter */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Task status filter">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center" role="group" aria-label="Task status filter">
           {([{ value: 'all', label: 'All Tasks' }, { value: 'pending', label: 'Pending Tasks' }, { value: 'completed', label: 'Done Tasks' }] as const).map(({ value, label }) => (
-            <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${filter === value ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{label}</button>
+            <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`min-h-11 rounded-full px-2 py-2 text-[11px] font-semibold transition-colors sm:min-h-0 sm:px-3.5 sm:text-xs ${filter === value ? 'bg-[#2b2b2b] text-white' : 'bg-white text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>{label}</button>
           ))}
         </div>
         {admin && <div className="w-full sm:w-60"><p className={lbl}>Employee</p><CustomSelect value={employeeFilter} onChange={setEmployeeFilter} options={employeeOptions} placeholder="All employees" /></div>}
@@ -140,10 +140,10 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       {loading ? (
         <div className="flex items-center justify-center py-16 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
       ) : shown.length === 0 ? (
-        <div className={`${GLASS} flex flex-col items-center justify-center gap-2 py-16 text-center`}>
+        <div className={`${GLASS} flex flex-col items-center justify-center gap-3 px-5 py-10 text-center sm:py-16`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><ListChecks className="h-6 w-6" /></span>
           <p className="text-base font-semibold text-slate-800">{rows.length > 0 ? 'No matching tasks' : admin ? 'No tasks yet' : 'No tasks assigned'}</p>
-          <p className="max-w-sm text-sm text-slate-500">{rows.length > 0 ? 'Change the status or employee filter to see other tasks.' : admin ? 'Assign a task — pick an employee and the doctor they should meet.' : 'Tasks your manager assigns will appear here.'}</p>
+          <p className="max-w-sm text-sm leading-6 text-slate-500">{rows.length > 0 ? 'Change the status or employee filter to see other tasks.' : admin ? 'Assign a task — pick an employee and the doctor they should meet.' : 'Tasks your manager assigns will appear here.'}</p>
           {admin && rows.length === 0 && <button onClick={openAssign} className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Assign your first task</button>}
         </div>
       ) : (
@@ -155,10 +155,10 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
                 <motion.div key={t._id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.35, ease: EASE }}
                   className={`${GLASS} flex flex-col gap-3 p-4`}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5">
+                    <div className="flex min-w-0 items-start gap-2.5">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2a9d8f] to-[#136e69] text-white shadow-sm"><Stethoscope className="h-4.5 w-4.5" /></span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800">Meet {t.doctorName}</p>
+                        <p className="break-words text-sm font-semibold text-slate-800">Meet {t.doctorName}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
                           {t.hospital && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" />{t.hospital}</span>}
                           {t.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{t.city}</span>}

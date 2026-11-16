@@ -340,9 +340,7 @@ export const CustomerPage: React.FC = () => {
             <Download className="h-5 w-5" />
           </button>
           <button onClick={load} title="Refresh"
-            className="rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]">
-            <RefreshCw className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+            aria-label="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
           <button onClick={() => setAdding(true)}
             className="flex shrink-0 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 py-2.5 font-medium text-white transition hover:bg-black sm:px-5">
             <Plus className="h-5 w-5 shrink-0" /><span className="whitespace-nowrap">Add Customer</span>

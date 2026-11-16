@@ -68,10 +68,8 @@ export const DataTable: React.FC<DataTableProps> = ({
           <motion.button
             whileTap={still ? undefined : { scale: 0.95 }}
             onClick={onRefresh}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-cyan-300 hover:text-cyan-700"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </motion.button>
+            aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500 ml-auto"
+          ><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></motion.button>
         )}
       </div>
       )}

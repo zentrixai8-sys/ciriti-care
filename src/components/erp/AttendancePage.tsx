@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, Calendar, Download, RefreshCw, X, ChevronLeft, ChevronRight,
   TrendingUp, CheckCircle, XCircle, Clock, AlertTriangle, ExternalLink, Plus, Edit3, Trash2,
-  List, Filter, Check, Loader2, Navigation, FileSpreadsheet
+  List, Filter, Check, Loader2, Navigation, FileSpreadsheet, Coffee
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { MarkAttendanceModal } from './MarkAttendanceModal';
-import { MarkAttendanceCard } from './MarkAttendanceCard';
 import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -86,6 +86,35 @@ function parseHours(
   return null;
 }
 
+function shiftHours(employee?: EmployeeOption | null): number {
+  const minutes = (value?: string) => {
+    const match = value?.match(/^(\d{1,2}):(\d{2})$/);
+    return match && +match[1] < 24 && +match[2] < 60 ? +match[1] * 60 + +match[2] : null;
+  };
+  const start = minutes(employee?.shiftStart), end = minutes(employee?.shiftEnd);
+  if (start === null || end === null || start === end) return 8;
+  return ((end - start + 1440) % 1440) / 60;
+}
+
+function timingResult(rec: AttendanceRecord, fullDay: number): DayStatusResult {
+  const punchIn = rec.inDateTime || rec.loginDateTime;
+  const punchOut = rec.outDateTime || rec.logoutDateTime;
+  const hours = punchIn && punchOut
+    ? parseHours(null, punchIn, punchOut)
+    : punchIn || punchOut ? null : parseHours(rec.totalHours);
+  if (rec.status === 'absent') return { status: 'absent', hours: 0, label: 'Absent' };
+  if (hours === null) return { status: 'punch_miss', hours, label: 'Punch Miss (Incomplete punches)' };
+  if (hours === 0) return { status: 'absent', hours, label: 'Absent' };
+  const status = hours >= fullDay ? 'present' : hours >= fullDay / 2 ? 'half_day' : 'punch_miss';
+  return { status, hours, label: `${status.replace('_', ' ')} (${formatHours(hours)})` };
+}
+
+function formatHours(hours: number | null): string {
+  if (hours === null) return '-';
+  const minutes = Math.round(hours * 60);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 type DayStatusType = 'present' | 'half_day' | 'absent' | 'punch_miss' | 'sunday' | 'today' | 'future' | 'empty';
 
 interface DayStatusResult {
@@ -105,7 +134,8 @@ function evaluateDayByTiming(
   dayNum: number,
   selectedMonth: number,
   selectedYear: number,
-  weekOffDay: number = 0
+  weekOffDay: number = 0,
+  fullDay: number = 8
 ): DayStatusResult {
   const cellDate = new Date(selectedYear, selectedMonth - 1, dayNum);
   const isWeekOff = weekOffDay >= 0 && cellDate.getDay() === weekOffDay;
@@ -120,40 +150,7 @@ function evaluateDayByTiming(
     cellDate.getTime() > new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
   if (rec) {
-    const hours = parseHours(
-      rec.totalHours,
-      rec.inDateTime || rec.loginDateTime,
-      rec.outDateTime || rec.logoutDateTime
-    );
-
-    // Explicit absent or 0 hours
-    if (rec.status === 'absent' || hours === 0) {
-      return { status: 'absent', hours: 0, label: 'Absent' };
-    }
-
-    // Timing rules:
-    // >= 8 hours -> Full Day Present
-    // >= 4 hours and < 8 hours -> Half Day
-    // < 4 hours or In only -> Punch Miss
-    if (hours !== null) {
-      if (hours >= 8) {
-        return { status: 'present', hours, label: `Present (${Math.floor(hours)}h ${Math.round((hours % 1) * 60)}m)` };
-      } else if (hours >= 4) {
-        return { status: 'half_day', hours, label: `Half Day (${Math.floor(hours)}h ${Math.round((hours % 1) * 60)}m)` };
-      } else {
-        return { status: 'punch_miss', hours, label: `Punch Miss (${Math.floor(hours)}h ${Math.round((hours % 1) * 60)}m < 4h)` };
-      }
-    }
-
-    if (rec.status === 'half_day') {
-      return { status: 'half_day', hours: 4.5, label: 'Half Day (4h 30m)' };
-    }
-
-    if (rec.status === 'punch_miss' || (rec.inDateTime && !rec.outDateTime)) {
-      return { status: 'punch_miss', hours: null, label: 'Punch Miss (In only)' };
-    }
-
-    return { status: 'present', hours: 9, label: 'Present (Full Day)' };
+    return timingResult(rec, fullDay);
   }
 
   // If NO record exists for this day:
@@ -391,12 +388,35 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   // Filters State matching screenshot
   const [search, setSearch] = useState('');
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+  const filterSheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!advancedFiltersOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const desktop = window.matchMedia('(min-width: 640px)');
+    const closeOnDesktop = () => { if (desktop.matches) setAdvancedFiltersOpen(false); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAdvancedFiltersOpen(false);
+      if (event.key !== 'Tab') return;
+      const elements = filterSheetRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]');
+      if (!elements?.length) return;
+      const first = elements[0], last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    document.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', onKey); desktop.removeEventListener('change', closeOnDesktop); previous?.focus(); };
+  }, [advancedFiltersOpen]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [selectedEmpId, setSelectedEmpId] = useState<string>('');
+  const [selectedEmpId, setSelectedEmpId] = useState<string>(admin ? 'all' : user.id || '');
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1); // 1-12
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedLocation, setSelectedLocation] = useState('All Locations');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
+
 
   // View mode: 'calendar' | 'log'
   const [viewMode, setViewMode] = useState<'calendar' | 'log'>('calendar');
@@ -417,26 +437,20 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   // 1. Fetch Employees
   useEffect(() => {
-    if (!admin) return;
     erpApi.employees()
       .then((r) => {
         const rows = (r.rows as EmployeeOption[]) || [];
-        setEmployees(rows);
-        if (rows.length > 0 && !selectedEmpId) {
-          // If non-admin, pick current user if present in list, else first employee
-          const myEmp = rows.find((e) => e._id === user.id);
-          setSelectedEmpId(myEmp ? myEmp._id : rows[0]._id);
-        }
+        setEmployees(admin ? rows : rows.filter((e) => e._id === user.id));
       })
       .catch(() => setEmployees([]));
   }, [user.id, admin]);
 
   // 2. Fetch Attendance for the selected month & year (and all count)
   const loadMonthData = () => {
-    if (!admin) return;
+    if (!admin && !user.id) { setRecords([]); setLoading(false); return; }
     setLoading(true);
     // Request all records for selected month & year from attendancelogs
-    erpApi.attendance({ month: selectedMonth, year: selectedYear, all: true })
+    erpApi.attendance({ month: selectedMonth, year: selectedYear, ...(admin ? { all: true } : { employeeId: user.id }) })
       .then((res) => {
         const rows = (res.rows as AttendanceRecord[]) || [];
         setRecords(rows);
@@ -448,16 +462,20 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
   useEffect(() => {
     loadMonthData();
-  }, [selectedMonth, selectedYear, admin]);
+  }, [selectedMonth, selectedYear, admin, user.id]);
 
   // Selected employee object
   const currentEmp = useMemo(() => {
-    return employees.find((e) => e._id === selectedEmpId) || employees[0] || null;
+    return employees.find((e) => e._id === selectedEmpId) || null;
   }, [employees, selectedEmpId]);
 
   // Filter records by employee, search, category, location
   const filteredRecords = useMemo(() => {
-    return records.filter((r) => {
+    return records.map((r) => {
+      const employee = employees.find((e) => e._id === String(r.employeeId));
+      const result = timingResult(r, shiftHours(employee));
+      return { ...r, status: result.status, totalHours: result.hours === null ? '' : formatHours(result.hours) };
+    }).filter((r) => {
       // Employee filter
       if (selectedEmpId && selectedEmpId !== 'all' && String(r.employeeId) !== String(selectedEmpId)) {
         return false;
@@ -471,7 +489,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       // Category filter
       if (selectedCategory !== 'All Categories') {
         const cat = selectedCategory.toLowerCase();
-        if (cat === 'present' && r.status !== 'present' && r.status !== 'completed') return false;
+        if (cat === 'present' && r.status !== 'present') return false;
         if (cat === 'half day' && r.status !== 'half_day') return false;
         if (cat === 'absent' && r.status !== 'absent') return false;
         if (cat === 'punch miss' && (r.status !== 'punch_miss' && (!r.inDateTime || r.outDateTime))) return false;
@@ -482,12 +500,17 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       }
       return true;
     });
-  }, [records, selectedEmpId, search, selectedCategory, selectedLocation]);
+  }, [records, employees, selectedEmpId, search, selectedCategory, selectedLocation]);
+
+  const calendarRecords = useMemo(() => filteredRecords.filter((r) =>
+    !currentEmp || String(r.employeeId) === currentEmp._id
+  ), [filteredRecords, currentEmp]);
 
   // Map of Day Number (1-31) -> Attendance Record for the current employee in the selected month
   const dayMap = useMemo(() => {
     const map = new Map<number, AttendanceRecord>();
-    for (const r of filteredRecords) {
+    if (!currentEmp) return map;
+    for (const r of calendarRecords) {
       if (r.date) {
         const dateStr = String(r.date).slice(0, 10);
         const parts = dateStr.split('-');
@@ -506,7 +529,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       }
     }
     return map;
-  }, [filteredRecords, selectedMonth]);
+  }, [calendarRecords, selectedMonth, currentEmp]);
 
   // Timing-based KPI calculations:
   // - Working hours ≥ 8 hrs -> Full Day Present (1.0)
@@ -518,29 +541,15 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
     let absent = 0;
     let halfDay = 0;
     let punchMiss = 0;
+    let workingHours = 0;
 
-    for (const r of filteredRecords) {
-      const hours = parseHours(
-        r.totalHours,
-        r.inDateTime || r.loginDateTime,
-        r.outDateTime || r.logoutDateTime
-      );
-
-      if (r.status === 'absent' || hours === 0) {
-        absent += 1;
-      } else if (r.status === 'half_day' || (hours !== null && hours >= 4 && hours < 8)) {
-        halfDay += 1;
-        present += 0.5;
-        absent += 0.5;
-      } else if (
-        r.status === 'punch_miss' ||
-        (r.inDateTime && !r.outDateTime && !r.logoutDateTime) ||
-        (hours !== null && hours < 4)
-      ) {
-        punchMiss += 1;
-      } else {
-        present += 1;
-      }
+    for (const r of calendarRecords) {
+      const result = timingResult(r, shiftHours(employees.find((e) => e._id === String(r.employeeId))));
+      workingHours += result.hours || 0;
+      if (result.status === 'absent') absent++;
+      else if (result.status === 'half_day') { halfDay++; present += 0.5; absent += 0.5; }
+      else if (result.status === 'punch_miss') punchMiss++;
+      else present++;
     }
 
     return {
@@ -548,9 +557,14 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       absent: Number(absent.toFixed(1)),
       halfDay,
       punchMiss,
-      totalRecords: filteredRecords.length,
+      workingHours: Number(workingHours.toFixed(1)),
+      weekOff: currentEmp ? Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }, (_, i) => new Date(selectedYear, selectedMonth - 1, i + 1)).filter((date) => {
+        const off = WEEKDAYS.indexOf(currentEmp.weekOff || 'Sunday');
+        return date <= new Date() && date.getDay() === off;
+      }).length : 0,
+      totalRecords: calendarRecords.length,
     };
-  }, [filteredRecords]);
+  }, [calendarRecords, employees, currentEmp, selectedMonth, selectedYear]);
 
   // Selected Day's Log Record
   const selectedDayLog = useMemo(() => {
@@ -560,8 +574,8 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   // Month Calendar Days Generator
   // Selected employee + their configured weekly-off day (defaults to Sunday).
   const selectedEmployee = useMemo(
-    () => employees.find((e) => e._id === selectedEmpId),
-    [employees, selectedEmpId],
+    () => currentEmp,
+    [currentEmp],
   );
   const weekOffDay = useMemo(() => {
     const wo = selectedEmployee?.weekOff;
@@ -630,7 +644,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       `"${r.employeeName || currentEmp?.name || ''}"`,
       `"${r.empCode || currentEmp?.empCode || ''}"`,
       `"${r.date ? String(r.date).slice(0, 10) : ''}"`,
-      `"${r.status || 'present'}"`,
+      `"${r.status?.replace('_', ' ') || 'present'}"`,
       `"${fmtTime(r.inDateTime || r.loginDateTime)}"`,
       `"${fmtTime(r.outDateTime || r.logoutDateTime)}"`,
       `"${r.totalHours || ''}"`,
@@ -661,17 +675,101 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   // Helper to format ISO date string for Day Log
   const selectedDateISO = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDayNumber).padStart(2, '0')}`;
 
-  if (!admin) {
-    return <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={user} onRefresh={loadMonthData} /></div>;
-  }
+  const extraFilterCount = Number(!!search.trim()) + Number(selectedLocation !== 'All Locations') + Number(selectedCategory !== 'All Categories') + Number(admin && selectedEmpId !== 'all');
+  const resetFilters = () => { setSearch(''); setSelectedLocation('All Locations'); setSelectedCategory('All Categories'); if (admin) setSelectedEmpId('all'); };
+  const renderFilterFields = () => (
+<div className="mt-2 grid grid-cols-2 gap-2.5 sm:mt-3.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+          {/* SEARCH */}
+          <div className={`block order-3 col-span-2 sm:order-none sm:col-span-1`}>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search attendance..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-2.5 text-base font-medium text-slate-800 outline-none sm:text-xs focus:border-teal-500"
+              />
+            </div>
+          </div>
+
+          {/* EMPLOYEE */}
+          {admin && <div className={`block order-4 col-span-2 sm:order-none sm:col-span-1`}>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee</label>
+            <CustomSelect
+              value={selectedEmpId}
+              onChange={setSelectedEmpId}
+              options={[...(admin ? [{ value: 'all', label: 'All Employees' }] : []), ...employees.map((emp) => ({ value: emp._id, label: emp.name }))]}
+            />
+          </div>}
+
+          {/* MONTH */}
+          <div className="order-1 sm:order-none">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Month</label>
+            <CustomSelect
+              value={String(selectedMonth)}
+              onChange={(val) => setSelectedMonth(Number(val))}
+              options={MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))}
+            />
+          </div>
+
+          {/* YEAR */}
+          <div className="order-2 sm:order-none">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Year</label>
+            <CustomSelect
+              value={String(selectedYear)}
+              onChange={(val) => setSelectedYear(Number(val))}
+              options={YEARS.map((y) => ({ value: y, label: y }))}
+            />
+          </div>
+
+          {/* LAT / LONG */}
+          <div className={`block order-5 sm:order-none`}>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Location</label>
+            <CustomSelect
+              value={selectedLocation}
+              onChange={setSelectedLocation}
+              options={[
+                { value: 'All Locations', label: 'All Locations' },
+                { value: 'Raipur', label: 'Raipur' },
+                { value: 'Tilda', label: 'Tilda Neora' },
+                { value: 'Office', label: 'Main Office' },
+              ]}
+            />
+          </div>
+
+          {/* CATEGORY */}
+          <div className={`block order-6 sm:order-none`}>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Category</label>
+            <CustomSelect
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+              options={[
+                { value: 'All Categories', label: 'All Categories' },
+                { value: 'Present', label: 'Present' },
+                { value: 'Half Day', label: 'Half Day' },
+                { value: 'Absent', label: 'Absent' },
+                { value: 'Punch Miss', label: 'Punch Miss' },
+              ]}
+            />
+          </div>
+        </div>
+  );
+
 
   return (
-    <div className="space-y-5 font-sans pb-10">
+    <div className="space-y-3 font-sans pb-10 sm:space-y-5">
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-emerald-800 via-teal-700 to-sky-900 px-4 py-2.5 text-white shadow-[0_8px_24px_-14px_rgba(15,118,110,0.7)] sm:hidden">
+        <div aria-hidden className="pointer-events-none absolute -right-6 -top-12 h-36 w-36 rounded-full bg-white/5" />
+        <div className="relative flex items-center justify-between gap-2"><div className="min-w-0"><h1 className="text-base font-bold tracking-tight">Attendance</h1><p className="mt-1 text-[10px] text-teal-50/85">{loading ? 'Loading records...' : `${filteredRecords.length} records shown from ${totalCount} entries`}</p></div><div className="flex shrink-0 items-center gap-1.5"><button onClick={loadMonthData} disabled={loading} aria-label="Refresh attendance" title="Refresh" className="erp-refresh-icon text-white"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button><button onClick={() => setAdvancedFiltersOpen(true)} aria-label="Open attendance filters" aria-haspopup="dialog" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/10"><Filter className="h-5 w-5" />{extraFilterCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-300 px-1 text-[9px] font-bold text-teal-950">{extraFilterCount}</span>}</button></div></div>
+      </section>
       {/* ───────────────────────── 0. MARK ATTENDANCE CARD (Mobile Only) ───────────────────────── */}
-      {!admin && <MarkAttendanceCard user={user} onRefresh={loadMonthData} />}
+
 
       {/* ───────────────────────── 1. TOP BANNER ───────────────────────── */}
       <motion.div
+        hidden={!admin}
         initial={still ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-700 px-6 py-5 text-white shadow-md sm:px-8"
@@ -680,19 +778,11 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           <div>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Attendance</h1>
             <p className="mt-1 text-xs text-teal-100 font-medium">
-              {filteredRecords.length} records shown from {totalCount || 3312} total entries
+              {filteredRecords.length} records shown from {totalCount} total entries
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {!admin && (
-              <button
-                onClick={() => setSelfCheckInOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:opacity-90"
-              >
-                <Navigation className="h-4 w-4" /> Mark Attendance
-              </button>
-            )}
             <button
               onClick={() => window.print()}
               className="inline-flex items-center gap-2 rounded-xl bg-[#1e1b4b] px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#282467]"
@@ -710,139 +800,53 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       </motion.div>
 
       {/* ───────────────────────── 2. FILTERS CARD ───────────────────────── */}
-      <motion.div
-        initial={still ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.05 }}
-        className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50 text-[#2b2b2b]">
-              <Filter className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-xs font-black tracking-wider text-slate-800 uppercase">FILTERS</h2>
-              <p className="text-[11px] text-slate-400">Smart search and focused attendance view</p>
-            </div>
-          </div>
+      <div className="hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:block">
+        <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700"><Filter className="h-4 w-4" />Filters</h2><span className="text-xs text-slate-500">{activeFiltersCount} active</span></div>
+        {renderFilterFields()}
+      </div>
+      {advancedFiltersOpen && createPortal(
+        <div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:hidden" onClick={() => setAdvancedFiltersOpen(false)}>
+          <motion.div ref={filterSheetRef} role="dialog" aria-modal="true" aria-labelledby="attendance-filter-title" initial={still ? false : { y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 shadow-2xl">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200" />
+            <div className="mb-4 flex items-center justify-between"><div><h2 id="attendance-filter-title" className="text-lg font-bold text-slate-900">Attendance filters</h2><p className="mt-1 text-xs text-slate-500">Choose the view that works for you</p></div><button autoFocus onClick={() => setAdvancedFiltersOpen(false)} aria-label="Close filters" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><X className="h-5 w-5" /></button></div>
+            {renderFilterFields()}
+            <div className="mt-5 flex gap-3 border-t border-slate-100 pt-4"><button onClick={resetFilters} className="min-h-12 rounded-2xl border border-slate-200 px-5 text-sm font-semibold text-slate-600">Reset</button><button onClick={() => setAdvancedFiltersOpen(false)} className="min-h-12 flex-1 rounded-2xl bg-gradient-to-r from-teal-700 to-cyan-800 px-4 text-sm font-semibold text-white shadow-lg shadow-teal-900/10">Show {filteredRecords.length} records</button></div>
+          </motion.div>
+        </div>, document.body)}
 
-          <span className="rounded-full border border-slate-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-[#2b2b2b]">
-            {activeFiltersCount} active
-          </span>
-        </div>
-
-        {/* 6 Responsive Filter Dropdowns */}
-        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {/* SEARCH */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, date..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-2.5 text-xs font-medium text-slate-800 outline-none focus:border-teal-500"
-              />
-            </div>
-          </div>
-
-          {/* EMPLOYEE */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee</label>
-            <CustomSelect
-              value={selectedEmpId}
-              onChange={setSelectedEmpId}
-              options={[{ value: 'all', label: 'All Employees' }, ...employees.map((emp) => ({ value: emp._id, label: emp.name }))]}
-            />
-          </div>
-
-          {/* MONTH */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Month</label>
-            <CustomSelect
-              value={String(selectedMonth)}
-              onChange={(val) => setSelectedMonth(Number(val))}
-              options={MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))}
-            />
-          </div>
-
-          {/* YEAR */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Year</label>
-            <CustomSelect
-              value={String(selectedYear)}
-              onChange={(val) => setSelectedYear(Number(val))}
-              options={YEARS.map((y) => ({ value: y, label: y }))}
-            />
-          </div>
-
-          {/* LAT / LONG */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Lat / Long</label>
-            <CustomSelect
-              value={selectedLocation}
-              onChange={setSelectedLocation}
-              options={[
-                { value: 'All Locations', label: 'All Locations' },
-                { value: 'Raipur', label: 'Raipur' },
-                { value: 'Tilda', label: 'Tilda Neora' },
-                { value: 'Office', label: 'Main Office' },
-              ]}
-            />
-          </div>
-
-          {/* CATEGORY */}
-          <div>
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Category</label>
-            <CustomSelect
-              value={selectedCategory}
-              onChange={setSelectedCategory}
-              options={[
-                { value: 'All Categories', label: 'All Categories' },
-                { value: 'Present', label: 'Present' },
-                { value: 'Half Day', label: 'Half Day' },
-                { value: 'Absent', label: 'Absent' },
-                { value: 'Punch Miss', label: 'Punch Miss' },
-              ]}
-            />
-          </div>
-        </div>
-      </motion.div>
 
       {/* ───────────────────────── 3. SECTION HEADER & VIEW SWITCHER ───────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">OUTSTATION CALENDAR</h2>
+          <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">{viewMode === 'calendar' ? 'ATTENDANCE CALENDAR' : 'OUTSTATION LOG'}</h2>
           <p className="text-xs text-slate-500 font-medium">
-            {currentEmp ? currentEmp.name : 'All Staff'} - {MONTHS[selectedMonth - 1]} {selectedYear}
+            {currentEmp ? currentEmp.name : 'All Employees'} - {MONTHS[selectedMonth - 1]} {selectedYear}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           {/* Switcher: Calendar vs Attendance Log */}
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
+          <div className="inline-flex w-full rounded-full border border-slate-200 bg-white p-1 shadow-sm sm:w-auto">
             <button
               onClick={() => setViewMode('calendar')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                viewMode === 'calendar' ? 'bg-[#1e40af] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:flex-none ${
+                viewMode === 'calendar' ? 'bg-gradient-to-r from-indigo-700 to-blue-600 text-white shadow-md shadow-indigo-500/15' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Calendar className="h-3.5 w-3.5" /> Calendar
             </button>
             <button
               onClick={() => setViewMode('log')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                viewMode === 'log' ? 'bg-[#1e40af] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:min-h-0 sm:flex-none ${
+                viewMode === 'log' ? 'bg-gradient-to-r from-indigo-700 to-blue-600 text-white shadow-md shadow-indigo-500/15' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <List className="h-3.5 w-3.5" /> Attendance Log
+              <List className="h-3.5 w-3.5" /> Outstation Log
             </button>
           </div>
 
           <button
+            hidden={!admin}
             onClick={() => {
               setEditTarget(null);
               setMarkModalOpen(true);
@@ -856,11 +860,12 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
       {/* ───────────────────────── 4. MAIN SPLIT BODY ───────────────────────── */}
       {viewMode === 'calendar' ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-12">
           {/* ── Left Column: Interactive Month Calendar (5/12) ── */}
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900">Calendar</h3>
+              <div className="space-y-2"><h3 className="text-base font-black text-slate-900">Calendar</h3>
+              {!currentEmp && <p className="text-xs text-slate-500">Select an employee above to view their calendar.</p>}</div>
               <button
                 onClick={() => {
                   setSelectedMonth(new Date().getMonth() + 1);
@@ -914,7 +919,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 const rec = dayMap.get(dayNum);
                 const isSelected = selectedDayNumber === dayNum;
 
-                const dayInfo = evaluateDayByTiming(rec, dayNum, selectedMonth, selectedYear, weekOffDay);
+                const dayInfo = currentEmp ? evaluateDayByTiming(rec, dayNum, selectedMonth, selectedYear, weekOffDay, shiftHours(currentEmp)) : { status: 'future' as DayStatusType, hours: null, label: 'Select an employee' };
                 const now = new Date();
                 const isToday =
                   now.getFullYear() === selectedYear &&
@@ -922,7 +927,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                   now.getDate() === dayNum;
 
                 // Color-coding strictly matching screenshot:
-                let circleStyle: React.CSSProperties = {};
+                let circleStyle: React.CSSProperties = { border: '1px solid #e2e8f0', backgroundColor: '#fff' };
                 let textClass = 'text-slate-800 font-medium';
                 let hasRedDot = false;
 
@@ -951,7 +956,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 // Ring outlines:
                 let ringClass = '';
                 if (isSelected) {
-                  ringClass = 'ring-2 ring-indigo-600 ring-offset-2 scale-105 shadow-md z-10';
+                  ringClass = 'ring-2 ring-teal-500 ring-offset-2 scale-105 shadow-sm z-10';
                 } else if (isToday) {
                   ringClass = 'ring-2 ring-[#06b6d4] ring-offset-1 font-black';
                 } else {
@@ -978,7 +983,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
             </div>
 
             {/* Calendar Legend matching user screenshot */}
-            <div className="mt-5 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between text-[11px] text-slate-600 px-1 font-medium">
+            <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-2 items-center justify-between text-[9px] sm:text-[11px] text-slate-600 px-1 font-medium">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#06b6d4]" />
                 <span>Today</span>
@@ -988,9 +993,11 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 <span>Present</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#fecdd3]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#ef4444]" />
                 <span>Absent</span>
               </div>
+              <div className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[linear-gradient(90deg,#a7f3d0_50%,#fecdd3_50%)]" /><span>Half day</span></div>
+              <div className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-orange-200" /><span>Punch miss</span></div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#c4b5fd]" />
                 <span>{WEEKDAYS[weekOffDay]} off</span>
@@ -1015,63 +1022,38 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           {/* ── Right Column: Summary KPI Cards & Day Log (7/12) ── */}
           <div className="lg:col-span-7 space-y-4">
             {/* ── Card 1: SUMMARY ── */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm sm:p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">SUMMARY</h3>
                   <h4 className="text-sm font-black text-slate-900">
-                    {currentEmp ? currentEmp.name : 'Staff Member'} - {MONTHS[selectedMonth - 1]} {selectedYear}
+                    {currentEmp ? currentEmp.name : 'All Employees'} - {MONTHS[selectedMonth - 1]} {selectedYear}
                   </h4>
                 </div>
                 <TrendingUp className="h-4 w-4 text-slate-300" />
               </div>
 
-              {/* 4 KPI Cards in a row */}
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {/* 1. PRESENT */}
-                <div className="rounded-2xl border border-emerald-100 bg-[#ecfdf5]/80 p-3 text-center shadow-xs">
-                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm mb-1">
-                    <CheckCircle className="h-4 w-4" />
-                  </div>
-                  <div className="text-2xl font-black text-emerald-950">{stats.present}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">PRESENT</div>
-                </div>
-
-                {/* 2. ABSENT */}
-                <div className="rounded-2xl border border-rose-100 bg-[#fff1f2]/80 p-3 text-center shadow-xs">
-                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm mb-1">
-                    <XCircle className="h-4 w-4" />
-                  </div>
-                  <div className="text-2xl font-black text-rose-950">{stats.absent}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600">ABSENT</div>
-                </div>
-
-                {/* 3. HALF DAY */}
-                <div className="rounded-2xl border border-amber-100 bg-[#fefce8]/80 p-3 text-center shadow-xs">
-                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm mb-1">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <div className="text-2xl font-black text-amber-950">{stats.halfDay}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600">HALF DAY</div>
-                </div>
-
-                {/* 4. PUNCH MISS */}
-                <div className="rounded-2xl border border-orange-100 bg-[#fff7ed]/80 p-3 text-center shadow-xs">
-                  <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-orange-500 text-white shadow-sm mb-1">
-                    <AlertTriangle className="h-4 w-4" />
-                  </div>
-                  <div className="text-2xl font-black text-orange-950">{stats.punchMiss}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-orange-600">PUNCH MISS</div>
-                </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
+                {[
+                  { label: 'Present', value: stats.present, icon: CheckCircle, tone: 'bg-emerald-50 text-emerald-700', badge: 'bg-emerald-500' },
+                  { label: 'Absent', value: stats.absent, icon: XCircle, tone: 'bg-rose-50 text-rose-700', badge: 'bg-rose-500' },
+                  { label: 'Half Day', value: stats.halfDay, icon: Clock, tone: 'bg-amber-50 text-amber-700', badge: 'bg-amber-500' },
+                  { label: 'Week Off', value: stats.weekOff, icon: Coffee, tone: 'bg-violet-50 text-violet-700', badge: 'bg-violet-500' },
+                  { label: 'Punch Miss', value: stats.punchMiss, icon: AlertTriangle, tone: 'bg-orange-50 text-orange-700', badge: 'bg-orange-500' },
+                  { label: 'Working Hours', value: `${stats.workingHours}h`, icon: Clock, tone: 'bg-cyan-50 text-cyan-700', badge: 'bg-cyan-500' },
+                ].map(({ label, value, icon: Icon, tone, badge }) => <div key={label} className={`flex min-w-0 flex-col items-center justify-center rounded-xl px-1.5 py-2 text-center sm:rounded-2xl sm:p-3 ${tone}`}>
+                  <span className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full sm:mb-2 sm:h-6 sm:w-6 text-white shadow-sm ${badge}`}><Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span>
+                  <div className="text-lg font-bold leading-6 tabular-nums sm:text-2xl">{value}</div><div className="mt-0.5 text-[8px] font-bold leading-3 uppercase tracking-wide sm:mt-1 sm:text-[10px]">{label}</div>
+                </div>)}
               </div>
 
-              <div className="mt-3 flex items-center justify-end text-[11px] text-slate-400 font-medium">
+              <div className="mt-2 flex items-center justify-end text-[10px] sm:mt-3 sm:text-[11px] text-slate-400 font-medium">
                 <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> {stats.totalRecords} records
               </div>
             </div>
 
             {/* ── Card 2: DAY LOG ── */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+            <div className="attendance-day-log rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div>
                   <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">DAY LOG</h3>
@@ -1101,7 +1083,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div hidden={!admin} className={admin ? "flex items-center gap-1.5" : "hidden"}>
                   <button
                     onClick={() => {
                       setEditTarget(selectedDayLog);
@@ -1124,7 +1106,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
               </div>
 
               {/* Day Log Table matching image layout */}
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-2 overflow-x-auto">
                 <table className="erp-mobile-table w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 text-[10px] uppercase font-bold text-slate-400">
@@ -1150,7 +1132,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                         </div></td>
                         <td data-label="HOURS" className="py-3"><div className="erp-mobile-value">
                           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-800">
-                            {selectedDayLog.totalHours || '9h 0m'}
+                            {formatHours(timingResult(selectedDayLog, shiftHours(currentEmp)).hours)}
                           </span>
                         </div></td>
                         <td data-label="ADDRESS" className="py-3 text-slate-600 max-w-[240px] truncate" title={selectedDayLog.address}><div className="erp-mobile-value">
@@ -1181,15 +1163,16 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                     ) : (
                       <tr>
                         <td colSpan={6} className="py-6 text-center text-slate-400 font-medium">
-                          No punch recorded for {selectedDayNumber} {MONTHS[selectedMonth - 1]} {selectedYear}.{' '}
+                          {!currentEmp ? 'Select an employee to view the day log. ' : 'No punch recorded for '} {selectedDayNumber} {MONTHS[selectedMonth - 1]} {selectedYear}.{' '}
                           <button
+                            hidden={!admin}
                             onClick={() => {
                               setEditTarget(null);
                               setMarkModalOpen(true);
                             }}
                             className="font-bold text-teal-600 hover:underline ml-1"
                           >
-                            + Click to add attendance
+                            {admin ? '+ Click to add attendance' : ''}
                           </button>
                         </td>
                       </tr>
@@ -1199,17 +1182,17 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
               </div>
 
               {/* Timing Rule Information Footer */}
-              <div className="mt-3.5 border-t border-slate-100 pt-2 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
-                <span>⏱ <strong className="text-slate-600">Timing Rules:</strong> ≥ 8h Full Day (1.0) &bull; 4h - 8h Half Day (0.5 P + 0.5 A) &bull; &lt; 4h Punch Miss</span>
-                <span className="font-semibold text-teal-700">Database: attendancelogs</span>
+              <div className="mt-2 border-t border-slate-100 pt-2 text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                <span><strong className="text-slate-600">Shift:</strong> {currentEmp?.shiftStart || 'Not set'} to {currentEmp?.shiftEnd || 'Not set'} | Full day: {shiftHours(currentEmp)}h | Half day: {shiftHours(currentEmp) / 2}h | Incomplete punches: Punch Miss{!currentEmp?.shiftStart || !currentEmp?.shiftEnd ? ' (8h fallback)' : ''}</span>
+                <span className="hidden font-semibold text-teal-700 sm:inline">Database: attendancelogs</span>
               </div>
             </div>
           </div>
         </div>
       ) : (
         /* ───────────────────────── 5. FULL ATTENDANCE LOG VIEW ───────────────────────── */
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-2 shadow-sm sm:p-5">
+          <div className="mb-4 hidden items-center justify-between sm:flex">
             <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
               Detailed Attendance Log ({filteredRecords.length} records)
             </h3>
@@ -1227,6 +1210,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
             <div className="py-16 text-center">
               <p className="text-sm font-semibold text-slate-500">No attendance entries matching filters.</p>
               <button
+                hidden={!admin}
                 onClick={() => setMarkModalOpen(true)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700"
               >
@@ -1234,7 +1218,30 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <div className="space-y-2 sm:hidden">
+              {[...filteredRecords].sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))).map((record, index) => {
+                const status = record.status || 'punch_miss';
+                const tone = status === 'present' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : status === 'absent' ? 'border-rose-100 bg-rose-50 text-rose-700' : status === 'half_day' ? 'border-amber-100 bg-amber-50 text-amber-700' : 'border-orange-100 bg-orange-50 text-orange-700';
+                const hasCoordinates = record.latitude !== undefined && record.latitude !== '' && record.longitude !== undefined && record.longitude !== '' && Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude));
+                const mapUrl = record.mapLink || (hasCoordinates ? `https://www.google.com/maps?q=${record.latitude},${record.longitude}` : record.address?.trim() ? `https://www.google.com/maps?q=${encodeURIComponent(record.address)}` : '');
+                const time = (value?: string | null) => {
+                  const date = new Date(value || '');
+                  return !value || isNaN(date.getTime()) ? '-' : date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+                };
+                return <article key={record._id || index} className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-[0_2px_5px_rgba(15,23,42,0.035)]">
+                  <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400">Date</p><h3 className="mt-0.5 text-[13px] font-bold text-slate-900">{fmtDate(record.date || record.createdAt)}</h3></div><span className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold capitalize ${tone}`}>{status.replace('_', ' ')}</span></div>
+                  {admin && <p className="mt-2 text-xs font-semibold text-slate-600">{record.employeeName || 'Employee'}{record.empCode ? ` ? ${record.empCode}` : ''}</p>}
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <div className="rounded-lg bg-slate-50 px-2.5 py-1.5"><p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">In time</p><p className="mt-0.5 text-xs font-semibold tabular-nums text-slate-800">{time(record.inDateTime || record.loginDateTime)}</p></div>
+                    <div className="rounded-lg bg-slate-50 px-2.5 py-1.5"><p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Out time</p><p className="mt-0.5 text-xs font-semibold tabular-nums text-slate-800">{time(record.outDateTime || record.logoutDateTime)}</p></div>
+                  </div>
+                  <div className="mt-1.5 rounded-lg bg-indigo-50/80 px-2.5 py-1.5"><p className="text-[9px] font-bold uppercase tracking-wide text-indigo-400">Address</p><p className="mt-0.5 break-words text-[10px] font-medium leading-4 text-slate-700">{record.address || (hasCoordinates ? `${record.latitude}, ${record.longitude}` : 'Address not available')}</p>{mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex min-h-7 items-center gap-1 text-[10px] font-semibold text-indigo-700">View Map <ExternalLink className="h-3 w-3" /></a>}</div>
+                  {(record.totalHours || admin) && <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] text-slate-500">{record.totalHours ? `Worked: ${record.totalHours}` : ''}</span>{admin && <div className="flex gap-1"><button onClick={() => { setEditTarget(record); setMarkModalOpen(true); }} aria-label="Edit attendance" className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-500"><Edit3 className="h-3.5 w-3.5" /></button><button onClick={() => handleDeleteRecord(record._id)} aria-label="Delete attendance" className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-500"><Trash2 className="h-3.5 w-3.5" /></button></div>}</div>}
+                </article>;
+              })}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="erp-mobile-table w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1265,7 +1272,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                             ? 'bg-amber-100 text-amber-700'
                             : 'bg-emerald-100 text-emerald-700'
                         }`}>
-                          {r.status || 'present'}
+                          {r.status?.replace('_', ' ') || 'present'}
                         </span>
                       </div></td>
                       <td data-label="In Time" className="px-3.5 py-3 font-semibold text-slate-700"><div className="erp-mobile-value">{fmtTime(r.inDateTime || r.loginDateTime)}</div></td>
@@ -1283,7 +1290,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                         </a>
                       </div></td>
                       <td data-label="Actions" className="px-3.5 py-3 text-right"><div className="erp-mobile-value">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className={admin ? "flex items-center justify-end gap-1" : "hidden"}>
                           <button
                             onClick={() => {
                               setEditTarget(r);
@@ -1308,17 +1315,18 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
 
       {/* ───────────────────────── MODAL ───────────────────────── */}
       <AnimatePresence>
-        {markModalOpen && (
+        {admin && markModalOpen && (
           <MarkModal
             date={selectedDateISO}
             employees={employees}
-            preselectedEmpId={selectedEmpId}
+            preselectedEmpId={currentEmp?._id}
             initialData={editTarget}
             onClose={() => {
               setMarkModalOpen(false);

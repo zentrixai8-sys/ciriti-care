@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { AppPermissions } from './AppPermissions';
 import { BUSINESS_INFO } from '../data/instrumentsData';
@@ -127,7 +127,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
       <div className="login-layout mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:grid lg:min-h-0 lg:max-w-6xl lg:items-center lg:gap-16 lg:px-8 lg:py-0 lg:grid-cols-[1.05fr_1fr]">
         <header className="login-mobile-hero lg:hidden">
           <div className="login-mobile-nav">
-            <button onClick={onBackToHome} aria-label="Back to home" className="login-back"><ArrowLeft className="h-5 w-5" /></button>
             <motion.div
               initial={still ? false : { opacity: 0, y: -24 }}
               animate={{ opacity: 1, y: 0 }}
@@ -135,7 +134,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
             >
               <span className="login-logo-badge"><BrandLogo variant="light" eager className="h-10 w-auto max-w-[165px]" /></span>
             </motion.div>
-            <span className="w-10" aria-hidden="true" />
           </div>
           <div className="login-mobile-welcome">
             <motion.h1
@@ -400,8 +398,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
           <p className="inline-flex items-center gap-1.5 text-[11px] text-slate-400"><Lock className="h-3 w-3" /> Your workspace. Securely connected.</p>
           <div className="mt-3 flex items-center justify-center gap-4">
             <a href={`tel:+91${BUSINESS_INFO.phone}`} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-600"><Phone className="h-3.5 w-3.5" /> Contact support</a>
-            <span className="h-3 w-px bg-slate-300" />
-            <button onClick={onBackToHome} className="min-h-9 text-xs font-medium text-slate-600">Back to website</button>
           </div>
         </div>
       </div>

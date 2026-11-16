@@ -355,9 +355,7 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
             <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Quotations</h1>
             <p className="mt-1 text-sm font-medium text-violet-100">Manage and track all your quotations in one place</p>
           </div>
-          <button onClick={load} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white/10 backdrop-blur-sm px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
         </div>
       </motion.div>
 
@@ -392,7 +390,7 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
       </motion.div>
 
       {/* Content */}
-      <div className="flex items-center justify-between sm:hidden"><span className="text-xs font-semibold text-slate-700">Quotation list</span><button onClick={load} aria-label="Refresh quotations" className="inline-flex min-h-9 items-center gap-1.5 text-[11px] font-medium text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button></div>
+      <div className="flex items-center justify-between sm:hidden"><span className="text-xs font-semibold text-slate-700">Quotation list</span><button onClick={load} aria-label="Refresh quotations" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button></div>
       {view === 'list' && (
         <div className="hidden sm:block"><DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No quotations found." hideToolbar /></div>
       )}

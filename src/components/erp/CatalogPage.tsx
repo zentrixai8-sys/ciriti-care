@@ -374,7 +374,7 @@ export const CatalogPage: React.FC = () => {
       <div className="flex items-center justify-between gap-2 sm:hidden">
         <div className="min-w-0"><h2 className="text-sm font-semibold text-slate-900">Your inventory</h2><p className="mt-0.5 text-[11px] text-slate-500">{rows.length} products in catalog</p></div>
         <div className="flex shrink-0 gap-2">
-          <button onClick={load} aria-label="Refresh products" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
+          <button onClick={load} aria-label="Refresh products" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
           <button onClick={exportCsv} aria-label="Export products" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600"><Download className="h-4 w-4" /></button>
           <button onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-xl bg-[#2b2b2b] px-3 text-xs font-semibold text-white"><Plus className="h-4 w-4" /> Add</button>
         </div>
@@ -404,7 +404,7 @@ export const CatalogPage: React.FC = () => {
               <List className="w-5 h-5" />
             </button>
           </div>
-          <button onClick={load} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-sky-300 hover:text-sky-700"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</button>
+          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
           <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"><Download className="h-3.5 w-3.5" /> Export</button>
           <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b2b2b] px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors hover:bg-black"><Plus className="h-3.5 w-3.5" /> Add Product</button>
         </div>

@@ -4,9 +4,9 @@ import { getDb } from './db.js';
 import { tokenHash } from './push.js';
 
 const endpoints = {
-  hr: ['career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
+  hr: ['expenses', 'career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
   sales: ['customer-equipment', 'enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
-  accounts: ['billings', 'payment-followups', 'company-settings'],
+  accounts: ['expenses', 'billings', 'payment-followups', 'company-settings'],
   inventory: ['products', 'parts'],
 };
 export function canAccess(role, path, method = 'GET', pages) {
@@ -18,6 +18,7 @@ export function canAccess(role, path, method = 'GET', pages) {
   const resource = path.split('/').filter(Boolean)[0];
   if (resource === 'push') return true;
   if (path === '/settings/ui' && method === 'GET') return true;
+  if (path === '/notification-summary' && method === 'GET' || path === '/notification-summary/dismiss' && method === 'POST') return true;
   if (endpoints[role]?.includes(resource)) return true;
   const lookups = {
     sales: ['employees', 'products-list', 'company-settings'],
@@ -43,7 +44,9 @@ export async function departmentAccess(req, res, next) {
     if (!account || ['inactive', 'disabled'].includes(account.status)) return res.status(401).json({ ok: false, error: 'Account is unavailable.' });
     if (!canAccess(account.role, req.path, req.method, account.pageAccess)) return res.status(403).json({ ok: false, error: 'Your department does not have access to this module.' });
     if (['user', 'employee', 'sales'].includes(account.role) && req.path.startsWith('/attendance') && req.method !== 'GET' && req.path !== '/attendance/mark') return res.status(403).json({ ok: false, error: 'Use the live attendance punch. Manual attendance changes require an administrator.' });
+    if (['user', 'employee', 'sales'].includes(account.role) && req.path.startsWith('/targets') && req.method !== 'GET') return res.status(403).json({ ok: false, error: 'Only an administrator can change sales targets.' });
     req.accountRole = account.role;
+    req.accountUserId = session.userId;
     next();
   } catch { res.status(500).json({ ok: false, error: 'Could not verify access.' }); }
 }

@@ -253,9 +253,7 @@ export const PaymentFollowUpPage: React.FC = () => {
             <p className="mt-1 text-sm text-slate-500">{stats.billsPending} invoice{stats.billsPending === 1 ? '' : 's'} awaiting payment</p>
           </div>
         </div>
-        <button onClick={load} title="Refresh" className="shrink-0 rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]">
-          <RefreshCw className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <button onClick={load} title="Refresh" aria-label="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

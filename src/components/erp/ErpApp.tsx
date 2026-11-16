@@ -1,3 +1,7 @@
+import { ExpensesPage } from './ExpensesPage';
+import { EmployeeSalesOrders } from './EmployeeSalesOrders';
+import { usePullToRefresh } from './usePullToRefresh';
+import { DashboardToday, DashboardCatalog } from './DashboardHighlights';
 import { DEFAULT_PAGE_ACCESS, PAGE_ACCESS_OPTIONS } from './pageAccess';
 import { CustomerEquipmentPage } from './CustomerEquipmentPage';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -7,12 +11,12 @@ import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks,
+  ArrowUpRight, Check, RefreshCw, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { BrandLogo } from '../BrandLogo';
-import { erpApi, setErpSession, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse, type EmployeeOption } from './erpApi';
+import { erpApi, setErpSession, clearPendingErpReads, waitForErpRefresh, updateAccountPhoto, fmtDate, fmtMoney, get, type ErpUser, type DashboardResponse, type EmployeeOption } from './erpApi';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { EnquiryPage } from './EnquiryPage';
 import { QuotationPage } from './QuotationPage';
@@ -23,6 +27,8 @@ import { EmployeePage } from './EmployeePage';
 import { CustomerPage } from './CustomerPage';
 import PartsPage from './PartsPage';
 import { HrPage, type HrTab } from './HrPage';
+import { MarkAttendanceCard } from './MarkAttendanceCard';
+import { EmployeeHomePage } from './EmployeeHomePage';
 import { AttendancePage } from './AttendancePage';
 import { LeavePage } from './LeavePage';
 import { SalesPage } from './SalesPage';
@@ -35,7 +41,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -45,7 +51,7 @@ type NavSection = { title?: string; items: NavItem[] };
 
 const ADMIN_NAV: NavSection[] = [
   { items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
-  { items: [{ key: 'tasks', label: 'One-Time Tasks', icon: ListChecks }] },
+  { items: [{ key: 'tasks', label: 'One-Time Tasks', icon: ListChecks }, { key: 'expenses', label: 'Expenses', icon: Wallet }] },
   { items: [
       {
         key: 'hr',
@@ -111,6 +117,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
+  expenses: 'Expenses',
   dashboard: 'Dashboard',
   tasks: 'One-Time Tasks',
   enquiry: 'Website Enquiries',
@@ -123,7 +130,8 @@ const PAGE_TITLE: Record<PageKey, string> = {
   catalog: 'Product Catalog',
   parts: 'Product Parts',
   hr: 'Human Resources',
-  attendance: 'My Attendance',
+  attendance: 'Attendance',
+  'mark-attendance': 'Mark Attendance',
   leaves: 'My Leaves',
   po: 'Purchase Orders',
   so: 'Sales Orders',
@@ -153,7 +161,8 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   notices: 'Attendance, tasks and edit / delete approvals in one feed.',
   settings: 'Personalise your dashboard — chart style and more.',
   hr: 'Employees, attendance and leaves.',
-  attendance: 'Check in and check out, and see your history.',
+  attendance: 'Your calendar, summary and attendance history.',
+  'mark-attendance': 'Check in and check out with your location.',
   leaves: 'Apply for leave and track your requests.',
   profile: 'Your photo and account details.',
 };
@@ -548,6 +557,25 @@ const leaveDates = (l: Record<string, unknown>) =>
 const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetup: PushSetup; onGo: (p: PageKey, tab?: HrTab) => void }> = ({ isEmployee, userId, pushSetup, onGo }) => {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressOrigin = useRef({ x: 0, y: 0 });
+  const suppressClick = useRef<string | null>(null);
+  const cancelPress = () => { if (pressTimer.current) clearTimeout(pressTimer.current); pressTimer.current = null; };
+  const toggleSelection = (id: string) => { setDeleteError(''); setSelected((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]); };
+  useEffect(() => { if (!open) { cancelPress(); setSelected([]); setDeleteError(''); } return cancelPress; }, [open]);
+  const deleteSelected = async () => {
+    if (!selected.length || deleting) return;
+    setDeleting(true); setDeleteError('');
+    const ids = [...selected];
+    try { await erpApi.dismissNotifications(ids); setDismissed((previous) => [...new Set([...previous, ...ids])]); setSelected([]); }
+    catch (error) { setDeleteError(error instanceof Error ? error.message : 'Could not delete notifications.'); }
+    finally { setDeleting(false); }
+  };
   const seenKey = `erp-notif-seen-${userId || 'me'}`;
   const [seen, setSeen] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch { return []; }
@@ -572,8 +600,13 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
       const feed = await erpApi.notificationSummary(isEmployee ? userId : undefined).catch(() => null);
       inFlight = false;
       if (disposed || !feed) return;
+      setDismissed((previous) => [...new Set([...previous, ...(feed.dismissedIds || [])])]);
       const out: Notice[] = [];
       if (isEmployee) {
+        for (const decision of feed.leaveDecisions || []) {
+          out.push({ id: decision._id, page: 'leaves', at: tsOf(decision.createdAt), title: decision.title, sub: decision.body,
+            tone: decision.decision === 'approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600', icon: CalendarRange });
+        }
         for (const task of feed.tasks || []) {
           out.push({
             id: `task-${task._id}`, page: 'tasks', at: tsOf(task.createdAt),
@@ -619,6 +652,12 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
           });
         }
       }
+      for (const expense of feed.expenses || []) {
+        out.push({ id: `expense-${expense._id}-${expense.status}`, page: 'expenses', at: tsOf(expense.updatedAt || expense.createdAt),
+          title: isEmployee ? `Your expense was ${String(expense.status || '').toLowerCase()}` : 'Expense awaiting review',
+          sub: `${fmtMoney(expense.grandTotal)} - ${fmtDate(expense.date)}${expense.reviewNote ? ' - ' + String(expense.reviewNote) : ''}`,
+          tone: 'bg-amber-50 text-amber-700', icon: Wallet });
+      }
       setItems(out.sort((a, b) => b.at - a.at).slice(0, 30));
     };
     refreshNotices.current = () => { void load(); };
@@ -632,21 +671,23 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node) && !panelRef.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (selected.length) setSelected([]); else setOpen(false); } };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
-  }, [open]);
+  }, [open, selected.length]);
 
-  const unread = items.filter((n) => !seen.includes(n.id)).length;
+  const activeItems = items.filter((n) => !dismissed.includes(n.id));
+  const unread = activeItems.filter((n) => !seen.includes(n.id)).length;
+  const visibleItems = unreadOnly ? activeItems.filter((n) => !seen.includes(n.id)) : activeItems;
 
   return (
     <div ref={boxRef} className="relative">
-      <button onClick={() => { if (!open) refreshNotices.current(); setOpen((o) => !o); }} title="Notifications"
-        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${open ? 'bg-[#2b2b2b] text-white' : 'bg-white/80 text-slate-700 hover:bg-white'}`}>
+      <button onClick={() => { if (!open) refreshNotices.current(); setOpen((o) => !o); }} title="Notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}
+        className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[15px] border transition-all duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${open ? 'border-teal-800 bg-gradient-to-br from-teal-700 to-slate-800 text-white shadow-md shadow-teal-900/15' : 'border-white bg-white/90 text-slate-600 shadow-[0_3px_10px_rgba(15,23,42,0.06),inset_0_1px_0_white] hover:border-teal-100 hover:text-[#75601f]'}`}>
         {unread > 0 ? <BellRing className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
         {unread > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-red-600 px-1 text-[10px] font-bold text-white shadow ring-2 ring-white">
+          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-red-600 px-1 text-[10px] font-bold text-white shadow ring-2 ring-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -655,47 +696,68 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
       {createPortal(<AnimatePresence>
         {open && (
           <motion.div ref={panelRef} role="dialog" aria-label="Notifications" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:right-8 lg:top-24 lg:w-[380px] lg:rounded-2xl lg:border lg:border-slate-200/80 lg:shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-4">
-              <div>
-                <div className="text-2xl font-bold tracking-tight text-slate-900 lg:text-lg">Notifications</div>
-                <div className="mt-1 text-xs text-slate-500">{unread ? `${unread} unread notifications` : 'You are all caught up'}</div>
+            className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-[#f5f3eb] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:inset-auto lg:right-8 lg:top-24 lg:w-[400px] lg:rounded-3xl lg:border lg:border-slate-200/80 lg:shadow-2xl">
+            <div className="relative shrink-0 overflow-hidden border-b border-amber-900/5 bg-gradient-to-br from-[#f7f4e8] via-[#fffdf5] to-[#f8edba] px-5 pb-4 pt-5">
+              <div aria-hidden className="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full border-[20px] border-amber-500/10" />
+              <div className="relative flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3b3b35] to-[#232323] text-[#f6d55c] shadow-md shadow-black/10"><Bell className="h-5 w-5" /></span><div><h2 className="text-xl font-bold tracking-tight text-slate-900">Notifications</h2><p className="mt-0.5 text-[11px] text-slate-500">{unread ? `${unread} new updates for you` : 'You are all caught up'}</p></div></div>
+                <button onClick={() => setOpen(false)} aria-label="Close notifications" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white bg-white/80 text-slate-500 shadow-sm transition-colors hover:text-[#75601f]"><X className="h-4 w-4" /></button>
               </div>
-              <button onClick={() => setOpen(false)} aria-label="Close notifications" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5" /></button>
-            </div>
-            <PushNotifications setup={pushSetup} />
-            {unread > 0 && <div className="flex shrink-0 items-center gap-2 px-4 py-3">
-              {unread > 0 && (
-                <button onClick={() => saveSeen([...new Set([...seen, ...items.map((n) => n.id)])])}
-                  className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50">
-                  <CheckCheck className="h-3.5 w-3.5" /> Mark all read
-                </button>
-              )}
-            </div>}
-            <div data-lenis-prevent className="erp-slim-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain lg:max-h-[420px]">
-              {items.length === 0 ? (
-                <div className="px-4 py-20 text-center">
-                  <Bell className="mx-auto mb-2 h-7 w-7 text-slate-300" />
-                  <p className="text-sm font-semibold text-slate-700">No notifications yet</p>
-                  <p className="mt-2 text-xs text-slate-500">New updates will appear here.</p>
+              <div className="relative mt-5 flex items-center justify-between gap-2">
+                <div role="group" aria-label="Filter notifications" className="inline-flex rounded-full border border-slate-200/70 bg-white/70 p-1">
+                  <button onClick={() => setUnreadOnly(false)} aria-pressed={!unreadOnly} className={`min-h-8 rounded-full px-4 text-[11px] font-semibold transition-colors ${!unreadOnly ? 'bg-[#2b2b2b] text-[#f6d55c] shadow-sm' : 'text-slate-500'}`}>All</button>
+                  <button onClick={() => setUnreadOnly(true)} aria-pressed={unreadOnly} className={`min-h-8 rounded-full px-3 text-[11px] font-semibold transition-colors ${unreadOnly ? 'bg-[#2b2b2b] text-[#f6d55c] shadow-sm' : 'text-slate-500'}`}>Unread <span className="ml-1 opacity-70">{unread}</span></button>
                 </div>
-              ) : items.map((n) => {
+                <button disabled={!unread} onClick={() => saveSeen([...new Set([...seen, ...items.map((n) => n.id)])])} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-1 text-[10px] font-semibold text-[#75601f] disabled:opacity-40"><CheckCheck className="h-3.5 w-3.5" />Mark all read</button>
+              </div>
+            </div>
+            {selected.length > 0 && <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2">
+              <button disabled={deleting} onClick={() => setSelected([])} aria-label="Cancel selection" className="flex h-9 w-9 items-center justify-center text-slate-500"><X className="h-4 w-4" /></button>
+              <span aria-live="polite" className="text-xs font-semibold text-slate-800">{selected.length} selected</span>
+              <button disabled={deleting} onClick={() => setSelected(visibleItems.map((item) => item.id))} className="ml-auto min-h-9 text-[11px] font-semibold text-[#75601f]">Select all</button>
+              <button disabled={deleting} onClick={deleteSelected} aria-label="Delete selected notifications" className="flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-red-600 disabled:opacity-40">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete</button>
+            </div>}
+            {deleteError && <p role="alert" className="shrink-0 bg-red-50 px-4 py-2 text-xs text-red-700">{deleteError}</p>}
+            <div data-lenis-prevent className="erp-slim-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 lg:max-h-[420px]">
+              {visibleItems.length === 0 ? (
+                <div className="mx-auto flex max-w-xs flex-col items-center px-4 py-16 text-center">
+                  <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-[#8a6b18] shadow-sm ring-1 ring-slate-100"><CheckCheck className="h-7 w-7" /></span>
+                  <p className="text-sm font-semibold text-slate-700">{unreadOnly ? 'All caught up' : 'No notifications yet'}</p>
+                  <p className="mt-2 text-xs text-slate-500">{unreadOnly ? 'You have read all your updates.' : 'Your leave decisions and work updates will appear here.'}</p>
+                </div>
+              ) : visibleItems.map((n) => {
                 const isNew = !seen.includes(n.id);
                 const Icon = n.icon;
                 return (
-                  <button key={n.id} onClick={() => { if (isNew) saveSeen([...seen, n.id]); setOpen(false); onGo(n.page, n.page === 'hr' ? 'leaves' : undefined); }}
-                    className={`flex w-full items-start gap-3 border-b border-slate-50 px-4 py-4 text-left transition-colors last:border-0 hover:bg-slate-50 ${isNew ? 'bg-blue-50/70' : 'bg-white'}`}>
-                    <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${n.tone}`}><Icon className="h-6 w-6" /></span>
+                  <button key={n.id} disabled={deleting} aria-pressed={selected.length ? selected.includes(n.id) : undefined}
+                    onPointerDown={(event) => {
+                      if (!event.isPrimary || event.button !== 0 || deleting) return;
+                      cancelPress(); suppressClick.current = null;
+                      pressOrigin.current = { x: event.clientX, y: event.clientY };
+                      if (selected.length) return;
+                      pressTimer.current = setTimeout(() => { suppressClick.current = n.id; setSelected([n.id]); }, 500);
+                    }}
+                    onPointerMove={(event) => { if (Math.hypot(event.clientX - pressOrigin.current.x, event.clientY - pressOrigin.current.y) > 10) cancelPress(); }}
+                    onPointerUp={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress}
+                    onContextMenu={(event) => { event.preventDefault(); cancelPress(); suppressClick.current = n.id; setSelected((previous) => previous.includes(n.id) ? previous : [...previous, n.id]); }}
+                    onClick={() => {
+                      if (suppressClick.current === n.id) { suppressClick.current = null; return; }
+                      if (selected.length) { toggleSelection(n.id); return; }
+                      if (isNew) saveSeen([...seen, n.id]); setOpen(false); onGo(n.page, n.page === 'hr' ? 'leaves' : undefined);
+                    }}
+                    className={`relative flex w-full select-none touch-pan-y items-start gap-3 rounded-2xl border p-3 text-left shadow-[0_2px_8px_rgba(15,23,42,0.025)] transition-colors hover:border-amber-200 ${selected.includes(n.id) ? 'border-amber-400 bg-[#fff6d8] ring-1 ring-amber-300' : isNew ? 'border-[#eadba8] bg-[#fffdf5]' : 'border-slate-200/70 bg-white/70'}`}>
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f7efd1] text-[#80651d]`}><Icon className="h-4.5 w-4.5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block break-words text-sm leading-5 ${isNew ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{n.title}</span>
-                      {n.sub && <span className="mt-1 block break-words text-xs leading-5 text-slate-500">{n.sub}</span>}
-                      <span className={`mt-1 block text-xs ${isNew ? 'font-semibold text-blue-600' : 'text-slate-400'}`}>{n.at ? ago(n.at) : ''}</span>
+                      <span className={`block break-words text-[12px] leading-5 ${isNew ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{n.title}</span>
+                      {n.sub && <span className="mt-1 block break-words text-[11px] leading-[1.6] text-slate-500">{n.sub}</span>}
+                      <span className={`mt-2 block text-[10px] ${isNew ? 'font-medium text-[#8a6b18]' : 'text-slate-400'}`}>{n.at ? ago(n.at) : ''}</span>
                     </span>
-                    {isNew && <span className="mt-5 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600" />}
+                    {selected.length > 0 ? <span className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected.includes(n.id) ? 'border-[#2b2b2b] bg-[#2b2b2b] text-[#f6d55c]' : 'border-slate-300 bg-white'}`}>{selected.includes(n.id) && <Check className="h-3 w-3" />}</span> : isNew && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d3a522] ring-4 ring-amber-50" />}
                   </button>
                 );
               })}
             </div>
+            <details className="shrink-0 border-t border-slate-200/80 bg-white px-4 py-2.5"><summary className="cursor-pointer py-1 text-[10px] font-medium text-slate-400">Notification settings</summary><div className="max-h-[28dvh] overflow-y-auto"><PushNotifications setup={pushSetup} /></div></details>
           </motion.div>
         )}
       </AnimatePresence>, document.body)}
@@ -1054,16 +1116,6 @@ const DashboardDonutGrid: React.FC = () => {
 };
 
 const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = ({ user, onGo }) => {
-  const [machineIndex, setMachineIndex] = useState(0);
-  const reduceMotion = useReducedMotion();
-  useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 1023px)');
-    const timer = window.setInterval(() => {
-      if (mobile.matches && !document.hidden && !reduceMotion) setMachineIndex((i) => (i + 1) % DASHBOARD_MACHINES.length);
-    }, 3500);
-    return () => window.clearInterval(timer);
-  }, [reduceMotion]);
-  const machine = DASHBOARD_MACHINES[machineIndex];
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState('');
 
@@ -1113,54 +1165,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
           <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName}</h2>
         </div>
 
-        {/* "Today" highlight card */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: EASE }}
-          className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#2b2b2b] p-5 text-white shadow-xl"
-        >
-          <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#f6d55c]/25 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-1 h-4 w-28 rounded-[50%] bg-black/50 blur-md sm:right-4 sm:w-36" />
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-0 top-2 w-[100px] overflow-hidden [perspective:600px] sm:right-2 sm:w-[120px]">
-            <AnimatePresence initial={false}>
-            <motion.div key={machine.name}
-              initial={reduceMotion ? false : { x: '100%', opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: '-100%', opacity: 0 }}
-              transition={{ duration: 0.65, ease: EASE }}
-              className="absolute inset-0">
-            <img
-              src={machine.image}
-              alt=""
-              className="h-full w-full object-contain drop-shadow-[8px_12px_8px_rgba(0,0,0,0.55)] [transform:rotateY(-12deg)_rotateZ(3deg)]"
-            />
-            </motion.div>
-            </AnimatePresence>
-          </div>
-          <div className="relative flex items-center gap-2 pr-[96px] sm:gap-3 sm:pr-[132px]">
-            <div className="flex h-16 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15 sm:w-16">
-              <span className="text-2xl font-light leading-none">{today.getDate()}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#f6d55c]">
-                {today.toLocaleDateString('en-IN', { month: 'short' })}
-              </span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f6d55c]">Today</p>
-              <p className="truncate text-base">{today.toLocaleDateString('en-IN', { weekday: 'long' })}</p>
-              <p className="mt-0.5 truncate text-[10px] leading-4 text-white/60 sm:text-xs">
-                {counts ? `${enq} enquiries in the system` : 'Loading today’s activity…'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => onGo('enquiry')}
-            className="relative mt-4 inline-flex items-center gap-1 rounded-full bg-[#f6d55c] px-3 py-2 text-xs font-medium text-[#2b2b2b]"
-          >
-            View website enquiries <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-          <span className="pointer-events-none absolute bottom-2 right-3 text-[8px] font-semibold tracking-[0.12em] text-white/60">{machine.name}</span>
-        </motion.div>
+        <DashboardToday activity={counts ? `${enq} enquiries in the system` : 'Loading activity...'} actionLabel="View website enquiries" onOpen={() => onGo('enquiry')} />
 
         {/* Overview strip */}
         <motion.div
@@ -1234,17 +1239,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
           </div>
         </section>
 
-        <section>
-          <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Equipment spotlight</h3><button onClick={() => onGo('catalog')} className="inline-flex items-center gap-1 text-[11px] text-slate-500">Catalog <ChevronRight className="h-3 w-3" /></button></div>
-          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-            {DASHBOARD_MACHINES.map((product, index) => (
-              <button key={product.name} onClick={() => onGo('catalog')} className="w-[45%] min-w-[135px] max-w-[190px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/90 bg-white/80 p-2 text-left shadow-sm">
-                <div className={`relative flex h-24 items-center justify-center rounded-xl ${index === 0 ? 'bg-sky-50' : index === 1 ? 'bg-amber-50' : 'bg-rose-50'}`}><img src={product.image} alt={product.name} loading="lazy" className="h-20 w-full object-contain drop-shadow-md" /></div>
-                <div className="px-1 pb-1 pt-2"><h4 className="text-xs font-semibold text-slate-900">{product.name}</h4><p className="mt-0.5 text-[10px] text-slate-500">ICU ventilator</p><span className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-700">View in catalog <ArrowUpRight className="h-3 w-3" /></span></div>
-              </button>
-            ))}
-          </div>
-        </section>
+        <DashboardCatalog onOpen={() => onGo('catalog')} />
 
         <section className="overflow-hidden rounded-2xl border border-white/90 bg-white/75">
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-3"><h3 className="text-sm font-semibold text-slate-900">Recent enquiries</h3><button onClick={() => onGo('enquiry')} className="text-[11px] text-slate-500">View all</button></div>
@@ -1631,30 +1626,45 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const still = useReducedMotion();
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
-    hr: ['hr'],
+    hr: ['hr', 'expenses'],
     sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
-    accounts: ['billing', 'payments'],
+    accounts: ['billing', 'payments', 'expenses'],
     inventory: ['catalog', 'parts'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? (user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses'].includes(key)), 'catalog', 'expenses'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
-      { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+      { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
+      { key: 'mark-attendance', label: 'Mark Attendance', icon: CalendarCheck },
+      { key: 'attendance', label: 'Attendance', icon: CalendarRange },
       { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
-      ...ADMIN_NAV.flatMap((section) => section.items).filter((item) => !['attendance', 'leaves'].includes(item.key)),
+      ...ADMIN_NAV.flatMap((section) => section.items).filter((item) => !['dashboard', 'attendance', 'leaves'].includes(item.key)),
     ].filter((item) => allowedPages?.includes(item.key as PageKey)) as NavItem[] },
   ] : allowedPages
     ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => allowedPages.includes(item.key)) })).filter((section) => section.items.length)
     : ADMIN_NAV;
   const nav = navSections.flatMap((s) => s.items);
+  const quickActionPriority = ['quotation', 'so', 'equipment', 'tasks'];
+  const quickActions = [...nav.filter((item) => !['dashboard', 'mark-attendance', 'attendance', 'leaves'].includes(item.key)), { key: 'profile' as PageKey, label: 'My Profile', icon: CircleUser }]
+    .sort((a, b) => {
+      const rank = (key: string) => { const index = quickActionPriority.indexOf(key); return index < 0 ? quickActionPriority.length : index; };
+      return rank(a.key) - rank(b.key);
+    });
   const mobilePrimary = allowedPages ? allowedPages.slice(0, 4) : isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
   const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage && Object.prototype.hasOwnProperty.call(PAGE_TITLE, entryPage) ? entryPage as PageKey : isEmployee ? 'attendance' : 'dashboard');
   const pageScrollRef = useRef<HTMLElement>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const refreshPage = useCallback(async () => {
+    clearPendingErpReads();
+    setRefreshVersion((version) => version + 1);
+    await Promise.all([waitForErpRefresh(), new Promise((resolve) => window.setTimeout(resolve, 500))]);
+  }, []);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [hrTab, setHrTab] = useState<HrTab>(new URLSearchParams(window.location.search).get('hrTab') === 'leaves' ? 'leaves' : 'directory');
+  const pullRefresh = usePullToRefresh(pageScrollRef, refreshPage, `${page}-${hrTab}`);
   useLayoutEffect(() => {
     pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [page, hrTab]);
@@ -1945,37 +1955,41 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
               PAGE_SUBTITLE[page] && <p className="hidden truncate text-xs text-slate-400 sm:block">{PAGE_SUBTITLE[page]}</p>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2.5 sm:gap-3">
             <span className="hidden items-center gap-1.5 rounded-full bg-white/60 px-4 py-2.5 text-xs text-slate-600 xl:inline-flex">
               <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
-            {!allowedPages && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />}
+            {(isEmployee || !allowedPages) && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />}
             <button
               onClick={() => go('profile')}
               title="My Profile"
-              className="rounded-full ring-2 ring-transparent transition-shadow hover:ring-[#f6d55c]"
+              aria-label="Open my profile"
+              className="rounded-full bg-gradient-to-br from-amber-100 via-white to-amber-300 p-[3px] shadow-[0_3px_12px_rgba(120,85,20,0.12)] transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
             >
-              <Avatar sizes="h-10 w-10" />
+              <Avatar sizes="h-9 w-9" ring="ring-1 ring-white" />
             </button>
           </div>
         </header>
         <PushNotifications setup={pushSetup} compact />
 
         {/* Content */}
-        <main ref={pageScrollRef} data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto bg-transparent p-4 pb-28 sm:p-6 sm:pb-28 lg:px-7 lg:pb-7 lg:pt-1">
+        <main ref={pageScrollRef} data-lenis-prevent className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain [overflow-anchor:none] bg-transparent p-4 pb-28 sm:p-6 sm:pb-28 lg:px-7 lg:pb-7 lg:pt-1">
+          <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 overflow-hidden text-[10px] font-medium text-slate-500 lg:hidden" style={{ height: pullRefresh.refreshing ? 44 : pullRefresh.distance, transition: pullRefresh.distance ? 'none' : 'height 180ms ease' }}>
+            {(pullRefresh.distance > 0 || pullRefresh.refreshing) && <><RefreshCw className={`h-3.5 w-3.5 text-[#8a6b18] ${pullRefresh.refreshing ? 'animate-spin' : ''}`} style={pullRefresh.refreshing ? undefined : { transform: `rotate(${pullRefresh.distance * 3}deg)` }} /><span>{pullRefresh.refreshing ? 'Refreshing...' : pullRefresh.ready ? 'Release to refresh' : 'Pull to refresh'}</span></>}
+          </div>
           {/* No z-index here: it would open a stacking context that traps page
               modals below the sticky topbar (z-20), stealing their clicks. */}
           <div className="relative">
             <AnimatePresence mode="wait">
               <motion.div
-                key={page}
+                key={`${page}-${refreshVersion}`}
                 initial={still ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.12 }}
               >
-                {page === 'dashboard' && <DashboardPage user={profile} onGo={go} />}
+                {page === 'dashboard' && (isEmployee ? <EmployeeHomePage user={profile} onGo={go} allowedPages={allowedPages || []} quickActions={quickActions} /> : <DashboardPage user={profile} onGo={go} />)}
                 {page === 'enquiry' && <EnquiryPage />}
                 {page === 'quotation' && <QuotationPage user={profile} />}
                 {page === 'billing' && <BillingPage />}
@@ -1985,8 +1999,10 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'catalog' && <CatalogPage />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
+                {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
+                {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}
@@ -2012,7 +2028,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                     note="No purchase-order collection is configured yet. Tell us which collection holds your POs and this page will list them."
                   />
                 )}
-                {page === 'so' && <ListPage fetcher={erpApi.salesOrders} columns={SO_COLUMNS} emptyText="No sales orders found." />}
+                {page === 'so' && (isEmployee ? <EmployeeSalesOrders /> : <ListPage fetcher={erpApi.salesOrders} columns={SO_COLUMNS} emptyText="No sales orders found." />)}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
               </motion.div>
             </AnimatePresence>
@@ -2056,10 +2072,10 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       </AnimatePresence>
 
       {/* Mobile floating bottom nav (health-app style tab bar) */}
-      <nav className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-[28px] bg-[#2b2b2b]/95 px-2 py-2 shadow-2xl shadow-slate-900/30 ring-1 ring-white/10 backdrop-blur-xl lg:hidden">
+      <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-lg items-center justify-between gap-1 rounded-[26px] border border-white/10 bg-[#232b31]/95 p-2 shadow-[0_12px_36px_rgba(15,23,42,0.28)] backdrop-blur-xl lg:hidden">
         {mobilePrimary.map((key, index) => {
-          const navItem = key === 'attendance'
-            ? { key, label: 'Punch', icon: CalendarCheck }
+          const navItem = key === 'mark-attendance'
+            ? { key, label: 'Mark', icon: CalendarCheck }
             : nav.find((n) => n.key === key);
           if (!navItem) return null;
           const Icon = navItem.icon;
@@ -2071,7 +2087,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                   onClick={() => { setNewVisitRequested(true); go('followup'); }}
                   aria-label="New Visit Plan"
                   title="New Visit Plan"
-                  className="mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/20 transition-transform active:scale-95"
+                  className="mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-gradient-to-br from-amber-300 to-orange-400 text-[#283039] shadow-lg shadow-orange-500/20 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                 >
                   <Plus className="h-6 w-6" />
                 </button>
@@ -2079,29 +2095,23 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
             <button
               key={key}
               onClick={() => go(key)}
-              aria-label={key === 'attendance' ? 'Attendance punch' : key === 'dashboard' ? 'Home' : navItem.label}
-              className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-semibold"
+              aria-current={active ? 'page' : undefined}
+              aria-label={key === 'mark-attendance' ? 'Mark Attendance' : key === 'dashboard' ? 'Home' : navItem.label}
+              className="relative flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2 text-[10px] font-medium transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300"
             >
               {active && (
                 <motion.span
                   layoutId={still ? undefined : 'erp-mobile-nav-active'}
-                  className="absolute inset-x-2 inset-y-0.5 rounded-2xl bg-[#f6d55c]"
+                  className="absolute inset-0 rounded-[18px] bg-[#f6d55c] shadow-sm"
                   transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                 />
               )}
-              <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-400'}`} />
-              <span className={`relative z-10 ${active ? 'text-[#2b2b2b]' : 'text-slate-500'}`}>{key === 'dashboard' ? 'Home' : navItem.label}</span>
+              <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`} />
+              <span className={`relative z-10 w-full truncate text-center leading-tight ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`}>{key === 'dashboard' ? 'Home' : key === 'leaves' ? 'Leaves' : navItem.label}</span>
             </button>
             </React.Fragment>
           );
         })}
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-semibold text-slate-400"
-        >
-          <Menu className="h-5 w-5" />
-          <span>More</span>
-        </button>
       </nav>
 
       {/* hidden file input for profile photo */}

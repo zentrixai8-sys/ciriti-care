@@ -46,6 +46,7 @@ export const NotificationsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending'>('all');
   const [busyId, setBusyId] = useState('');
+  const [actionError, setActionError] = useState('');
 
   // one-time task composer
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
@@ -67,9 +68,9 @@ export const NotificationsPage: React.FC = () => {
   const shown = useMemo(() => filter === 'pending' ? rows.filter((n) => n.status === 'pending') : rows, [rows, filter]);
 
   const act = async (n: Notice, status: string) => {
-    setBusyId(n._id);
+    setBusyId(n._id); setActionError('');
     try { await erpApi.updateNotice(n._id, status); load(); }
-    catch { /* ignore */ }
+    catch (error) { setActionError(error instanceof Error ? error.message : 'Could not review request.'); }
     finally { setBusyId(''); }
   };
   const markAll = async () => { await erpApi.markAllNotices().catch(() => {}); load(); };
@@ -106,7 +107,7 @@ export const NotificationsPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button onClick={() => setComposeOpen((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> New task</button>
           <button onClick={markAll} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]"><CheckCheck className="h-4 w-4" /> Mark read</button>
-          <button onClick={load} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></button>
+          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
         </div>
       </div>
 
@@ -136,6 +137,7 @@ export const NotificationsPage: React.FC = () => {
         ))}
       </div>
 
+      {actionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{actionError}</p>}
       {/* feed */}
       {loading ? (
         <div className="flex items-center justify-center py-16 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
@@ -165,7 +167,7 @@ export const NotificationsPage: React.FC = () => {
                       <span className="ml-auto shrink-0 text-[11px] text-slate-400">{timeAgo(n.createdAt)}</span>
                     </div>
                     <p className="mt-1 text-sm font-semibold text-slate-800">{n.title}</p>
-                    {n.body && <p className="mt-0.5 text-xs text-slate-500">{n.body}</p>}
+                    {n.body && <p className="mt-0.5 whitespace-pre-line break-words text-xs leading-5 text-slate-500">{n.body}</p>}
 
                     <div className="mt-2.5 flex items-center gap-2">
                       {isPending ? (

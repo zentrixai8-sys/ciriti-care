@@ -352,7 +352,7 @@ export const SalarySlipPage: React.FC = () => {
         <div className={`${GLASS} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-slate-200/70 px-4 py-3">
             <h4 className="text-sm font-semibold text-slate-800">Recent slips</h4>
-            <button onClick={loadRecent} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:text-[#2b2b2b]"><RefreshCw className="h-4 w-4" /></button>
+            <button onClick={loadRecent} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className="h-3.5 w-3.5" /></button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
