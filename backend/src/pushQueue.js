@@ -35,6 +35,8 @@ export async function resubscribePush(req, res) {
   } catch { res.status(503).json({ ok: false }); }
 }
 let running = false;
+let rerun = false;
+let runningSince = 0;
 let worker;
 
 export async function queuePushEvent(eventId, target, payload, delayMs = 0) {
@@ -87,8 +89,12 @@ async function adminIds(db, enquiryOnly = false) {
 }
 
 export async function drainPushQueue() {
-  if (running || !configured()) return;
-  running = true;
+  if (!configured()) { console.error('[push] VAPID keys are missing on this server - no notifications can be sent.'); return; }
+  // A hung DB call must never wedge the queue forever: release a stuck lock after 2 minutes.
+  if (running && Date.now() - runningSince > 120000) running = false;
+  // An alert queued while a run is in progress is picked up right after it, not a minute later.
+  if (running) { rerun = true; return; }
+  running = true; runningSince = Date.now();
   try {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
     const db = await getDb();
@@ -123,13 +129,25 @@ export async function drainPushQueue() {
       await db.collection('pushjobs').bulkWrite(subscriptions.map((subscription) => ({ updateOne: { filter: { _id: digest(`${event._id}:${subscription._id}`) }, update: { $setOnInsert: { subscriptionId: subscription._id, userId: subscription.userId, payload: event.payload, status: 'pending', attempts: 0, nextAttemptAt: new Date(), expiresAt: event.expiresAt } }, upsert: true } })));
       await db.collection('pushevents').updateOne({ _id: event._id }, { $set: { status: 'queued' } });
     }
-    for (let i = 0; i < 30; i++) {
-      const now = new Date();
-      const job = await db.collection('pushjobs').findOneAndUpdate({ expiresAt: { $gt: now }, $or: [{ status: 'pending', nextAttemptAt: { $lte: now } }, { status: 'sending', lockedUntil: { $lte: now } }] }, { $set: { status: 'sending', lockedUntil: new Date(Date.now() + 30000) }, $inc: { attempts: 1 } }, { returnDocument: 'after', includeResultMetadata: false });
-      if (!job) break;
+    // Claim a batch, then deliver it concurrently: one slow push endpoint must not delay the rest.
+    for (let round = 0; round < 10; round++) {
+      const jobs = [];
+      for (let i = 0; i < 25; i++) {
+        const now = new Date();
+        const job = await db.collection('pushjobs').findOneAndUpdate({ expiresAt: { $gt: now }, $or: [{ status: 'pending', nextAttemptAt: { $lte: now } }, { status: 'sending', lockedUntil: { $lte: now } }] }, { $set: { status: 'sending', lockedUntil: new Date(Date.now() + 30000) }, $inc: { attempts: 1 } }, { returnDocument: 'after', includeResultMetadata: false });
+        if (!job) break;
+        jobs.push(job);
+      }
+      if (!jobs.length) break;
+      await Promise.allSettled(jobs.map((job) => deliverJob(db, job)));
+    }
+  } finally { running = false; runningSince = 0; if (rerun) { rerun = false; void drainPushQueue().catch(() => {}); } }
+}
+
+async function deliverJob(db, job) {
       // Read the current binding, so logout or switching accounts cancels old jobs.
       const subscription = await db.collection('pushsubscriptions').findOne({ _id: job.subscriptionId, userId: job.userId });
-      if (!subscription) { await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'cancelled' } }); continue; }
+      if (!subscription) { await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'cancelled' } }); return; }
       try {
         await webpush.sendNotification(subscription.subscription, JSON.stringify({ ...job.payload, ...(subscription.receiptUrl ? { receipt: { url: subscription.receiptUrl, id: job._id, token: digest(job._id + ':' + process.env.VAPID_PRIVATE_KEY) } } : {}) }), { TTL: Math.max(1, Math.floor((job.expiresAt.getTime() - Date.now()) / 1000)), urgency: 'high', timeout: 10000 });
         await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'sent', sentAt: new Date() } });
@@ -145,14 +163,12 @@ export async function drainPushQueue() {
           console.error('[push] Delivery failed:', error.statusCode || error.code || 'network');
         }
       }
-    }
-  } finally { running = false; }
 }
 
 export function startPushWorker() {
   if (worker) return;
-  const run = () => { void drainPushQueue().catch((err) => console.error('[push] Queue unavailable; retrying next minute:', err.message)); };
-  worker = setInterval(run, 60000); worker.unref(); run();
+  const run = () => { void drainPushQueue().catch((err) => console.error('[push] Queue unavailable; retrying shortly:', err.message)); };
+  worker = setInterval(run, 20000); worker.unref(); run();
   void getDb().then(async (db) => {
     for (const name of ['pushevents', 'pushjobs']) {
       await db.collection(name).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
