@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { BellRing, CheckCircle2, Send, Smartphone, X } from 'lucide-react';
 
 const api = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const errorMessage = (error: unknown) => error instanceof TypeError ? 'Cannot reach the notification API. Check the backend URL, connection and allowed frontend origin, then retry.' : error instanceof Error ? error.message : 'Could not enable notifications.';
@@ -91,7 +92,7 @@ export function usePushSetup(token?: string) {
       const response = await fetch(`${api}/api/erp/push/test`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ background }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not send test notification.');
-      setMessage(background ? 'Background test saved on the server. Close this app now; expect a push in 30?90 seconds. Keep internet on and do not log out.' : 'Test queued. Check your device notifications.');
+      setMessage(background ? 'Background test saved on the server. Close this app now; expect a push in 30-90 seconds. Keep internet on and do not log out.' : 'Test queued. Check your device notifications.');
     } catch (error) { setMessage(errorMessage(error)); }
     finally { setBusy(false); }
   };
@@ -99,14 +100,63 @@ export function usePushSetup(token?: string) {
 }
 
 export type PushSetup = ReturnType<typeof usePushSetup>;
-export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }> = ({ setup, compact }) => {
+const DISMISS_KEY = 'criticare:push-banner-dismissed';
+const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; } };
 
-  return <div className={compact ? 'shrink-0 border-b border-amber-200/60 bg-amber-50 px-4 py-2' : 'border-b border-slate-100 px-4 py-3'}>
-    <button disabled={setup.busy} onClick={setup.enabled ? () => setup.test() : setup.enable} className={compact ? 'flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-amber-900' : 'min-h-11 w-full rounded-xl bg-blue-50 px-3 text-sm font-semibold text-blue-700 disabled:opacity-60'}>
-      {setup.busy ? 'Setting up notifications...' : setup.enabled ? 'Send test notification' : compact ? 'Enable notifications for attendance, leave, tasks and visits' : 'Enable push notifications'}
-      {compact && <span className="shrink-0 rounded-lg bg-amber-200/60 px-2 py-1 text-[10px]">{setup.enabled ? 'Test' : 'Enable'}</span>}
+export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }> = ({ setup, compact }) => {
+  const [dismissed, setDismissed] = useState(readDismissed);
+  const dismiss = () => { setDismissed(true); try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* optional */ } };
+
+  const title = setup.busy ? 'Setting up notifications…' : setup.enabled ? 'Notifications are on' : 'Turn on notifications';
+  const subtitle = setup.enabled ? 'This device receives attendance, leave, task and visit alerts.' : 'Get alerts for attendance, leave, tasks and visits — even when the app is closed.';
+  const primary = (
+    <button type="button" disabled={setup.busy} onClick={setup.enabled ? () => setup.test() : setup.enable}
+      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#111827] px-4 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:bg-black disabled:opacity-60">
+      {setup.enabled ? <Send className="h-3.5 w-3.5" /> : <BellRing className="h-3.5 w-3.5" />}
+      {setup.enabled ? 'Send test' : 'Enable'}
     </button>
-    {setup.enabled && <button type="button" disabled={setup.busy} onClick={setup.testBackground} className="mt-1 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 disabled:opacity-50">Test while app is closed</button>}
-    {setup.message && <p role="status" className="mt-1 text-xs leading-5 text-slate-600">{setup.message}</p>}
+  );
+  const secondary = setup.enabled && (
+    <button type="button" disabled={setup.busy} onClick={setup.testBackground}
+      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60">
+      <Smartphone className="h-3.5 w-3.5" /> Test while app is closed
+    </button>
+  );
+  const status = setup.message && (
+    <p role="status" className="mt-3 rounded-xl bg-blue-50/80 px-3 py-2 text-xs leading-5 text-blue-900">{setup.message}</p>
+  );
+
+  if (!compact) {
+    return <div className="border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap gap-2 [&>button]:flex-1">{primary}{secondary}</div>
+      {status}
+    </div>;
+  }
+
+  // Once enabled and dismissed, the banner stays out of the way (tests remain in the bell panel).
+  if (setup.enabled && dismissed && !setup.message) return null;
+
+  return <div className="shrink-0 px-4 pt-1 pb-2 sm:px-6 lg:px-7">
+    <div className="relative overflow-hidden rounded-2xl border border-white/70 bg-white/70 p-4 shadow-[0_8px_30px_-12px_rgba(30,64,175,0.25)] backdrop-blur">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${setup.enabled ? 'bg-gradient-to-br from-emerald-500 to-teal-400' : 'bg-gradient-to-br from-blue-600 to-cyan-400'}`}>
+            {setup.enabled ? <CheckCircle2 className="h-5 w-5" /> : <BellRing className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0 pr-6 sm:pr-0">
+            <div className="text-sm font-bold text-slate-900">{title}</div>
+            <div className="text-xs leading-5 text-slate-500">{subtitle}</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:shrink-0">{secondary}{primary}</div>
+        {setup.enabled && (
+          <button type="button" onClick={dismiss} aria-label="Hide notification banner"
+            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:static sm:shrink-0">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      {status}
+    </div>
   </div>;
 };

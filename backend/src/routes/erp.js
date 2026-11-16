@@ -67,7 +67,7 @@ async function liveMeetingRows(db) {
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const end = new Date(start); end.setDate(end.getDate() + 1);
   return db.collection(COL.visits).find({ status: { $in: ['started', 'arrived'] }, date: { $gte: start, $lt: end } }, {
-    projection: { employeeName: 1, salesPersonName: 1, customerName: 1, arriveAddress: 1, departAddress: 1, address: 1, city: 1, departDateTime: 1, status: 1 },
+    projection: { employeeName: 1, salesPersonName: 1, customerName: 1, arriveAddress: 1, departAddress: 1, address: 1, city: 1, departDateTime: 1, status: 1, arriveLatitude: 1, arriveLongitude: 1, arriveMapLink: 1, departLatitude: 1, departLongitude: 1, departMapLink: 1 },
   }).sort({ departDateTime: -1 }).limit(50).toArray();
 }
 

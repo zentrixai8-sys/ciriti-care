@@ -6,7 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
-  CalendarCheck, CalendarRange, Navigation, MapPin, Bell, BellRing, CheckCheck, CircleUser,
+  CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
   ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
@@ -765,27 +765,40 @@ const LiveMeetings: React.FC<{ onGo: (p: PageKey) => void }> = ({ onGo }) => {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((v) => {
             const name = String(v.employeeName || v.salesPersonName || 'Unknown');
-            const location = String(v.arriveAddress || v.departAddress || v.address || v.city || 'Address unavailable');
+            const address = String(v.arriveAddress || v.departAddress || v.address || v.city || '').trim();
+            // Prefer the check-in (arrive) GPS point, then the start point, then the typed address.
+            const coords = (lat: unknown, lon: unknown) => lat !== '' && lon !== '' && lat != null && lon != null && isFinite(Number(lat)) && isFinite(Number(lon)) ? `${lat},${lon}` : '';
+            const point = coords(v.arriveLatitude, v.arriveLongitude) || coords(v.departLatitude, v.departLongitude);
+            const mapUrl = point ? `https://www.google.com/maps?q=${point}`
+              : String(v.arriveMapLink || v.departMapLink || '').startsWith('https://') ? String(v.arriveMapLink || v.departMapLink)
+              : address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : '';
             return (
-              <button key={String(v._id)} onClick={() => onGo('followup')}
-                className="flex items-center gap-3 rounded-2xl bg-white/75 p-3 text-left ring-1 ring-white/80 transition-colors hover:bg-white">
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2b2b2b] text-xs font-medium text-white">
-                  {initials(name)}
-                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-bold leading-4 text-slate-900">{name}</div>
-                  <div className="truncate text-[10px] leading-3 text-slate-500" title={String(v.customerName || '')}>{String(v.customerName || 'Company visit')}</div>
-                  <div className="flex items-center gap-1 text-[10px] leading-3 text-slate-500" title={location}>
-                    <MapPin className="h-3 w-3 shrink-0 text-rose-500" />
-                    <span className="truncate">{location}</span>
+              <div key={String(v._id)} className="flex flex-col gap-2.5 rounded-2xl bg-white/75 p-3 ring-1 ring-white/80 transition-colors hover:bg-white">
+                <button type="button" onClick={() => onGo('followup')} className="flex items-center gap-3 text-left">
+                  <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2b2b2b] text-xs font-medium text-white">
+                    {initials(name)}
+                    <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-bold leading-4 text-slate-900" title={name}>{name}</div>
+                    <div className="truncate text-[10px] leading-4 text-slate-500" title={String(v.customerName || '')}>{String(v.customerName || 'Company visit')}</div>
                   </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-black text-red-600">{elapsed(v.departDateTime)}</div>
+                    <div className="text-[10px] text-slate-400">since {since(v.departDateTime)}</div>
+                  </div>
+                </button>
+                <div className="flex items-center gap-2 border-t border-dashed border-slate-200 pt-2.5">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 self-start text-rose-500" />
+                  <span className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-4 text-slate-600" title={address}>{address || 'Address unavailable'}</span>
+                  {mapUrl && (
+                    <a href={mapUrl} target="_blank" rel="noopener noreferrer" title="Open location in Google Maps" aria-label={`Open ${name}'s location in Google Maps`}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#2b2b2b] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-black">
+                      <MapPinned className="h-3.5 w-3.5" /> Map
+                    </a>
+                  )}
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-sm font-black text-red-600">{elapsed(v.departDateTime)}</div>
-                  <div className="text-[10px] text-slate-400">since {since(v.departDateTime)}</div>
-                </div>
-              </button>
+              </div>
             );
           })}
         </div>
