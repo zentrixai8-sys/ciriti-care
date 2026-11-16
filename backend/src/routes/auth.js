@@ -63,7 +63,7 @@ router.post('/login', async (req, res) => {
     }
 
     const pushToken = randomBytes(32).toString('hex');
-    await db.collection('pushsessions').insertOne({ tokenHash: tokenHash(pushToken), userId: account.id, expiresAt: new Date(Date.now() + 30 * 86400000) });
+    await db.collection('pushsessions').insertOne({ tokenHash: tokenHash(pushToken), userId: account.id, role: account.role, expiresAt: new Date(Date.now() + 30 * 86400000) });
     return res.status(200).json({ ok: true, user: { ...account, pushToken } });
   } catch (err) {
     console.error('[auth/login] error:', err);

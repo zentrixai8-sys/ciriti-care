@@ -12,6 +12,7 @@ export async function pushSession(req, res, next) {
     const session = await db.collection('pushsessions').findOne({ tokenHash: tokenHash(token), expiresAt: { $gt: new Date() } });
     if (!session) return res.status(401).json({ ok: false, error: 'Session expired. Please log in again.' });
     req.pushUserId = session.userId;
+    if (session.role && !req.accountRole) req.accountRole = session.role;
     next();
   } catch { res.status(500).json({ ok: false, error: 'Could not verify notification session.' }); }
 }

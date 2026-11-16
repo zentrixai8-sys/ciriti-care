@@ -28,6 +28,13 @@ async function syncSubscription(token: string) {
     const response = await fetch(`${api}/api/erp/push/subscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ subscription }) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not enable notifications.');
+    // Let the service worker re-register by itself if the browser rotates the subscription
+    // while the app is closed (pushsubscriptionchange in push-sw.js).
+    try {
+      const cache = await caches.open('criticare-push-api');
+      await cache.put('/__push-config', new Response(JSON.stringify({ api: api || location.origin, publicKey: key })));
+      await cache.put('/__push-endpoint', new Response(subscription.endpoint));
+    } catch { /* optional */ }
   })();
   pending.set(token, job);
   try { await job; } finally { pending.delete(token); }
@@ -39,6 +46,7 @@ export async function disablePush(token?: string) {
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
   await subscription.unsubscribe();
+  try { await caches.delete('criticare-push-api'); } catch { /* optional */ }
   if (token) await fetch(`${api}/api/erp/push/unsubscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ endpoint: subscription.endpoint }) }).catch(() => {});
 }
 
@@ -68,9 +76,11 @@ export function usePushSetup(token?: string) {
       catch (error) { if (!cancelled) { setEnabled(false); setMessage(errorMessage(error)); } }
     };
     void restore();
+    const onVisible = () => { if (!document.hidden) void restore(); };
     window.addEventListener('online', restore);
+    document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('criticare:notification-permission', restore);
-    return () => { cancelled = true; window.removeEventListener('online', restore); window.removeEventListener('criticare:notification-permission', restore); };
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', restore); window.removeEventListener('criticare:notification-permission', restore); };
   }, [token]);
 
   const test = async (background = false) => {

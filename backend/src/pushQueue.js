@@ -10,6 +10,29 @@ export async function recordPushReceipt(req, res) {
   try { const db = await getDb(); const field = stage === 'shown' ? 'shownAt' : stage === 'received' ? 'receivedAt' : 'displayFailedAt'; await db.collection('pushjobs').updateOne({ _id: id }, { $set: { [field]: new Date() } }); res.json({ ok: true }); }
   catch { res.status(503).json({ ok: false }); }
 }
+const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', 'notify.windows.com'];
+function validSubscription(subscription) {
+  let endpoint;
+  try { endpoint = new URL(subscription?.endpoint); } catch { return null; }
+  if (endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || !PUSH_HOSTS.some((host) => endpoint.hostname === host || endpoint.hostname.endsWith(`.${host}`)) || !/^[A-Za-z0-9_-]{80,100}$/.test(subscription?.keys?.p256dh || '') || !/^[A-Za-z0-9_-]{20,30}$/.test(subscription?.keys?.auth || '')) return null;
+  return endpoint;
+}
+
+// Called by push-sw.js (pushsubscriptionchange) while the app is closed. The old endpoint
+// is an unguessable capability URL already bound to a user, so it authorises the swap.
+export async function resubscribePush(req, res) {
+  const { oldEndpoint, subscription } = req.body || {};
+  const endpoint = validSubscription(subscription);
+  if (typeof oldEndpoint !== 'string' || !endpoint) return res.status(400).json({ ok: false });
+  try {
+    const db = await getDb();
+    const existing = await db.collection('pushsubscriptions').findOne({ 'subscription.endpoint': oldEndpoint });
+    if (!existing) return res.status(404).json({ ok: false });
+    await db.collection('pushsubscriptions').deleteMany({ 'subscription.endpoint': endpoint.href, _id: { $ne: existing._id } });
+    await db.collection('pushsubscriptions').updateOne({ _id: existing._id }, { $set: { subscription: { endpoint: endpoint.href, keys: subscription.keys }, updatedAt: new Date() } });
+    res.json({ ok: true });
+  } catch { res.status(503).json({ ok: false }); }
+}
 let running = false;
 let worker;
 
