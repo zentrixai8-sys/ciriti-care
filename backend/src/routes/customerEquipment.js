@@ -52,13 +52,17 @@ function validate(body) {
   return record;
 }
 const escape = (value) => String(value || '').trim().slice(0, 250).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function equipmentFilters(query) {
+  const filter = {};
+  for (const key of ['hospitalName', 'equipmentName', 'brand', 'serialNumber']) if (query[key]) filter[key] = { $regex: escape(query[key]), $options: 'i' };
+  if (query.contractType) filter.contractType = String(query.contractType);
+  return filter;
+}
 router.get('/', async (req, res) => {
   try {
     const requested = Number(req.query.page);
     const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 1000000) : 1;
-    const filter = {};
-    for (const key of ['hospitalName', 'equipmentName', 'brand']) if (req.query[key]) filter[key] = { $regex: escape(req.query[key]), $options: 'i' };
-    if (req.query.contractType) filter.contractType = String(req.query.contractType);
+    const filter = equipmentFilters(req.query);
     const coll = (await getDb()).collection(collection);
     const [result] = await coll.aggregate(equipmentPipeline(filter, page)).toArray();
     const day = (value) => value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString().slice(0, 10) : '';

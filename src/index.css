@@ -4177,3 +4177,12 @@ html.pre .hero-dot {
   .erp-form-theme { max-width: calc(100vw - 16px); }
   .erp-form-theme :is(input, textarea, select) { font-size: 16px; }
 }
+
+@media (max-width: 639px) {
+  .equipment-directory .erp-summary-grid > .erp-directory-stat:first-child { grid-column: 1 / -1; }
+  .equipment-directory .erp-summary-grid > .erp-directory-stat:nth-child(3):last-child { grid-column: auto; }
+  .equipment-directory .erp-summary-grid > .erp-directory-stat > .relative.flex { min-height: 70px; }
+  .equipment-directory .erp-summary-grid > .erp-directory-stat:first-child > .relative.flex { min-height: 56px; }
+  .equipment-directory .erp-directory-stat:first-child > .relative.flex > div > :first-child { min-height: 14px; }
+  .equipment-directory .erp-directory-stat:first-child > .relative.flex > div > :last-child { margin-top: 4px; }
+}
