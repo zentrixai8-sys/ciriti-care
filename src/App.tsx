@@ -1,3 +1,4 @@
+import { AppSplash } from './components/AppSplash';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Lenis from 'lenis';
 import { setLenis, smoothScrollTo, lockScroll } from './utils/smoothScroll';
@@ -288,6 +289,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 selection:bg-cyan-600 selection:text-white">
+      <AppSplash />
       {/* Sticky Top Navigation Bar */}
       <Navbar
         currentPage={currentPage}
@@ -298,7 +300,7 @@ export default function App() {
       />
 
       <main className="flex-1">
-        <Suspense fallback={<div className="min-h-screen bg-[#050b18]" />}>
+        <Suspense fallback={<div role="status" aria-label="Loading Criti Care" className="flex min-h-screen items-center justify-center bg-white p-8"><img src="/images/criti_care_logo_full.webp" alt="Criti Care Medical Equipments" className="w-full max-w-xl object-contain" /></div>}>
         {currentPage === 'products' ? (
           /* ── DEDICATED PRODUCTS PAGE (POPULAR PAINTS /PRODUCTS REPLICA) ── */
           <ProductsPage
