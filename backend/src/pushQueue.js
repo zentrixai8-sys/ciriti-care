@@ -1,3 +1,4 @@
+import { recoverLeaveStatusPush } from './leaveStatusPush.js';
 import webpush from 'web-push';
 import { createHash } from 'node:crypto';
 import { getDb } from './db.js';
@@ -112,6 +113,8 @@ export async function drainPushQueue() {
         await db.collection(collection).updateOne({ _id: record._id }, { $unset: { pushPending: '', pushCount: '' } });
       }
     }
+    const decisions = await db.collection(leavesCollection).find({ 'statusPush.eventId': { $exists: true } }).limit(20).toArray();
+    for (const leave of decisions) await recoverLeaveStatusPush(db, leavesCollection, leave, queuePushEvent);
     const events = await db.collection('pushevents').find({ status: 'pending', nextAttemptAt: { $lte: new Date() }, expiresAt: { $gt: new Date() } }).limit(20).toArray();
     for (const event of events) {
       const ids = event.target.admins ? await adminIds(db, event.target.enquiryOnly === true) : event.target.userIds;
@@ -158,6 +161,7 @@ export function startPushWorker() {
     await db.collection('pushsubscriptions').createIndex({ userId: 1 });
     await db.collection('pushsessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await db.collection(process.env.MONGODB_LEAVES_COLLECTION || 'leaves').createIndex({ pushPending: 1 }, { sparse: true });
+    await db.collection(process.env.MONGODB_LEAVES_COLLECTION || 'leaves').createIndex({ 'statusPush.eventId': 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_VISITS_COLLECTION || 'visits').createIndex({ pushPending: 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_ENQUIRY_COLLECTION || 'WebEnquiry').createIndex({ pushPending: 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks').createIndex({ pushPending: 1 }, { sparse: true });

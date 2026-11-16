@@ -1,3 +1,4 @@
+import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
 import { callRouter, callBreakdown } from './calls.js';
 import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
 import clientVisitHistoryRoutes from './clientVisitHistory.js';
@@ -1254,10 +1255,9 @@ router.patch('/leaves/:id', pushSession, leaveAdmin, async (req, res) => {
   if (!['pending', 'approved', 'rejected'].includes(status)) return res.status(400).json({ ok: false, error: 'Invalid status' });
   try {
     const db = await getDb();
-    const r = await db.collection(COL.leaves).updateOne({ _id: new ObjectId(id) }, { $set: { status, updatedAt: new Date() } });
-    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Leave not found' });
-    const leave = await db.collection(COL.leaves).findOne({ _id: new ObjectId(id) });
-    if (leave?.employeeId && status !== 'pending' && await notifyEnabled(db, 'leave')) await queuePushEvent('leave-status-' + id + '-' + status, { userIds: [String(leave.employeeId)] }, { title: 'Leave ' + status, body: 'Your ' + (leave.type || '') + ' leave request has been ' + status + '.', tag: 'leave-status-' + id, page: 'leaves' }).catch((err) => console.error('[push] Leave status alert:', err.message));
+    const leave = await applyLeaveStatus(db, COL.leaves, id, status);
+    if (!leave) return res.status(404).json({ ok: false, error: 'Leave not found' });
+    await recoverLeaveStatusPush(db, COL.leaves, leave, queuePushEvent).catch((err) => console.error('[push] Leave status alert will retry:', err.message));
     res.json({ ok: true, status });
   } catch (err) {
     console.error('[erp update leave] error:', err);
