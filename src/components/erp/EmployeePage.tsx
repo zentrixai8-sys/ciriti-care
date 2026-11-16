@@ -1,7 +1,8 @@
+import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Search, RefreshCw, Inbox, LayoutGrid, List, MapPin, Phone, Mail, CalendarDays,
+  Search, Inbox, LayoutGrid, List, MapPin, Phone, Mail, CalendarDays,
   Download, Eye, X, UsersRound, ShieldCheck, Sparkles, Pencil, Trash2, Briefcase, Loader2, Check, UserPlus,
   Clock, IndianRupee, CalendarX,
 } from 'lucide-react';
@@ -14,7 +15,7 @@ const DepartmentSelect: React.FC<{ value: string; onChange: (value: string) => v
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => { let active = true; setFailed(false); erpApi.userDepartments().then((r) => { if (active) setNames(r.rows.map((row) => row.name)); }).catch(() => { if (active) setFailed(true); }); return () => { active = false; }; }, [retry]);
-  return <><select aria-label="Department" className={className} value={value} onChange={(e) => onChange(e.target.value)}><option value="">Select department</option>{[...new Set([...names, ...(value ? [value] : [])])].map((name) => <option key={name} value={name}>{name}</option>)}</select>{failed && <button type="button" onClick={() => setRetry((v) => v + 1)} className="mt-1 text-xs text-red-600">Could not load departments. Retry</button>}</>;
+  return <><SearchableSelect aria-label="Department" className={className} value={value} onChange={(e) => onChange(e)}><option value="">Select department</option>{[...new Set([...names, ...(value ? [value] : [])])].map((name) => <option key={name} value={name}>{name}</option>)}</SearchableSelect>{failed && <button type="button" onClick={() => setRetry((v) => v + 1)} className="mt-1 text-xs text-red-600">Could not load departments. Retry</button>}</>;
 };
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -83,10 +84,10 @@ const EmployeeModal: React.FC<{ e: Employee; onClose: () => void }> = ({ e, onCl
       <motion.div
         initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="erp-form-theme w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
         {/* header with avatar + identity */}
-        <div className="relative flex flex-col items-center bg-gradient-to-br from-[#2b2b2b] to-black px-5 pb-6 pt-5 text-center">
+        <div className="erp-form-header relative flex flex-col items-center bg-gradient-to-br from-[#2b2b2b] to-black px-5 pb-6 pt-5 text-center">
           <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
           <div className="relative flex w-full items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/60">Employee</span>
@@ -201,8 +202,8 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
       className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5">
+        className="erp-form-theme flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="erp-form-header flex shrink-0 items-center justify-between border-b border-slate-100 p-5">
           <div className="flex items-center gap-3">
             <Avatar e={e} size="h-10 w-10" text="text-sm" />
             <div><h3 className="text-sm font-bold text-slate-900">Edit employee</h3><p className="font-mono text-xs text-slate-500">{e.empCode}</p></div>
@@ -241,7 +242,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
             </div>
             <div>
               <label className={lbl}>Status</label>
-              <select aria-label="Status" value={form.status} onChange={(ev) => set('status', ev.target.value)} className={fld}><option value="active">Active</option><option value="inactive">Inactive</option></select>
+              <SearchableSelect aria-label="Status" value={form.status} onChange={(ev) => set('status', ev)} className={fld}><option value="active">Active</option><option value="inactive">Inactive</option></SearchableSelect>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0">
@@ -255,7 +256,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
             </div>
             <div className="col-span-1">
               <label className={lbl}>Week off</label>
-              <select aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select>
+              <SearchableSelect aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</SearchableSelect>
             </div>
           </div>
           <div>
@@ -266,7 +267,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
         </div>
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="erp-form-primary flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Save changes
           </button>
         </div>
@@ -313,9 +314,9 @@ const RemoveEmployeeModal: React.FC<{ e: Employee; onClose: () => void; onRemove
       <motion.div
         initial={still ? false : { opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.97 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl">
+        className="erp-form-theme w-full max-w-md overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl">
 
-        <div className="flex items-start gap-3 bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+        <div className="erp-form-header flex items-start gap-3 bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500/90 shadow-lg">
             <Trash2 className="h-5 w-5" />
           </span>
@@ -401,8 +402,8 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
       className="fixed inset-0 z-[85] flex items-start justify-center bg-slate-900/50 px-4 pb-4 pt-10 backdrop-blur-sm sm:pt-16">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-[#faf8f3] to-white p-5">
+        className="erp-form-theme flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="erp-form-header flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-[#faf8f3] to-white p-5">
           <div><h3 className="text-lg font-bold text-slate-900">Add employee</h3><p className="text-sm text-slate-500">Employee code is assigned automatically.</p></div>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
@@ -426,13 +427,13 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0">
             <div><label className={lbl}>Shift start</label><input type="time" value={form.shiftStart} onChange={(ev) => set('shiftStart', ev.target.value)} className={fld} /></div>
             <div><label className={lbl}>Shift end</label><input type="time" value={form.shiftEnd} onChange={(ev) => set('shiftEnd', ev.target.value)} className={fld} /></div>
-            <div className="col-span-1"><label className={lbl}>Week off</label><select aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select></div>
+            <div className="col-span-1"><label className={lbl}>Week off</label><SearchableSelect aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</SearchableSelect></div>
           </div>
           {err && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{err}</p>}
         </div>
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="erp-form-primary flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 hover:bg-black disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Add employee
           </button>
         </div>
@@ -550,7 +551,7 @@ export const EmployeePage: React.FC = () => {
             <button onClick={() => setView('table')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'table' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><List className="h-3.5 w-3.5" /> Table</button>
             <button onClick={() => setView('cards')} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}><LayoutGrid className="h-3.5 w-3.5" /> Cards</button>
           </div>
-          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           <button onClick={() => exportCsv(filtered)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"><Download className="h-3.5 w-3.5" /> Export</button>
           <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b2b2b] px-3 py-2 text-xs font-bold text-white shadow-lg shadow-black/20 transition-colors hover:bg-black"><UserPlus className="h-3.5 w-3.5" /> Add Employee</button>
         </div>

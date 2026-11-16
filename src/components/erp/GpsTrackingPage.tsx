@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Navigation, RefreshCw, FileDown, Upload, XCircle, FileSpreadsheet, Map as MapIcon,
+  Navigation, FileDown, Upload, XCircle, FileSpreadsheet, Map as MapIcon,
   Filter, Search, Smartphone, Calendar, Loader2, Inbox, MapPin, ExternalLink,
 } from 'lucide-react';
 import { erpApi, type ErpUser } from './erpApi';
@@ -188,7 +188,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button onClick={syncGps} disabled={!!busy} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-700`}>
-              {busy === 'sync' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Sync GPS
+              {busy === 'sync' ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Sync GPS
             </button>
             <button onClick={sampleExcel} disabled={!!busy} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:border-slate-300`}>
               {busy === 'sample' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Sample Excel

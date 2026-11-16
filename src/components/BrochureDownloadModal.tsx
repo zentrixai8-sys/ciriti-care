@@ -1,3 +1,4 @@
+import { SearchableSelect } from './erp/CustomSelect';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -440,10 +441,10 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
                   </label>
                   <div className="relative">
                     <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                    <select
-                      name="designation"
-                      value={formData.designation}
-                      onChange={handleInputChange}
+                    <SearchableSelect
+                      aria-label="Department / Role"
+                      value={formData.designation || 'Doctor / Surgeon'}
+                      onChange={(designation) => setFormData((previous) => ({ ...previous, designation }))}
                       className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400 focus:ring-cyan-400"
                     >
                       <option value="Doctor / Surgeon">Doctor / Surgeon</option>
@@ -452,7 +453,7 @@ export const BrochureDownloadModal: React.FC<BrochureDownloadModalProps> = ({
                       <option value="OT / ICU In-charge">OT / ICU In-charge</option>
                       <option value="Medical Director">Medical Director</option>
                       <option value="Other">Other Healthcare Role</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
                 </div>
               </div>

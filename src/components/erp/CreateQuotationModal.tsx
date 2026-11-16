@@ -288,10 +288,10 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.3, ease: EASE }}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="erp-form-theme flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
         {/* header */}
-        <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-violet-50 to-white p-5 shadow-[0_6px_16px_-10px_rgba(15,23,42,0.25)]">
+        <div className="erp-form-header relative z-10 flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-violet-50 to-white p-5 shadow-[0_6px_16px_-10px_rgba(15,23,42,0.25)]">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Create Quotation</h3>
             <p className="text-sm text-slate-500">A new quotation number is assigned automatically.</p>
@@ -327,7 +327,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
                       {custErr && <p className="text-[11px] text-red-500">{custErr}</p>}
                       <div className="flex gap-2 pt-0.5">
                         <button type="button" onClick={() => { setAddingCust(false); setCustErr(''); }} className="flex-1 rounded-lg border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-                        <button type="button" onClick={saveNewCustomer} disabled={savingCust} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 py-1.5 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">
+                        <button type="button" onClick={saveNewCustomer} disabled={savingCust} className="erp-form-primary flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 py-1.5 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60">
                           {savingCust ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Add customer
                         </button>
                       </div>
@@ -464,7 +464,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         {/* footer */}
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={onClose} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.5] items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition-colors hover:bg-violet-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="erp-form-primary flex flex-[1.5] items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition-colors hover:bg-violet-500 disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? (step || 'Creating…') : 'Create Quotation'}
           </button>

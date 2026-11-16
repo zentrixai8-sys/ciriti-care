@@ -1,3 +1,4 @@
+import { SearchableSelect } from './CustomSelect';
 ﻿import React, { useEffect, useState } from 'react';
 import { erpApi, type CareerJob } from './erpApi';
 const initial: CareerJob = { title: '', department: '', category: 'biomedical', location: '', experience: '', type: 'Full Time', description: '', responsibilities: [], qualifications: [], status: 'draft' };
@@ -20,10 +21,10 @@ export function CareerJobsPage() {
   };
   return <section className="space-y-5"><div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900 p-6 text-white"><div><h2 className="text-xl font-bold">Career Jobs</h2><p className="mt-1 text-sm text-slate-300">Publish openings on the website Career page.</p></div><button disabled={busy} onClick={() => edit(initial)} className="rounded-xl bg-cyan-500 px-4 py-3 text-sm font-bold">Add Job</button></div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-600">{error}</p>}
-    {form && <form onSubmit={save} className="space-y-4 rounded-2xl border bg-white p-5"><h3 className="font-bold">{form._id ? 'Edit Job' : 'New Job'}</h3><fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+    {form && <form onSubmit={save} className="erp-form-theme space-y-4 rounded-2xl border bg-white p-5"><h3 className="font-bold">{form._id ? 'Edit Job' : 'New Job'}</h3><fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
       {(['title', 'department', 'location', 'experience', 'type'] as const).map((key) => <label key={key} className="space-y-1 text-sm capitalize text-slate-600">{key}<input required maxLength={250} className={input} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>)}
-      <label className="space-y-1 text-sm text-slate-600">Category<select className={input} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['biomedical', 'sales', 'operations', 'fresher'].map((v) => <option key={v}>{v}</option>)}</select></label>
-      <label className="space-y-1 text-sm text-slate-600">Status<select className={input} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{['draft', 'published', 'closed'].map((v) => <option key={v}>{v}</option>)}</select></label>
+      <label className="space-y-1 text-sm text-slate-600">Category<SearchableSelect className={input} value={form.category} onChange={(e) => setForm({ ...form, category: e })}>{['biomedical', 'sales', 'operations', 'fresher'].map((v) => <option key={v}>{v}</option>)}</SearchableSelect></label>
+      <label className="space-y-1 text-sm text-slate-600">Status<SearchableSelect className={input} value={form.status} onChange={(e) => setForm({ ...form, status: e })}>{['draft', 'published', 'closed'].map((v) => <option key={v}>{v}</option>)}</SearchableSelect></label>
       <label className="space-y-1 text-sm text-slate-600 sm:col-span-2">Description<textarea required maxLength={5000} rows={4} className={input} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
       <label className="space-y-1 text-sm text-slate-600">Responsibilities (one per line)<textarea rows={5} className={input} value={responsibilities} onChange={(e) => setResponsibilities(e.target.value)} /></label>
       <label className="space-y-1 text-sm text-slate-600">Qualifications (one per line)<textarea rows={5} className={input} value={qualifications} onChange={(e) => setQualifications(e.target.value)} /></label>

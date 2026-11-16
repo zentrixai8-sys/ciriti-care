@@ -1,112 +1,69 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useRef, useEffect, useId } from 'react';
+import { ChevronDown, Search } from 'lucide-react';
 
-interface Option {
-  value: string;
-  label: string;
-}
-
+interface Option { value: string; label: string; disabled?: boolean }
 interface CustomSelectProps {
-  value: string;
-  onChange: (value: string) => void;
-  options: Option[];
-  placeholder?: string;
-  className?: string;
-  disabled?: boolean;
-  ariaLabel?: string;
+  value: string; onChange: (value: string) => void; options: Option[];
+  placeholder?: string; className?: string; disabled?: boolean; ariaLabel?: string; triggerClassName?: string;
 }
-
-export const CustomSelect: React.FC<CustomSelectProps> = ({
-  value,
-  onChange,
-  options,
-  placeholder = 'Select an option',
-  className = 'w-full',
-  disabled = false,
-  ariaLabel,
-}) => {
+export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, options, placeholder = 'Select an option', className = 'w-full', disabled = false, ariaLabel, triggerClassName }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(-1);
   const [position, setPosition] = useState<'bottom' | 'top'>('bottom');
-
-  const selectedOption = options.find((opt) => opt.value === value);
-  const displayLabel = selectedOption?.label || placeholder;
-
+  const containerRef = useRef<HTMLDivElement>(null), buttonRef = useRef<HTMLButtonElement>(null), inputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const close = (focus = false) => { setIsOpen(false); if (focus) buttonRef.current?.focus(); };
+  const choose = (option: Option) => { if (option.disabled) return; onChange(option.value); close(true); };
+  const open = () => { if (disabled) return; setQuery(''); setActive(-1); setIsOpen(true); };
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      // Check if dropdown should open upward
-      if (buttonRef.current) {
-        const rect = buttonRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        setPosition(spaceBelow < 200 ? 'top' : 'bottom');
-      }
-    }
-
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    if (!isOpen) return;
+    const outside = (event: MouseEvent) => { if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false); };
+    document.addEventListener('mousedown', outside);
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) setPosition(window.innerHeight - rect.bottom < 300 && rect.top > window.innerHeight - rect.bottom ? 'top' : 'bottom');
+    inputRef.current?.focus();
+    return () => document.removeEventListener('mousedown', outside);
   }, [isOpen]);
-
-  return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        ref={buttonRef}
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full rounded-xl border border-slate-400 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-500 focus:border-amber-600 focus:ring-2 focus:ring-amber-100 flex items-center justify-between"
-      >
-        <span className="truncate">{displayLabel}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.15 }}
-            role="listbox"
-            aria-label={ariaLabel || placeholder}
-            className={`absolute left-0 z-50 w-full min-w-0 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden ${
-              position === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1'
-            }`}
-          >
-            <div data-lenis-prevent className="erp-slim-scroll max-h-60 overflow-y-auto">
-              {options.map((option) => (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={value === option.value}
-                  key={option.value}
-                  onClick={() => {
-                    onChange(option.value);
-                    setIsOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                    value === option.value
-                      ? 'bg-[#2b2b2b] text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+  useEffect(() => { if (disabled) setIsOpen(false); }, [disabled]);
+  useEffect(() => { setActive(-1); }, [query]);
+  useEffect(() => { if (active >= 0) document.getElementById(id + '-' + active)?.scrollIntoView({ block: 'nearest' }); }, [active, id]);
+  return <div ref={containerRef} className={`relative ${className}`} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) close(); }} onKeyDown={(event) => {
+    if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); close(true); }
+  }}>
+    <button ref={buttonRef} type="button" disabled={disabled} aria-label={ariaLabel} aria-expanded={isOpen} aria-haspopup="listbox" aria-controls={isOpen ? id : undefined} onClick={() => isOpen ? close() : open()} onKeyDown={(event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open(); }
+      else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && event.key !== ' ') { open(); setQuery(event.key); }
+    }} className={triggerClassName ? `flex w-full items-center justify-between gap-2 ${triggerClassName}` : 'flex w-full items-center justify-between gap-2 rounded-xl border border-slate-400 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 shadow-sm outline-none hover:border-slate-500 focus:border-amber-600 focus:ring-2 focus:ring-amber-100 disabled:cursor-not-allowed disabled:opacity-60'}>
+      <span className="truncate">{options.find(option => option.value === value)?.label || placeholder}</span><ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+    </button>
+    {isOpen && <div className={`absolute left-0 z-[60] w-full min-w-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg ${position === 'bottom' ? 'top-full mt-1' : 'bottom-full mb-1'}`}>
+      <div className="relative border-b border-slate-200 p-2"><Search aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input ref={inputRef} value={query} onChange={event => setQuery(event.target.value)} role="combobox" aria-label={`Search ${ariaLabel || placeholder}`} aria-expanded={true} aria-controls={id} aria-autocomplete="list" aria-activedescendant={active >= 0 ? id + '-' + active : undefined} placeholder="Type to search..." autoComplete="off" className="min-h-10 w-full rounded-lg border border-slate-400 bg-white py-2 pl-9 pr-2 text-base font-normal text-slate-900 placeholder:text-slate-600 outline-none focus:border-amber-600 sm:text-sm" onKeyDown={event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault(); const direction = event.key === 'ArrowDown' ? 1 : -1;
+          let next = active; for (let step = 0; step < filtered.length; step++) { next = (next + direction + filtered.length) % filtered.length; if (!filtered[next].disabled) { setActive(next); break; } }
+        } else if (event.key === 'Enter') { event.preventDefault(); const option = filtered[active] || filtered.find(option => !option.disabled); if (option) choose(option); }
+      }} /></div>
+      <div id={id} role="listbox" aria-label={ariaLabel || placeholder} data-lenis-prevent className="erp-slim-scroll max-h-52 overflow-y-auto overscroll-contain">
+        {filtered.map((option, index) => <button key={option.value} id={id + '-' + index} type="button" role="option" tabIndex={-1} disabled={option.disabled} aria-selected={value === option.value} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} className={`w-full px-3 py-2.5 text-left text-sm font-medium disabled:opacity-50 ${value === option.value ? 'bg-[#2b2b2b] text-white' : active === index ? 'bg-amber-100 text-slate-900' : 'text-slate-800 hover:bg-slate-100'}`}>{option.label}</button>)}
+        {!filtered.length && <p role="status" className="px-3 py-4 text-sm font-normal text-slate-600">No options found.</p>}
+      </div>
+    </div>}
+  </div>;
 };
+
+// Compatibility wrapper for option-based controls using the shared searchable dropdown.
+export function SearchableSelect({ children, value, onChange, className, disabled, 'aria-label': ariaLabel }: {
+  children: React.ReactNode; value: string; onChange: (value: string) => void; className?: string; disabled?: boolean; 'aria-label'?: string;
+}) {
+  const options: Option[] = [];
+  const text = (node: React.ReactNode): string => React.Children.toArray(node).map(child => React.isValidElement<{ children?: React.ReactNode }>(child) ? text(child.props.children) : String(child)).join('');
+  const collect = (nodes: React.ReactNode) => React.Children.forEach(nodes, child => {
+    if (!React.isValidElement<{ value?: string; disabled?: boolean; children?: React.ReactNode }>(child)) return;
+    if (child.type === 'option') options.push({ value: child.props.value ?? text(child.props.children), label: text(child.props.children), disabled: child.props.disabled });
+    else collect(child.props.children);
+  });
+  collect(children);
+  return <CustomSelect value={value} onChange={onChange} options={options} disabled={disabled} ariaLabel={ariaLabel} className="w-full min-w-0" triggerClassName={className} />;
+}

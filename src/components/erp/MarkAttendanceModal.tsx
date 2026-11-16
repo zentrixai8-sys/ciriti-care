@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Loader2, MapPin, Clock, X, LogIn, LogOut, RefreshCw, Shield } from 'lucide-react';
+import { Loader2, MapPin, Clock, X, LogIn, LogOut, Shield } from 'lucide-react';
 import { erpApi, type ErpUser } from './erpApi';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -147,10 +147,10 @@ export const MarkAttendanceModal: React.FC<{
           className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <motion.div initial={still ? undefined : { y: 48 }} animate={{ y: 0 }} exit={still ? undefined : { y: 48 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+            className="erp-form-theme flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
 
             {/* header with close */}
-            <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
+            <div className="erp-form-header flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Mark Attendance</h2>
                 <p className="text-xs text-slate-500 mt-0.5">Attendance tab se live IN/OUT records aur location based marking.</p>
@@ -225,7 +225,7 @@ export const MarkAttendanceModal: React.FC<{
                     )}
                     <button onClick={fetchLocation} disabled={fetching}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 flex items-center justify-center gap-1.5">
-                      {fetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {fetching ? 'Getting...' : 'Update Location'}
+                      {fetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {fetching ? 'Getting...' : 'Update Location'}
                     </button>
                   </div>
                 ) : (

@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Search, Calendar, Download, RefreshCw, X, ChevronLeft, ChevronRight,
+  Search, Calendar, Download, X, ChevronLeft, ChevronRight,
   TrendingUp, CheckCircle, XCircle, Clock, AlertTriangle, ExternalLink, Plus, Edit3, Trash2,
   List, Filter, Check, Loader2, Navigation, FileSpreadsheet, Coffee
 } from 'lucide-react';
@@ -258,9 +258,9 @@ const MarkModal: React.FC<{
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+        className="erp-form-theme w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="erp-form-header flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-lg font-bold text-slate-900">{initialData ? 'Edit Attendance' : 'Mark Outstation Attendance'}</h3>
             <p className="text-xs text-slate-500">Calculates working hours automatically from timing</p>
@@ -270,7 +270,7 @@ const MarkModal: React.FC<{
 
         {err && <p className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-600 font-semibold">{err}</p>}
 
-        <form onSubmit={handleSave} className="space-y-3.5 text-sm">
+        <form onSubmit={handleSave} className="erp-form-theme space-y-3.5 text-sm">
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">Employee</label>
             <CustomSelect
@@ -762,7 +762,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
     <div className="space-y-3 font-sans pb-10 sm:space-y-5">
       <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-emerald-800 via-teal-700 to-sky-900 px-4 py-2.5 text-white shadow-[0_8px_24px_-14px_rgba(15,118,110,0.7)] sm:hidden">
         <div aria-hidden className="pointer-events-none absolute -right-6 -top-12 h-36 w-36 rounded-full bg-white/5" />
-        <div className="relative flex items-center justify-between gap-2"><div className="min-w-0"><h1 className="text-base font-bold tracking-tight">Attendance</h1><p className="mt-1 text-[10px] text-teal-50/85">{loading ? 'Loading records...' : `${filteredRecords.length} records shown from ${totalCount} entries`}</p></div><div className="flex shrink-0 items-center gap-1.5"><button onClick={loadMonthData} disabled={loading} aria-label="Refresh attendance" title="Refresh" className="erp-refresh-icon text-white"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button><button onClick={() => setAdvancedFiltersOpen(true)} aria-label="Open attendance filters" aria-haspopup="dialog" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/10"><Filter className="h-5 w-5" />{extraFilterCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-300 px-1 text-[9px] font-bold text-teal-950">{extraFilterCount}</span>}</button></div></div>
+        <div className="relative flex items-center justify-between gap-2"><div className="min-w-0"><h1 className="text-base font-bold tracking-tight">Attendance</h1><p className="mt-1 text-[10px] text-teal-50/85">{loading ? 'Loading records...' : `${filteredRecords.length} records shown from ${totalCount} entries`}</p></div><div className="flex shrink-0 items-center gap-1.5"><button onClick={() => setAdvancedFiltersOpen(true)} aria-label="Open attendance filters" aria-haspopup="dialog" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/10"><Filter className="h-5 w-5" />{extraFilterCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-300 px-1 text-[9px] font-bold text-teal-950">{extraFilterCount}</span>}</button></div></div>
       </section>
       {/* ───────────────────────── 0. MARK ATTENDANCE CARD (Mobile Only) ───────────────────────── */}
 
@@ -806,9 +806,9 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       </div>
       {advancedFiltersOpen && createPortal(
         <div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:hidden" onClick={() => setAdvancedFiltersOpen(false)}>
-          <motion.div ref={filterSheetRef} role="dialog" aria-modal="true" aria-labelledby="attendance-filter-title" initial={still ? false : { y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 shadow-2xl">
+          <motion.div ref={filterSheetRef} role="dialog" aria-modal="true" aria-labelledby="attendance-filter-title" initial={still ? false : { y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(event) => event.stopPropagation()} className="erp-form-theme max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 shadow-2xl">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200" />
-            <div className="mb-4 flex items-center justify-between"><div><h2 id="attendance-filter-title" className="text-lg font-bold text-slate-900">Attendance filters</h2><p className="mt-1 text-xs text-slate-500">Choose the view that works for you</p></div><button autoFocus onClick={() => setAdvancedFiltersOpen(false)} aria-label="Close filters" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><X className="h-5 w-5" /></button></div>
+            <div className="erp-form-header mb-4 flex items-center justify-between"><div><h2 id="attendance-filter-title" className="text-lg font-bold text-slate-900">Attendance filters</h2><p className="mt-1 text-xs text-slate-500">Choose the view that works for you</p></div><button autoFocus onClick={() => setAdvancedFiltersOpen(false)} aria-label="Close filters" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><X className="h-5 w-5" /></button></div>
             {renderFilterFields()}
             <div className="mt-5 flex gap-3 border-t border-slate-100 pt-4"><button onClick={resetFilters} className="min-h-12 rounded-2xl border border-slate-200 px-5 text-sm font-semibold text-slate-600">Reset</button><button onClick={() => setAdvancedFiltersOpen(false)} className="min-h-12 flex-1 rounded-2xl bg-gradient-to-r from-teal-700 to-cyan-800 px-4 text-sm font-semibold text-white shadow-lg shadow-teal-900/10">Show {filteredRecords.length} records</button></div>
           </motion.div>

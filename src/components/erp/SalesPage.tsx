@@ -1,9 +1,11 @@
+import { ClientHistoryButton } from './ClientVisitHistory';
+import { VisitNameInput } from './VisitNameInput';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Sun, Moon, Plus, Search, Calendar, LayoutGrid, List as ListIcon, Users, Building2,
   ChevronRight, MapPin, ExternalLink, Navigation, Flag, CheckCircle2, Loader2, X,
-  Clock, Trash2, RefreshCw, Inbox, Map as MapIcon, Radio,
+  Clock, Trash2, Inbox, Map as MapIcon, Radio,
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { TrackMap, type MapPoint } from './TrackMap';
@@ -21,7 +23,7 @@ type Shift = 'morning' | 'evening';
 
 interface Visit {
   _id?: string; employeeId?: string; employeeName?: string; salesPersonName?: string; empCode?: string;
-  shift?: string; customerName?: string; city?: string; address?: string; purpose?: string; remark?: string; status?: string;
+  shift?: string; customerName?: string; doctorName?: string; city?: string; address?: string; purpose?: string; remark?: string; status?: string;
   departDateTime?: string | null; departMapLink?: string; departAddress?: string; departLatitude?: number | ''; departLongitude?: number | '';
   arriveDateTime?: string | null; arriveMapLink?: string; arriveAddress?: string; arriveLatitude?: number | ''; arriveLongitude?: number | '';
   outDateTime?: string | null; outMapLink?: string; outAddress?: string; outLatitude?: number | ''; outLongitude?: number | '';
@@ -98,7 +100,7 @@ const NewPlanModal: React.FC<{
   const [shift, setShift] = useState<Shift>(initialShift);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [employeeId, setEmployeeId] = useState(user.id || 'self');
-  const [companies, setCompanies] = useState<{ name: string; address: string }[]>([{ name: '', address: '' }]);
+  const [companies, setCompanies] = useState<{ name: string; address: string; doctorName: string }[]>([{ name: '', address: '', doctorName: '' }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [markAsDone, setMarkAsDone] = useState(false);
@@ -107,13 +109,13 @@ const NewPlanModal: React.FC<{
     if (admin) erpApi.employees().then((r) => setEmployees(r.rows || [])).catch(() => { /* ignore */ });
   }, [admin]);
 
-  const setRow = (i: number, patch: Partial<{ name: string; address: string }>) =>
+  const setRow = (i: number, patch: Partial<{ name: string; address: string; doctorName: string }>) =>
     setCompanies((p) => p.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
-  const addRow = () => setCompanies((p) => [...p, { name: '', address: '' }]);
+  const addRow = () => setCompanies((p) => [...p, { name: '', address: '', doctorName: '' }]);
   const removeRow = (i: number) => setCompanies((p) => (p.length > 1 ? p.filter((_, idx) => idx !== i) : p));
 
   const save = async () => {
-    const list = companies.map((c) => ({ name: c.name.trim(), city: c.address.trim(), address: c.address.trim() })).filter((c) => c.name);
+    const list = companies.map((c) => ({ name: c.name.trim(), doctorName: c.doctorName.trim(), city: c.address.trim(), address: c.address.trim() })).filter((c) => c.name);
     if (list.length === 0) { setMsg('Add at least one company.'); return; }
     setSaving(true); setMsg('');
     try {
@@ -137,8 +139,8 @@ const NewPlanModal: React.FC<{
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label="New Visit Plan"
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh]">
-        <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
+        className="erp-form-theme flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh]">
+        <div className="erp-form-header flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
           <div className="flex items-center gap-2.5">
             <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${shift === 'morning' ? 'bg-amber-500' : 'bg-indigo-500'}`}>
               {shift === 'morning' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -184,12 +186,12 @@ const NewPlanModal: React.FC<{
             </div>
             <div className="space-y-2">
               {companies.map((c, i) => (
-                <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 sm:flex-nowrap sm:bg-transparent sm:p-0">
-                  <input value={c.name} onChange={(e) => setRow(i, { name: e.target.value })} placeholder="Company / hospital name *"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-cyan-400 sm:w-auto sm:flex-1 sm:text-sm" />
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-slate-50 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <VisitNameInput kind="company" value={c.name} onChange={(name) => setRow(i, { name })} onSelect={(match) => setRow(i, { name: match.name, ...(match.address ? { address: match.address } : {}), ...(match.doctorName ? { doctorName: match.doctorName } : {}) })} className="col-start-1 row-start-1" />
+                  <VisitNameInput kind="doctor" value={c.doctorName} company={c.name} onChange={(doctorName) => setRow(i, { doctorName })} onSelect={(match) => setRow(i, { doctorName: match.doctorName, ...(!c.name && match.name ? { name: match.name } : {}), ...(!c.address && match.address ? { address: match.address } : {}) })} className="col-start-1 row-start-2 sm:col-start-2 sm:row-start-1" />
                   <input value={c.address} onChange={(e) => setRow(i, { address: e.target.value })} placeholder="Address"
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-cyan-400 sm:w-44 sm:flex-none sm:text-sm" />
-                  <button onClick={() => removeRow(i)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                    className="col-start-1 row-start-3 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-cyan-400 sm:col-span-2 sm:row-start-2 sm:text-sm" />
+                  <button onClick={() => removeRow(i)} aria-label="Remove company" className="col-start-2 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 sm:col-start-3"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
             </div>
@@ -208,7 +210,7 @@ const NewPlanModal: React.FC<{
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
           <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
           <button onClick={save} disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400 disabled:opacity-60">
+            className="erp-form-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-colors hover:from-amber-400 hover:to-orange-400 disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {markAsDone ? 'Save & Mark Done' : 'Save plan'}
           </button>
         </div>
@@ -356,7 +358,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                     <div className="flex items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-gradient-to-b from-slate-50 to-slate-100 text-xs font-semibold tabular-nums text-slate-500 shadow-[inset_0_1px_0_white]">{String(idx + 1).padStart(2, '0')}</span>
                       <div className="min-w-0">
-                        <h4 className="break-words text-sm font-semibold tracking-tight text-slate-900">{v.customerName}</h4>
+                        <h4 className="break-words text-sm font-semibold tracking-tight text-slate-900">{v.customerName}</h4><div className="mt-2"><ClientHistoryButton visitId={v._id} clientName={v.customerName} /></div>{v.doctorName && <p className="mt-1 break-words text-xs text-slate-600">Doctor: {v.doctorName}</p>}
                         {(v.address || v.city) && (
                           <div className="mt-0.5 flex items-start gap-1 text-xs leading-5 text-slate-500">
                             <MapPin className="mt-1 h-3 w-3 shrink-0 text-slate-400" /> <span className="break-words">{v.address || v.city}</span>
@@ -477,8 +479,8 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
             className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
             <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
               transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
-              <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
+              className="erp-form-theme flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+              <div className="erp-form-header flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
                 <h3 className="text-lg font-bold text-slate-900">Checkout Visit</h3>
                 <button onClick={() => setCheckoutId(null)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
               </div>
@@ -618,7 +620,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       : visits.filter((v) => (v.shift || 'morning') === shift);
     return base.filter((v) => {
       if (!q) return true;
-      return [v.employeeName, v.salesPersonName, v.customerName, v.city, v.address, v.arriveAddress, v.departAddress]
+      return [v.employeeName, v.salesPersonName, v.doctorName, v.customerName, v.city, v.address, v.arriveAddress, v.departAddress]
         .some((x) => x && String(x).toLowerCase().includes(q));
     });
   }, [visits, shift, live, query]);
@@ -893,7 +895,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
             <div key={v._id} className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate font-bold text-slate-900">{v.customerName}</div>
+                  <div className="truncate font-bold text-slate-900">{v.customerName}</div><div className="my-2"><ClientHistoryButton visitId={v._id} clientName={v.customerName} /></div>
                   <div className="truncate text-xs text-slate-500">{v.employeeName || v.salesPersonName || '—'}{(v.address || v.city) ? ` · ${v.address || v.city}` : ''}</div>
                 </div>
                 <StatusChip s={v.status} />
@@ -932,7 +934,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
                 {filtered.map((v) => (
                   <tr key={v._id} className="border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
                     <td data-label="Sales Person" className="px-4 py-3 font-semibold text-slate-800"><div className="erp-mobile-value">{v.employeeName || v.salesPersonName || '—'}</div></td>
-                    <td data-label="Company" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{v.customerName}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</div></td>
+                    <td data-label="Company" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{v.customerName}{v.doctorName && <div className="text-xs text-slate-600">Doctor: {v.doctorName}</div>}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</div></td>
                     <td data-label="Address" className="px-4 py-3 text-slate-500"><div className="erp-mobile-value">{v.address || v.city || '—'}</div></td>
                     <td data-label="Departed" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</div></td>
                     <td data-label="Reached" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</div></td>
@@ -940,7 +942,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
                     <td data-label="Travel" className="px-4 py-3 text-center text-slate-600"><div className="erp-mobile-value">{v.travelDuration || '—'}</div></td>
                     <td data-label="Stayed" className="px-4 py-3 text-center font-semibold text-slate-700"><div className="erp-mobile-value">{v.stayDuration || '—'}</div></td>
                     <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><StatusChip s={v.status} /></div></td>
-                    <td data-label="Action" className="px-4 py-3"><div className="erp-mobile-value">
+                    <td data-label="Action" className="px-4 py-3"><div className="erp-mobile-value flex flex-wrap gap-2"><ClientHistoryButton visitId={v._id} clientName={v.customerName} />
                       {v.status !== 'completed' && v._id ? (
                         <button onClick={() => markFollowUpDone(v._id as string)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100">
                           <CheckCircle2 className="h-3 w-3" /> Mark Done

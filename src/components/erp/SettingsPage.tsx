@@ -89,7 +89,7 @@ const NOTIFY_CATEGORIES = [
   { key: 'deleteApproval', label: 'Delete approvals', desc: 'When a user deletes a record, notify admin.' },
 ];
 
-const SECTIONS = [
+export const SETTINGS_SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'theme', label: 'Theme', icon: PaletteIcon },
   { key: 'font', label: 'Font style', icon: Type },
@@ -97,12 +97,14 @@ const SECTIONS = [
   { key: 'attendance', label: 'Attendance', icon: AlarmClock },
   { key: 'users', label: 'User Management', icon: Users },
 ] as const;
-type SectionKey = typeof SECTIONS[number]['key'];
+export type SettingsSection = typeof SETTINGS_SECTIONS[number]['key'];
 
 type Draft = { style: ChartStyle; theme: Theme; font: AppFont };
 
-export const SettingsPage: React.FC<{ canManageUsers?: boolean }> = ({ canManageUsers = false }) => {
-  const [section, setSection] = useState<SectionKey>('dashboard');
+export const SettingsPage: React.FC<{ canManageUsers?: boolean; activeSection?: SettingsSection; onSectionChange?: (section: SettingsSection) => void; hideNavigation?: boolean }> = ({ canManageUsers = false, activeSection, onSectionChange, hideNavigation = false }) => {
+  const [localSection, setLocalSection] = useState<SettingsSection>('dashboard');
+  const section = activeSection === 'users' && !canManageUsers ? 'dashboard' : activeSection || localSection;
+  const setSection = (next: SettingsSection) => { setLocalSection(next); onSectionChange?.(next); };
   const [saved, setSaved] = useState<Draft>({ style: getChartStyle(), theme: getTheme(), font: getAppFont() });
   const [draft, setDraft] = useState<Draft>(saved);
 
@@ -200,14 +202,14 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean }> = ({ canManage
 
       <div className="flex flex-col gap-5 lg:flex-row">
         {/* section nav */}
-        <nav className="flex shrink-0 gap-2 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
-          {SECTIONS.filter((item) => item.key !== 'users' || canManageUsers).map(({ key, label, icon: Icon }) => (
+        {!hideNavigation && <nav className="flex shrink-0 gap-2 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
+          {SETTINGS_SECTIONS.filter((item) => item.key !== 'users' || canManageUsers).map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setSection(key)}
               className={`flex shrink-0 items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-semibold transition-colors ${section === key ? 'bg-[#2b2b2b] text-white shadow-md' : 'bg-white/70 text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>
               <Icon className="h-4 w-4" /> {label}
             </button>
           ))}
-        </nav>
+        </nav>}
 
         {/* content */}
         <div className="min-w-0 flex-1">
@@ -369,7 +371,7 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean }> = ({ canManage
             <span className="flex items-center gap-2 text-sm"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} /> You have unsaved changes</span>
             <div className="flex items-center gap-2">
               <button onClick={reset} className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-semibold text-white/90 transition hover:bg-white/20"><RotateCcw className="h-3.5 w-3.5" /> Reset</button>
-              <button onClick={save} disabled={uiSaving} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-[#1f1f1f] shadow transition hover:brightness-105 disabled:opacity-60" style={{ backgroundColor: accent }}>{uiSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save changes</button>
+              <button onClick={save} disabled={uiSaving} className="erp-form-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-[#1f1f1f] shadow transition hover:brightness-105 disabled:opacity-60" style={{ backgroundColor: accent }}>{uiSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save changes</button>
             </div>
           </motion.div>
         )}

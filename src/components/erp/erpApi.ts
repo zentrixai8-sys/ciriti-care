@@ -491,7 +491,7 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 
 export const erpApi = {
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
-  customerEquipment: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CustomerEquipment[]; total: number; page: number; limit: number }>(`/customer-equipment?${new URLSearchParams(params)}`),
+  customerEquipment: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CustomerEquipment[]; total: number; summary?: { hospitals: number; brands: number }; page: number; limit: number }>(`/customer-equipment?${new URLSearchParams(params)}`),
   saveCustomerEquipment: (data: CustomerEquipment) => data._id
     ? patchJson<{ ok: boolean }>(`/customer-equipment/${data._id}`, data)
     : postJson<{ ok: boolean }>('/customer-equipment', data),
@@ -695,7 +695,9 @@ export const erpApi = {
     if (params.q) qs.set('q', params.q);
     return getJson<{ ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number }>(`/visits/gps${qs.toString() ? `?${qs}` : ''}`);
   },
-  createVisitPlan:(data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; city?: string; address?: string }[] }) =>
+  clientVisitHistory: (id: string, page = 1) => getJson<{ ok: boolean; clientName: string; total: number; page: number; limit: number; rows: ClientVisitHistoryRow[] }>(`/visits/${encodeURIComponent(id)}/history?page=${page}`),
+  visitSuggestions: (kind: 'company' | 'doctor', q: string, company = '') => getJson<{ ok: boolean; rows: { name: string; doctorName: string; address: string }[] }>(`/visits/suggestions?${new URLSearchParams({ kind, q, company })}`),
+  createVisitPlan:(data: { employeeId?: string; shift: string; salesPersonName?: string; date?: string; companies: { name: string; doctorName?: string; city?: string; address?: string }[] }) =>
     postJson<{ ok: boolean; inserted?: number }>('/visits/plan', data),
   departVisitPlan: (id: string, data: { latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/depart`, data),
@@ -897,3 +899,10 @@ export const fmtMoney = (v: unknown): string => {
 // Safely read a nested value like get(row, 'customer.customerName')
 export const get = (obj: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((acc, key) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[key] : undefined), obj);
+
+export interface ClientVisitHistoryRow {
+  _id: string; customerName?: string; doctorName?: string; salesPersonName?: string; employeeName?: string;
+  historyDate?: string; date?: string; createdAt?: string; status?: string;
+  departDateTime?: string; arriveDateTime?: string; outDateTime?: string; stayDuration?: string;
+  personName?: string; contactNumber?: string; purpose?: string; discussionPoint?: string; remark?: string; address?: string; city?: string;
+}

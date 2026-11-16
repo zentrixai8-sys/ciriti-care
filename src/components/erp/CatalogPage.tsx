@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Search, RefreshCw, Inbox, Package, Download, Eye, X, Pencil, Loader2, Check, Plus,
+  Search, Inbox, Package, Download, Eye, X, Pencil, Loader2, Check, Plus,
   Trash2, IndianRupee, Grid3x3, List,
 } from 'lucide-react';
 import { erpApi, fmtMoney, fmtDate } from './erpApi';
@@ -140,8 +140,8 @@ const ProductModal: React.FC<{ p: CatalogProduct; onClose: () => void; onEdit: (
       <motion.div
         initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col max-h-[80vh]">
-        <div className="relative bg-gradient-to-br from-sky-500 to-sky-600 px-5 py-6 text-white">
+        className="erp-form-theme w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col max-h-[80vh]">
+        <div className="erp-form-header relative bg-gradient-to-br from-sky-500 to-sky-600 px-5 py-6 text-white">
           <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
           <div className="relative flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-sky-100">Product</span>
@@ -244,8 +244,8 @@ const ProductFormModal: React.FC<{ initial?: CatalogProduct | null; onClose: () 
       className="fixed inset-0 z-[85] flex items-start justify-center bg-slate-900/50 p-4 pt-10 backdrop-blur-sm sm:items-center sm:pt-16">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.25, ease: EASE }} onClick={(ev) => ev.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-sky-50 to-white p-5">
+        className="erp-form-theme flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="erp-form-header flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-br from-sky-50 to-white p-5">
           <div><h3 className="text-lg font-bold text-slate-900">{initial ? 'Edit Product' : 'Add Product'}</h3><p className="text-sm text-slate-500">Add product details and image</p></div>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
@@ -300,7 +300,7 @@ const ProductFormModal: React.FC<{ initial?: CatalogProduct | null; onClose: () 
         </div>
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving || uploading} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-sky-600/25 hover:bg-sky-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving || uploading} className="erp-form-primary flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-sky-600/25 hover:bg-sky-500 disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {initial ? 'Update' : 'Add'} Product
           </button>
         </div>
@@ -374,7 +374,7 @@ export const CatalogPage: React.FC = () => {
       <div className="flex items-center justify-between gap-2 sm:hidden">
         <div className="min-w-0"><h2 className="text-sm font-semibold text-slate-900">Your inventory</h2><p className="mt-0.5 text-[11px] text-slate-500">{rows.length} products in catalog</p></div>
         <div className="flex shrink-0 gap-2">
-          <button onClick={load} aria-label="Refresh products" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           <button onClick={exportCsv} aria-label="Export products" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600"><Download className="h-4 w-4" /></button>
           <button onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-xl bg-[#2b2b2b] px-3 text-xs font-semibold text-white"><Plus className="h-4 w-4" /> Add</button>
         </div>
@@ -404,7 +404,7 @@ export const CatalogPage: React.FC = () => {
               <List className="w-5 h-5" />
             </button>
           </div>
-          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           <button onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-700"><Download className="h-3.5 w-3.5" /> Export</button>
           <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b2b2b] px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors hover:bg-black"><Plus className="h-3.5 w-3.5" /> Add Product</button>
         </div>

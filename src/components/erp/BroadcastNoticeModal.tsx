@@ -61,10 +61,10 @@ export const BroadcastNoticeModal: React.FC<{
           className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <motion.div initial={still ? undefined : { y: 48 }} animate={{ y: 0 }} exit={still ? undefined : { y: 48 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+            className="erp-form-theme flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
 
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-6">
+            <div className="erp-form-header flex items-center justify-between border-b border-slate-100 p-4 sm:p-6">
               <div>
                 <h2 className="text-xl font-black text-slate-900">Send Broadcast Notice</h2>
                 <p className="text-xs text-slate-500 mt-1">Notice likhein jo sabhi sales rep ko Notification Bell aur top screen News Bar me realtime run ho</p>

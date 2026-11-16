@@ -3804,6 +3804,146 @@ html.pre .hero-dot {
   font-family: var(--font-sans);
 }
 
+/* Compact customer directory for phone screens. */
+@media (max-width: 639px) {
+  .customer-directory-header > div:first-child { flex: 1 1 100%; }
+  .customer-directory-header > div:last-child { width: 100%; gap: 8px; }
+  .customer-directory-header > div:last-child > button:last-child {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .customer-stat { padding: 12px 9px; border-radius: 16px; }
+  .customer-stat > .relative { flex-direction: column-reverse; gap: 8px; }
+  .customer-stat > .relative > span { width: 28px; height: 28px; border-radius: 9px; }
+  .customer-stat > .relative > span svg { width: 15px; height: 15px; }
+  .customer-stat > .relative > div { width: 100%; }
+  .customer-stat > .relative > div > p:first-child {
+    font-size: 9px;
+    line-height: 14px;
+    letter-spacing: 0;
+    min-height: 28px;
+  }
+  .customer-stat > .relative > div > p:last-child {
+    font-size: 23px;
+    line-height: 28px;
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+  }
+  .customer-directory .erp-mobile-table { padding: 8px; }
+  .customer-directory .erp-mobile-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    padding: 12px;
+    border-color: #cbd5e1;
+    border-radius: 16px;
+  }
+  .customer-directory .erp-mobile-table td[data-label] {
+    display: block;
+    padding: 8px 0;
+  }
+  .customer-directory .erp-mobile-table td[data-label]::before {
+    display: block;
+    margin-bottom: 3px;
+    color: #475569;
+    font-weight: 600;
+  }
+  .customer-directory .erp-mobile-table td[data-label="Customer"],
+  .customer-directory .erp-mobile-table td[data-label="Contact"],
+  .customer-directory .erp-mobile-table td[data-label="Actions"] { grid-column: 1 / -1; }
+  .customer-directory .erp-mobile-table td[data-label="Customer"] { padding-top: 0; }
+  .customer-directory .erp-mobile-table td[data-label="Customer"]::before,
+  .customer-directory .erp-mobile-table td[data-label="Contact"]::before,
+  .customer-directory .erp-mobile-table td[data-label="Actions"]::before { display: none; }
+  .customer-directory .erp-mobile-table .truncate {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Shared ERP form palette, including dialogs rendered outside the app shell. */
+.erp-form-theme {
+  --erp-form-ink: #263548;
+  --erp-form-line: #94a3b8;
+  background-color: #faf9f5 !important;
+  color: var(--erp-form-ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-form-theme .erp-form-header {
+  background: linear-gradient(135deg, #fffdf6, #f7efcf) !important;
+  color: #172033 !important;
+  border-bottom: 1px solid #e4ddc5;
+}
+
+.erp-form-theme .erp-form-header :is(h1, h2, h3) {
+  color: #172033 !important;
+  font-weight: 700;
+}
+
+.erp-form-theme .erp-form-header :is(p, button) {
+  color: #475569 !important;
+}
+
+.erp-form-theme .erp-form-header span:has(> svg) {
+  background: #2b2b2b !important;
+  color: #f6d55c !important;
+}
+
+.erp-form-theme[class~="p-6"] > .erp-form-header {
+  margin: -1.5rem -1.5rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.erp-form-theme label {
+  color: #475569;
+  font-weight: 600;
+}
+
+.erp-form-theme :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]), textarea, select, button[aria-haspopup="listbox"]) {
+  background-color: #fff;
+  border: 1px solid var(--erp-form-line);
+  border-radius: 12px;
+  color: var(--erp-form-ink);
+  min-height: 44px;
+  font-weight: 500;
+}
+
+.erp-form-theme :is(input, textarea)::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.erp-form-theme :is(input, textarea, select, button[aria-haspopup="listbox"]):focus {
+  border-color: #b77900;
+  outline-color: #b77900;
+  --tw-ring-color: #fef3c7;
+}
+
+.erp-form-theme :is(button[type="submit"], .erp-form-primary) {
+  background: #2b2b2b !important;
+  color: #f6d55c !important;
+  border-color: #2b2b2b;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  box-shadow: 0 2px 4px rgb(15 23 42 / 12%);
+}
+
+.erp-form-theme :is(button[type="submit"], .erp-form-primary):hover:not(:disabled) {
+  background: #41413a !important;
+}
+
+.erp-form-theme > footer,
+.erp-form-theme > div:last-child[class*="border-t"] {
+  background-color: #fff;
+  border-color: #e2e8f0;
+}
+
 /* Give ERP form fields a clearer outline and readable placeholder text. */
 .erp-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]), textarea, select) {
   border-color: #94a3b8;
@@ -3941,4 +4081,99 @@ html.pre .hero-dot {
   .attendance-day-log .erp-mobile-table td[data-label]::before { font-size: 9px; }
   .attendance-day-log .erp-mobile-table td[data-label] :is(button, a) { min-height: 24px; }
   .attendance-day-log .erp-mobile-table .erp-mobile-value { line-height: 16px; }
+}
+
+/* Shared responsive ERP layout: keep the content viewport clear of the tab bar. */
+@media (max-width: 1023px) {
+  .erp-shell .erp-page-scroll {
+    margin-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 24px;
+    scroll-padding-bottom: 24px;
+  }
+  .erp-shell nav[aria-label="Main navigation"] {
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    border-radius: 22px;
+    padding: 6px;
+  }
+  .erp-shell nav[aria-label="Main navigation"] > button,
+  .erp-shell nav[aria-label="Main navigation"] > :is(div, span) > button {
+    min-height: 50px;
+  }
+}
+@media (max-width: 639px) {
+  .erp-page-body { min-width: 0; max-width: 100%; }
+  .erp-page-body > :first-child { min-width: 0; }
+  .erp-page-body :is(input, textarea, select) { font-size: 16px; }
+  .erp-page-body .customer-directory { padding-bottom: 0; }
+  .erp-page-body .erp-directory-stat {
+    min-width: 0;
+    border-radius: 18px;
+    padding: 12px;
+  }
+  .erp-directory-stat > .relative.flex { display: block; min-height: 82px; }
+  .erp-directory-stat > .relative.flex > div { width: 100%; min-width: 0; }
+  .erp-directory-stat > .relative.flex > span {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+  .erp-directory-stat > .relative.flex > span svg { width: 16px; height: 16px; }
+  .erp-directory-stat > .relative.flex > div > :first-child {
+    min-height: 32px;
+    padding-right: 34px;
+    font-size: 9px;
+    line-height: 14px;
+    letter-spacing: .025em;
+    overflow-wrap: normal;
+  }
+  .erp-directory-stat > .relative.flex > div > :last-child {
+    margin-top: 10px;
+    font-size: clamp(20px, 5.9vw, 27px);
+    line-height: 1.25;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+  }
+  .erp-directory-stat > p { display: none; }
+  .erp-summary-grid > .erp-directory-stat:nth-child(3):last-child { grid-column: 1 / -1; }
+  .erp-summary-grid > .erp-directory-stat:nth-child(3):last-child > .relative.flex { min-height: 70px; }
+  .erp-page-body .erp-mobile-table tbody tr { border-color: #cbd5e1; border-radius: 14px; }
+  .erp-page-body .erp-mobile-table td[data-label]::before { color: #475569; font-weight: 600; }
+  .erp-page-body .erp-mobile-table td[data-label] :is(button, a) { min-height: 40px; }
+  .erp-page-body .erp-mobile-table td[data-label] { color: #334155; }
+  .erp-page-body .erp-responsive-records { min-width: 0; padding: 8px; }
+  .erp-page-body .erp-responsive-records tbody { display: grid; gap: 10px; }
+  .erp-page-body .erp-responsive-records tbody tr { padding: 12px; }
+  .erp-page-body .erp-responsive-records :is(td, th[scope="row"]) {
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .erp-page-body .erp-responsive-records th[scope="row"] {
+    display: block;
+    padding: 4px 0 12px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    font-size: 14px;
+  }
+  .erp-page-body .erp-responsive-records td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(76px, 30%) minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .erp-page-body .erp-responsive-records td[data-label="Actions"] { display: block; padding-top: 12px; }
+  .erp-page-body .erp-responsive-records td[data-label="Actions"]::before { display: none; }
+  .erp-page-body .erp-responsive-records td[data-label="Actions"] > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .erp-page-body .erp-responsive-records :is(button, summary) { min-height: 40px; }
+  .erp-page-body .erp-responsive-records td[data-label="Amount"] { text-align: left; }
+  .erp-page-body [role="group"] { max-width: 100%; }
+  .erp-form-theme { max-width: calc(100vw - 16px); }
+  .erp-form-theme :is(input, textarea, select) { font-size: 16px; }
 }

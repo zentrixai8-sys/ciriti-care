@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Loader2, LogIn, Shield, RefreshCw } from 'lucide-react';
+import { Loader2, LogIn, Shield } from 'lucide-react';
 import { erpApi, type ErpUser } from './erpApi';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
@@ -103,27 +103,26 @@ export const MarkAttendanceCard: React.FC<{
 
   return (
     <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
-      className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+      className="space-y-3 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
 
       {/* Header */}
-      <div className="border-b border-slate-100 pb-3">
+      <div className="border-b border-slate-200 pb-3">
         <h2 className="text-base font-black tracking-tight text-slate-900">Mark Attendance</h2>
-        <p className="text-xs text-slate-500 mt-1">Attendance tab se live IN/OUT records aur location based marking.</p>
+        <p className="text-xs text-slate-700 mt-1">Attendance tab se live IN/OUT records aur location based marking.</p>
       </div>
 
       {/* Refresh Button */}
-      <button onClick={loadTodayAttendance}
-        aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className="h-3.5 w-3.5" /></button>
+
 
       {/* Location Guard Card */}
-      <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 space-y-3">
+      <div className="rounded-2xl border border-teal-400 bg-teal-100/70 p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-600 text-white shrink-0">
               <Shield className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold uppercase tracking-wider text-teal-700">Location Guard</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-teal-900">Location Guard</div>
               <div className="text-sm font-bold text-slate-900 truncate">{user?.name || 'Employee'}</div>
             </div>
           </div>
@@ -134,15 +133,15 @@ export const MarkAttendanceCard: React.FC<{
 
         {/* Today IN/OUT */}
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-white/60 border border-teal-100 p-2.5 text-center">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-1">Today IN</div>
-            <div className="text-sm font-bold text-slate-900">{todayCheckIn || '—'}</div>
-            <div className="text-[10px] text-slate-500">Current day</div>
+          <div className="rounded-xl bg-white border border-teal-300 p-2.5 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-900 mb-1">Today IN</div>
+            <div className="text-base font-bold text-slate-950">{todayCheckIn || '—'}</div>
+            <div className="text-[11px] font-medium text-slate-700">Current day</div>
           </div>
-          <div className="rounded-xl bg-white/60 border border-teal-100 p-2.5 text-center">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-1">Today OUT</div>
-            <div className="text-sm font-bold text-slate-900">{todayCheckOut || '—'}</div>
-            <div className="text-[10px] text-slate-500">Current day</div>
+          <div className="rounded-xl bg-white border border-teal-300 p-2.5 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-teal-900 mb-1">Today OUT</div>
+            <div className="text-base font-bold text-slate-950">{todayCheckOut || '—'}</div>
+            <div className="text-[11px] font-medium text-slate-700">Current day</div>
           </div>
         </div>
       </div>
@@ -165,7 +164,7 @@ export const MarkAttendanceCard: React.FC<{
           {fetching ? 'Getting location?' : loading ? 'Saving?' : 'Check OUT'}
         </button>
       ) : (
-        <div className="w-full rounded-xl bg-slate-100 px-4 py-3 text-base font-bold text-slate-500 flex items-center justify-center gap-2">
+        <div className="w-full rounded-xl border border-slate-300 bg-slate-200 px-4 py-3 text-base font-bold text-slate-700 flex items-center justify-center gap-2">
            All done for today
         </div>
       )}

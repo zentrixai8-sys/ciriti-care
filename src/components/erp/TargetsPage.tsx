@@ -1,8 +1,9 @@
+import { DirectoryStat } from './DirectoryStat';
+import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Target as TargetIcon, Plus, X, Pencil, Trash2, Loader2, RefreshCw,
-  IndianRupee, UsersRound, TrendingUp, CheckCircle2, CalendarClock, User, Building2,
+  Target as TargetIcon, Plus, X, Pencil, Trash2, Loader2, IndianRupee, UsersRound, TrendingUp, CheckCircle2, CalendarClock, User, Building2,
   LayoutGrid, List,
 } from 'lucide-react';
 import { erpApi, fmtMoney, type ErpUser, type EmployeeOption, type Target, type TargetPeriod, type TargetMetric } from './erpApi';
@@ -25,7 +26,7 @@ const periodLabel = (p: TargetPeriod) => PERIODS.find((x) => x.key === p)?.label
 const fmtMetric = (metric: TargetMetric, value: number) =>
   metric === 'amount' ? fmtMoney(value) : `${Math.round(value).toLocaleString('en-IN')} clients`;
 
-const GLASS = 'rounded-[1.75rem] bg-white/70 ring-1 ring-black/[0.05] backdrop-blur-xl';
+const GLASS = 'rounded-[1.75rem] bg-white ring-1 ring-slate-300 shadow-sm';
 
 // ── Table view ──
 const TargetsTable: React.FC<{
@@ -40,7 +41,7 @@ const TargetsTable: React.FC<{
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-sm">
         <thead>
-          <tr className="border-b border-slate-200/70 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-slate-300 bg-slate-100 text-left text-xs font-bold uppercase tracking-wide text-slate-700">
             <th className="px-4 py-3">Metric</th>
             <th className="px-4 py-3">Period</th>
             <th className="px-4 py-3">Assignee</th>
@@ -56,7 +57,7 @@ const TargetsTable: React.FC<{
             const done = t.pct >= 100;
             const mine = !admin && t.employeeId === userId;
             return (
-              <tr key={t._id} className="border-b border-slate-100 last:border-0 hover:bg-white/60">
+              <tr key={t._id} className="border-b border-slate-200 last:border-0 hover:bg-white/60">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c]"><Icon className="h-3.5 w-3.5" /></span>
@@ -64,21 +65,21 @@ const TargetsTable: React.FC<{
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">
                     <CalendarClock className="h-3 w-3" /> {periodLabel(t.period)}
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.employeeId ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.employeeId ? 'bg-sky-100 text-sky-900' : 'bg-slate-100 text-slate-700'}`}>
                     {t.employeeId ? <User className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
                     {mine ? 'You' : (t.employeeId ? (t.employeeName || 'Employee') : 'Company-wide')}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-800">{fmtMetric(t.metric, t.actual)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-slate-500">{fmtMetric(t.metric, t.target)}</td>
+                <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-800">{fmtMetric(t.metric, t.target)}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200/70">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-300">
                       <div className={`h-full rounded-full ${done ? 'bg-gradient-to-r from-emerald-400 to-emerald-600' : 'bg-gradient-to-r from-[#f6d55c] to-[#e8a33d]'}`} style={{ width: `${Math.min(t.pct, 100)}%` }} />
                     </div>
                     <span className={`shrink-0 text-xs font-bold tabular-nums ${done ? 'text-emerald-600' : 'text-[#8a6500]'}`}>{t.pct}%</span>
@@ -87,8 +88,8 @@ const TargetsTable: React.FC<{
                 {admin && (
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => onEdit(t)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
-                      <button onClick={() => onRemove(t)} disabled={busyId === t._id} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600" title="Delete">
+                      <button onClick={() => onEdit(t)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => onRemove(t)} disabled={busyId === t._id} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-red-50 hover:text-red-600" title="Delete">
                         {busyId === t._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                       </button>
                     </div>
@@ -223,12 +224,12 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
       {/* Header */}
       <div className="flex flex-nowrap items-center justify-between gap-2 sm:flex-wrap sm:gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none sm:gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 sm:rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#1f1f1f] text-[#f6d55c] shadow-md ring-1 ring-white/10">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-800 ring-1 ring-slate-200">
             <TargetIcon className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-base sm:text-xl font-semibold tracking-tight text-[#1f1f1f]">{admin ? 'Sales Targets' : 'My Targets'}</h2>
-            <p className="mt-0.5 text-[10px] leading-4 text-slate-500 sm:text-xs">{admin ? 'Assign targets to your team and track live progress from real orders.' : 'Your assigned targets, tracked live from orders.'}</p>
+            <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">{admin ? 'Target directory' : 'My targets'}</h2>
+            <p className="mt-0.5 text-[11px] font-medium leading-4 text-slate-700 sm:text-xs">{admin ? 'Assign targets to your team and track live progress from real orders.' : 'Your assigned targets, tracked live from orders.'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -236,12 +237,12 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
           <div className="hidden items-center rounded-full bg-white p-1 shadow-sm ring-1 ring-black/5 sm:flex">
             {([['cards', LayoutGrid], ['table', List]] as const).map(([v, Icon]) => (
               <button key={v} onClick={() => setView(v)} title={v === 'cards' ? 'Card view' : 'Table view'}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${view === v ? 'bg-[#2b2b2b] text-white' : 'text-slate-500 hover:text-[#2b2b2b]'}`}>
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${view === v ? 'bg-[#2b2b2b] text-white' : 'text-slate-700 hover:text-[#2b2b2b]'}`}>
                 <Icon className="h-4 w-4" />
               </button>
             ))}
           </div>
-          <button onClick={load} aria-label="Refresh" className="erp-refresh-icon text-slate-500" title="Refresh"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           {admin && (
             <button onClick={openNew} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black">
               <Plus className="h-4 w-4" /> New target
@@ -250,30 +251,17 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
         </div>
       </div>
 
-      {/* Summary tiles */}
-      {rows.length > 0 && (
-        <div className="grid grid-cols-3 gap-0 overflow-hidden rounded-2xl border border-white/80 bg-white/80 py-3 shadow-sm sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:py-0 sm:shadow-none">
-          {[
-            { label: admin ? 'Targets set' : 'My targets', value: summary.total, icon: TargetIcon },
-            { label: 'Targets met', value: summary.met, icon: CheckCircle2 },
-            { label: 'Avg progress', value: `${summary.avg}%`, icon: TrendingUp },
-          ].map(({ label, value: v, icon: Icon }) => (
-            <div key={label} className="flex min-w-0 flex-col items-center gap-1 border-r border-slate-100 px-2 last:border-r-0 sm:flex-row sm:gap-3 sm:rounded-[1.75rem] sm:border-0 sm:bg-white/70 sm:px-4 sm:py-3 sm:ring-1 sm:ring-black/5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#f6d55c]/30 sm:h-9 sm:w-9 sm:rounded-xl text-[#8a6500]"><Icon className="h-4 w-4" /></span>
-              <div className="text-center sm:text-left">
-                <p className="text-lg sm:text-xl font-bold tabular-nums text-[#1f1f1f]">{v}</p>
-                <p className="mt-0.5 text-[10px] leading-4 text-slate-500 sm:text-[11px]">{label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="erp-summary-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+        <DirectoryStat label={admin ? 'Targets set' : 'My targets'} value={loading || error ? '—' : String(summary.total)} icon={TargetIcon} description={admin ? 'Targets assigned across your team' : 'All your assigned targets'} />
+        <DirectoryStat label="Targets met" value={loading || error ? '—' : String(summary.met)} icon={CheckCircle2} tone="from-emerald-500 to-green-600" description="Successfully achieved targets" />
+        <DirectoryStat label="Avg progress" value={loading || error ? '—' : summary.avg + '%'} icon={TrendingUp} tone="from-slate-600 to-slate-800" description="Average progress across targets" />
+      </div>
 
       {!admin && rows.length > 0 && <div className="flex items-center gap-2 sm:hidden">
         <div role="group" aria-label="Target frequency" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[{ key: '', label: 'All' }, ...PERIODS].map((frequency) => <button type="button" key={frequency.key} onClick={() => setFilterPeriod(frequency.key as '' | TargetPeriod)} aria-pressed={filterPeriod === frequency.key} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-semibold transition-colors ${filterPeriod === frequency.key ? 'border-[#2b2b2b] bg-[#2b2b2b] text-[#f6d55c]' : 'border-slate-200/70 bg-white/70 text-slate-500'}`}>{frequency.label}</button>)}
+          {[{ key: '', label: 'All' }, ...PERIODS].map((frequency) => <button type="button" key={frequency.key} onClick={() => setFilterPeriod(frequency.key as '' | TargetPeriod)} aria-pressed={filterPeriod === frequency.key} className={`min-h-9 shrink-0 rounded-full border px-3 text-[10px] font-semibold transition-colors ${filterPeriod === frequency.key ? 'border-[#2b2b2b] bg-[#2b2b2b] text-[#f6d55c]' : 'border-slate-300 bg-white/70 text-slate-700'}`}>{frequency.label}</button>)}
         </div>
-        <span className="shrink-0 text-[10px] text-slate-400">{filtered.length}/{rows.length}</span>
+        <span className="shrink-0 text-[11px] font-medium text-slate-600">{filtered.length}/{rows.length}</span>
       </div>}
       {/* Filters */}
       {rows.length > 0 && (
@@ -301,11 +289,11 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
           />
           {filtersActive && (
             <button onClick={() => { setFilterEmp(''); setFilterPeriod(''); }}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-500 shadow-sm transition hover:border-slate-400 hover:text-[#2b2b2b]">
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400 hover:text-[#2b2b2b]">
               <X className="h-3.5 w-3.5" /> Clear
             </button>
           )}
-          <span className="ml-auto text-xs text-slate-400">{filtered.length} of {rows.length}</span>
+          <span className="ml-auto text-xs text-slate-600">{filtered.length} of {rows.length}</span>
         </div>
       )}
 
@@ -313,13 +301,13 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
 
       {/* Target cards */}
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
+        <div className="flex items-center justify-center py-20 text-slate-600"><Loader2 className="h-6 w-6 animate-spin" /></div>
       ) : rows.length === 0 ? (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-3 py-16 text-center`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><TargetIcon className="h-6 w-6" /></span>
           <div>
             <p className="text-base font-semibold text-slate-800">{admin ? 'No targets yet' : 'No targets assigned'}</p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">{admin ? 'Assign a daily, weekly, monthly or yearly target for order amount or new clients — progress updates automatically from orders.' : 'Your manager hasn’t set any targets for you yet. They’ll show up here once assigned.'}</p>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-slate-700">{admin ? 'Assign a daily, weekly, monthly or yearly target for order amount or new clients — progress updates automatically from orders.' : 'Your manager hasn’t set any targets for you yet. They’ll show up here once assigned.'}</p>
           </div>
           {admin && <button onClick={openNew} className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> Create your first target</button>}
         </div>
@@ -349,7 +337,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   layout
                   variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } } }}
                   exit={{ opacity: 0, scale: 0.96 }}
-                  className="group relative flex flex-col overflow-hidden rounded-[20px] border border-white/90 bg-white/90 p-3.5 shadow-sm transition-shadow hover:shadow-md sm:rounded-[1.75rem] sm:bg-white/70 sm:p-5"
+                  className="group relative flex flex-col overflow-hidden rounded-[20px] border border-slate-300 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md sm:rounded-[1.75rem] sm:bg-slate-100 sm:p-5"
                 >
                   <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#f6d55c]/0 blur-2xl transition-colors duration-300 group-hover:bg-[#f6d55c]/30" />
                   {/* top row */}
@@ -360,15 +348,15 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                       </span>
                       <div>
                         <p className="text-sm font-semibold text-slate-800">{t.metric === 'amount' ? 'Order Amount' : 'New Clients'}</p>
-                        <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">
                           <CalendarClock className="h-3 w-3" /> {periodLabel(t.period)}
                         </span>
                       </div>
                     </div>
                     {admin && (
                       <div className="flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                        <button onClick={() => openEdit(t)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button onClick={() => remove(t)} disabled={busyId === t._id} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600" title="Delete">
+                        <button onClick={() => openEdit(t)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-700" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => remove(t)} disabled={busyId === t._id} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-red-50 hover:text-red-600" title="Delete">
                           {busyId === t._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </button>
                       </div>
@@ -377,7 +365,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
 
                   {/* assignee */}
                   <div className="relative mt-2 sm:mt-3">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.employeeId ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.employeeId ? 'bg-sky-100 text-sky-900' : 'bg-slate-100 text-slate-700'}`}>
                       {t.employeeId ? <User className="h-3 w-3" /> : <Building2 className="h-3 w-3" />}
                       {mine ? 'Assigned to you' : assignLabel(t)}
                     </span>
@@ -387,7 +375,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   <div className="relative mt-3 flex items-end justify-between gap-2">
                     <div>
                       <p className="text-xl font-bold tabular-nums sm:text-2xl text-[#1f1f1f]">{fmtMetric(t.metric, t.actual)}</p>
-                      <p className="text-[11px] text-slate-500">of {fmtMetric(t.metric, t.target)} target</p>
+                      <p className="text-[11px] text-slate-700">of {fmtMetric(t.metric, t.target)} target</p>
                     </div>
                     <span className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-sm font-bold tabular-nums ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-[#f6d55c]/30 text-[#8a6500]'}`}>
                       {done && <CheckCircle2 className="h-3.5 w-3.5" />}{t.pct}%
@@ -395,7 +383,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   </div>
 
                   {/* progress bar */}
-                  <div role="progressbar" aria-label={`${periodLabel(t.period)} ${t.metric === 'amount' ? 'order amount' : 'new clients'} target progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, pctClamped)} className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 sm:h-2.5">
+                  <div role="progressbar" aria-label={`${periodLabel(t.period)} ${t.metric === 'amount' ? 'order amount' : 'new clients'} target progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, pctClamped)} className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-300 sm:h-2.5">
                     <motion.div
                       initial={reduceMotion ? false : { width: 0 }}
                       animate={{ width: `${pctClamped}%` }}
@@ -404,11 +392,11 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                     />
                   </div>
 
-                  <p className="relative mt-2 text-[10px] leading-4 text-slate-500 sm:mt-2.5 sm:text-[11px]">
+                  <p className="relative mt-2 text-[11px] font-medium leading-4 text-slate-700 sm:mt-2.5 sm:text-[11px]">
                     {done
                       ? <span className="font-semibold text-emerald-600">Target achieved 🎉</span>
                       : <>{fmtMetric(t.metric, remaining)} to go</>}
-                    {t.note && <span className="mt-2 block break-words border-t border-slate-100 pt-2 text-slate-400">“{t.note}”</span>}
+                    {t.note && <span className="mt-2 block break-words border-t border-slate-200 pt-2 text-slate-600">“{t.note}”</span>}
                   </p>
                 </motion.div>
               );
@@ -429,27 +417,27 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
               initial={{ y: 30, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }}
               transition={{ duration: 0.3, ease: EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white p-6 shadow-2xl sm:rounded-[1.75rem]"
+              className="erp-form-theme max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white p-6 shadow-2xl sm:rounded-[1.75rem]"
             >
-              <div className="flex items-center justify-between">
+              <div className="erp-form-header flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-[#1f1f1f]">{editing ? 'Edit target' : 'New target'}</h3>
-                <button onClick={() => !saving && setFormOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
+                <button onClick={() => !saving && setFormOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
               </div>
 
               {/* employee */}
-              <label className="mt-5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Assign to</label>
-              <select
-                value={empId} onChange={(e) => setEmpId(e.target.value)} disabled={!!editing}
+              <label className="mt-5 block text-xs font-semibold uppercase tracking-wide text-slate-700">Assign to</label>
+              <SearchableSelect
+                value={empId} onChange={(e) => setEmpId(e)} disabled={!!editing}
                 className={`mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b] ${editing ? 'cursor-not-allowed opacity-60' : ''}`}
               >
                 <option value="">Company-wide (everyone)</option>
                 {employees.map((e) => (
                   <option key={e._id} value={e._id}>{e.name}{e.empCode ? ` · ${e.empCode}` : ''}</option>
                 ))}
-              </select>
+              </SearchableSelect>
 
               {/* metric */}
-              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Metric</label>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-700">Metric</label>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {METRICS.map(({ key, label, icon: Icon }) => (
                   <button key={key} type="button" disabled={!!editing}
@@ -461,7 +449,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
               </div>
 
               {/* period */}
-              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Period</label>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-700">Period</label>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {PERIODS.map(({ key, label }) => (
                   <button key={key} type="button" disabled={!!editing}
@@ -471,14 +459,14 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
                   </button>
                 ))}
               </div>
-              {editing && <p className="mt-1.5 text-[11px] text-slate-400">Assignee, metric & period can’t be changed — delete and create a new one instead.</p>}
+              {editing && <p className="mt-1.5 text-[11px] text-slate-600">Assignee, metric & period can’t be changed — delete and create a new one instead.</p>}
 
               {/* value */}
-              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-700">
                 Target {metric === 'amount' ? 'amount (₹)' : 'number of clients'}
               </label>
               <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-[#2b2b2b]">
-                {metric === 'amount' ? <IndianRupee className="h-4 w-4 text-slate-400" /> : <UsersRound className="h-4 w-4 text-slate-400" />}
+                {metric === 'amount' ? <IndianRupee className="h-4 w-4 text-slate-600" /> : <UsersRound className="h-4 w-4 text-slate-600" />}
                 <input
                   type="number" min={1} value={value} onChange={(e) => setValue(e.target.value)}
                   placeholder={metric === 'amount' ? 'e.g. 500000' : 'e.g. 10'}
@@ -488,7 +476,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
               </div>
 
               {/* note */}
-              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Note <span className="font-normal normal-case text-slate-400">(optional)</span></label>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-700">Note <span className="font-normal normal-case text-slate-600">(optional)</span></label>
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120}
                 placeholder="e.g. Festive season push"
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b]" />
@@ -499,7 +487,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
               {formError && <p className="mt-3 text-sm text-red-600">{formError}</p>}
 
               <button onClick={submit} disabled={saving}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-3 text-sm font-semibold text-white shadow-md transition hover:bg-black disabled:opacity-60">
+                className="erp-form-primary mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] py-3 text-sm font-semibold text-white shadow-md transition hover:bg-black disabled:opacity-60">
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <TargetIcon className="h-4 w-4" />}
                 {editing ? 'Save changes' : 'Set target'}
               </button>

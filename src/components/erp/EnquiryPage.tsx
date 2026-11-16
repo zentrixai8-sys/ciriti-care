@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Search, RefreshCw, Inbox, Phone, Mail, MessageCircle, Building2,
+  Search, Inbox, Phone, Mail, MessageCircle, Building2,
   Package, Hash, Clock, Mailbox, CalendarDays, CalendarRange, LayoutGrid, List,
   NotebookPen, X, Check, CircleDashed, Loader2, CheckCircle2, StickyNote,
 } from 'lucide-react';
@@ -30,9 +30,9 @@ interface Enquiry {
 }
 
 const STATUS: Record<FollowStatus, { label: string; cls: string; dot: string; icon: React.ComponentType<{ className?: string }> }> = {
-  new: { label: 'Pending', cls: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', icon: CircleDashed },
-  in_progress: { label: 'Following up', cls: 'bg-sky-50 text-sky-700 border-sky-200', dot: 'bg-sky-500', icon: Loader2 },
-  done: { label: 'Done', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', icon: CheckCircle2 },
+  new: { label: 'Pending', cls: 'bg-amber-100 text-amber-900 border-amber-400', dot: 'bg-amber-500', icon: CircleDashed },
+  in_progress: { label: 'Following up', cls: 'bg-sky-100 text-sky-900 border-sky-400', dot: 'bg-sky-500', icon: Loader2 },
+  done: { label: 'Done', cls: 'bg-emerald-100 text-emerald-900 border-emerald-400', dot: 'bg-emerald-500', icon: CheckCircle2 },
 };
 const STATUS_ORDER: FollowStatus[] = ['new', 'in_progress', 'done'];
 const statusOf = (e: Enquiry): FollowStatus => (e.followUpStatus && STATUS[e.followUpStatus] ? e.followUpStatus : 'new');
@@ -77,13 +77,13 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
     animate={{ opacity: 1, y: 0 }}
     whileHover={{ y: -3 }}
     transition={{ duration: 0.3 }}
-    className="group relative overflow-hidden rounded-3xl border border-white/90 bg-gradient-to-br from-white/95 to-white/60 px-4 py-3 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_12px_28px_-16px_rgba(15,23,42,0.25)] sm:px-5"
+    className="erp-directory-stat group relative overflow-hidden rounded-3xl border border-slate-300 bg-gradient-to-br from-white to-slate-100 px-4 py-3 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.18)] backdrop-blur-sm transition-shadow hover:shadow-[0_12px_28px_-16px_rgba(15,23,42,0.25)] sm:px-5"
   >
     <div aria-hidden="true" className={`absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-gradient-to-r ${tone} opacity-70`} />
     <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-gradient-to-br ${tone} opacity-[0.04]`} />
     <div className="relative flex items-start justify-between gap-2">
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-xs">{label}</div>
+        <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-700 sm:text-xs">{label}</div>
         <div className="mt-1.5 break-all text-3xl font-semibold leading-none tracking-tight text-[#1f1f1f] tabular-nums sm:text-[34px]">
           {value.toLocaleString('en-IN')}
         </div>
@@ -92,7 +92,7 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
         <Icon className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
       </span>
     </div>
-    <div className="relative mt-2 hidden border-t border-slate-900/[0.06] pt-1.5 text-[11px] leading-4 text-slate-500 sm:block">
+    <div className="relative mt-2 hidden border-t border-slate-300 pt-1.5 text-xs font-medium leading-4 text-slate-700 sm:block">
       {label === 'Total enquiries' ? 'All enquiries received' : label === 'Needs follow-up' ? 'Awaiting follow-up' : label === 'Today' ? 'Enquiries received today' : 'Enquiries received this week'}
     </div>
   </motion.div>
@@ -110,7 +110,7 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.5), ease: EASE }}
       whileHover={still ? undefined : { y: -4 }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm transition-shadow hover:shadow-xl"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm transition-shadow hover:shadow-xl"
     >
       <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${tone}`} />
 
@@ -124,12 +124,12 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
             {isNew(e.createdAt) && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-emerald-700">New</span>}
           </div>
           {e.organization && (
-            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500">
+            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-700">
               <Building2 className="h-3 w-3 shrink-0" /> {e.organization}
             </p>
           )}
         </div>
-        <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-400">
+        <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-600">
           <Clock className="h-3 w-3" /> {timeAgo(e.createdAt)}
         </span>
       </div>
@@ -143,7 +143,7 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
             </span>
           )}
           {e.quantity != null && e.quantity !== '' && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600">
               <Hash className="h-3 w-3" /> Qty {String(e.quantity)}
             </span>
           )}
@@ -157,7 +157,7 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 border-t border-slate-100 p-3">
+      <div className="mt-auto flex items-center gap-2 border-t border-slate-200 p-3">
         <button
           onClick={() => onFollowUp(e)}
           className="mr-auto inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-cyan-700"
@@ -165,13 +165,13 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
           <NotebookPen className="h-3.5 w-3.5" /> Follow-up
         </button>
         {phone && (
-          <a href={`tel:${phone}`} title="Call" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-700"><Phone className="h-3.5 w-3.5" /></a>
+          <a href={`tel:${phone}`} title="Call" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-700"><Phone className="h-3.5 w-3.5" /></a>
         )}
         {phone && (
-          <a href={`https://wa.me/91${phone}`} target="_blank" rel="noreferrer" title="WhatsApp" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"><MessageCircle className="h-3.5 w-3.5" /></a>
+          <a href={`https://wa.me/91${phone}`} target="_blank" rel="noreferrer" title="WhatsApp" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"><MessageCircle className="h-3.5 w-3.5" /></a>
         )}
         {e.email && (
-          <a href={`mailto:${e.email}`} title="Email" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"><Mail className="h-3.5 w-3.5" /></a>
+          <a href={`mailto:${e.email}`} title="Email" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"><Mail className="h-3.5 w-3.5" /></a>
         )}
       </div>
     </motion.article>
@@ -215,23 +215,23 @@ const FollowUpModal: React.FC<{
         exit={{ opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.3, ease: EASE }}
         onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl sm:rounded-3xl"
+        className="erp-form-theme w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl sm:rounded-3xl"
       >
         {/* header */}
-        <div className="flex items-start justify-between border-b border-slate-100 bg-gradient-to-br from-slate-50 to-white p-5">
+        <div className="erp-form-header flex items-start justify-between border-b border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5">
           <div className="min-w-0">
             <h3 className="text-lg font-bold text-slate-900">Follow-up</h3>
-            <p className="truncate text-sm text-slate-500">
+            <p className="truncate text-sm text-slate-700">
               {enquiry.name || 'Enquiry'} {enquiry.reference ? `· ${enquiry.reference}` : ''}
             </p>
           </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
 
         <div className="space-y-5 p-5">
           {/* status */}
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Status</label>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700">Status</label>
             <div className="grid grid-cols-3 gap-2">
               {STATUS_ORDER.map((key) => {
                 const s = STATUS[key];
@@ -241,7 +241,7 @@ const FollowUpModal: React.FC<{
                     key={key}
                     onClick={() => setStatus(key)}
                     className={`flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-3 text-xs font-bold transition-all ${
-                      active ? `${s.cls} border-current shadow-sm` : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                      active ? `${s.cls} border-current shadow-sm` : 'border-slate-300 bg-white text-slate-700 hover:border-slate-300'
                     }`}
                   >
                     <s.icon className="h-4 w-4" />
@@ -255,13 +255,13 @@ const FollowUpModal: React.FC<{
 
           {/* remark */}
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Remark</label>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700">Remark</label>
             <textarea
               value={remark}
               onChange={(ev) => setRemark(ev.target.value)}
               rows={4}
               placeholder="Add a note about this follow-up — call outcome, next step, quoted price, etc."
-              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-100"
+              className="w-full resize-none rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-900 outline-none transition-all focus:border-cyan-400 focus:bg-white focus:ring-4 focus:ring-cyan-100"
             />
           </div>
 
@@ -269,12 +269,12 @@ const FollowUpModal: React.FC<{
         </div>
 
         {/* footer */}
-        <div className="flex gap-3 border-t border-slate-100 p-4">
-          <button onClick={onClose} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Cancel</button>
+        <div className="flex gap-3 border-t border-slate-200 p-4">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Cancel</button>
           <button
             onClick={save}
             disabled={saving}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500 disabled:opacity-60"
+            className="erp-form-primary flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500 disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? 'Saving…' : 'Save'}
@@ -334,11 +334,11 @@ export const EnquiryPage: React.FC = () => {
 
   // list-view columns (defined here so the follow-up button can call openEdit)
   const columns: Column[] = [
-    { key: 'reference', label: 'Reference', mono: true, render: (v) => (v ? String(v) : <span className="text-slate-300">—</span>) },
+    { key: 'reference', label: 'Reference', mono: true, render: (v) => (v ? String(v) : <span className="text-slate-500">—</span>) },
     { key: 'name', label: 'Name', render: (v, r) => (
       <div>
         <div className="font-semibold text-slate-800">{String(v ?? '—')}</div>
-        {!!r.organization && <div className="text-xs text-slate-500">{String(r.organization)}</div>}
+        {!!r.organization && <div className="text-xs text-slate-700">{String(r.organization)}</div>}
       </div>
     ) },
     { key: 'phone', label: 'Phone', mono: true, render: (value) => {
@@ -348,16 +348,16 @@ export const EnquiryPage: React.FC = () => {
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-700"><Phone className="h-3.5 w-3.5" /></span>
           {String(value)}
         </a>
-      ) : <span className="text-slate-300">—</span>;
+      ) : <span className="text-slate-500">—</span>;
     } },
     { key: 'product', label: 'Product' },
     { key: 'followUpStatus', label: 'Status', render: (_v, r) => <StatusBadge status={statusOf(r as Enquiry)} /> },
-    { key: 'remark', label: 'Remark', render: (v) => (v ? <span className="line-clamp-1 max-w-[220px] text-xs text-slate-600">{String(v)}</span> : <span className="text-slate-300">—</span>) },
+    { key: 'remark', label: 'Remark', render: (v) => (v ? <span className="line-clamp-1 max-w-[220px] text-xs text-slate-600">{String(v)}</span> : <span className="text-slate-500">—</span>) },
     { key: 'createdAt', label: 'Received', render: (v) => fmtDate(v) },
     { key: '_id', label: '', align: 'right', render: (_v, r) => (
       <button
         onClick={() => setEditing(r as Enquiry)}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-700"
+        className="inline-flex items-center gap-1 rounded-lg border border-slate-400 bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-700"
       >
         <NotebookPen className="h-3.5 w-3.5" /> Follow-up
       </button>
@@ -384,40 +384,40 @@ export const EnquiryPage: React.FC = () => {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:max-w-sm sm:flex-1 sm:basis-auto">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, company, product, phone…"
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-base text-slate-900 shadow-sm outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 sm:py-2.5 sm:text-sm"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-3 text-base font-medium text-slate-900 placeholder:text-slate-600 placeholder:opacity-100 shadow-sm outline-none transition-all focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 sm:py-2.5 sm:text-sm"
           />
         </div>
 
         {/* status filter pills */}
-        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm sm:flex-none sm:gap-1">
+        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-300 bg-white p-0.5 shadow-sm sm:flex-none sm:gap-1">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setStatusFilter(f.key)}
-              className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-0 sm:flex-none sm:px-2.5 sm:text-xs ${statusFilter === f.key ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+              className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:min-h-0 sm:flex-none sm:px-2.5 sm:text-xs ${statusFilter === f.key ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-800'}`}
             >
               {f.label}
             </button>
           ))}
         </div>
 
-        <div className="hidden items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm sm:flex">
-          <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
-          <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`} title="List view"><List className="h-4 w-4" /></button>
+        <div className="hidden items-center rounded-xl border border-slate-300 bg-white p-0.5 shadow-sm sm:flex">
+          <button onClick={() => setView('cards')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-800'}`} title="Card view"><LayoutGrid className="h-4 w-4" /></button>
+          <button onClick={() => setView('list')} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-800'}`} title="List view"><List className="h-4 w-4" /></button>
         </div>
 
-        <button onClick={load} aria-label="Refresh enquiries" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
       </div>
 
       {/* Content */}
       <div className="flex items-center justify-between px-1 sm:hidden">
-        <h2 className="text-sm font-semibold text-slate-800">Enquiries <span className="ml-1 text-slate-400">({filtered.length})</span></h2>
-        <span className="text-[11px] text-slate-500">{statusFilter === 'all' ? 'All statuses' : FILTERS.find((f) => f.key === statusFilter)?.label}</span>
+        <h2 className="text-sm font-semibold text-slate-800">Enquiries <span className="ml-1 text-slate-600">({filtered.length})</span></h2>
+        <span className="text-[11px] text-slate-700">{statusFilter === 'all' ? 'All statuses' : FILTERS.find((f) => f.key === statusFilter)?.label}</span>
       </div>
       {view === 'list' && (
         <div className="hidden sm:block">
@@ -427,14 +427,14 @@ export const EnquiryPage: React.FC = () => {
       <div className={view === 'list' ? 'sm:hidden' : ''}>
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-300 bg-white shadow-sm" />)}
         </div>
       ) : error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-12 text-center text-sm text-red-600">{error}</div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
-          <p className="text-sm text-slate-400">{query || statusFilter !== 'all' ? 'No enquiries match this filter.' : 'No website enquiries yet.'}</p>
+        <div className="rounded-2xl border border-slate-300 bg-white py-16 text-center shadow-sm">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-500" /></div>
+          <p className="text-sm text-slate-600">{query || statusFilter !== 'all' ? 'No enquiries match this filter.' : 'No website enquiries yet.'}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

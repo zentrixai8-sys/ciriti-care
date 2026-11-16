@@ -45,7 +45,7 @@ export function DashboardToday({ activity, actionLabel, onOpen }: { activity: st
           </div>
           <div className="relative flex items-center gap-2 pr-[96px] sm:gap-3 sm:pr-[132px]">
             <div className="flex h-16 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15 sm:w-16">
-              <span className="text-2xl font-light leading-none">{today.getDate()}</span>
+              <span className="text-2xl font-semibold leading-none">{today.getDate()}</span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#f6d55c]">
                 {today.toLocaleDateString('en-IN', { month: 'short' })}
               </span>
@@ -53,7 +53,7 @@ export function DashboardToday({ activity, actionLabel, onOpen }: { activity: st
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f6d55c]">Today</p>
               <p className="truncate text-base">{today.toLocaleDateString('en-IN', { weekday: 'long' })}</p>
-              <p className="mt-0.5 truncate text-[10px] leading-4 text-white/60 sm:text-xs">
+              <p className="mt-0.5 truncate text-[10px] leading-4 text-white/85 sm:text-xs">
                 {activity}
               </p>
             </div>
@@ -64,19 +64,19 @@ export function DashboardToday({ activity, actionLabel, onOpen }: { activity: st
           >
             {actionLabel} <ChevronRight className="h-3.5 w-3.5" />
           </button>
-          <span className="pointer-events-none absolute bottom-2 right-3 text-[8px] font-semibold tracking-[0.12em] text-white/60">{machine.name}</span>
+          <span className="pointer-events-none absolute bottom-2 right-3 text-[8px] font-semibold tracking-[0.12em] text-white/85">{machine.name}</span>
         </motion.div>
   );
 }
 export function DashboardCatalog({ onOpen }: { onOpen: () => void }) {
   return (
 <section className="dashboard-catalog">
-          <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Equipment spotlight</h3><button onClick={onOpen} className="inline-flex items-center gap-1 text-[11px] text-slate-500">Catalog <ChevronRight className="h-3 w-3" /></button></div>
+          <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Equipment spotlight</h3><button onClick={onOpen} className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">Catalog <ChevronRight className="h-3 w-3" /></button></div>
           <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
             {DASHBOARD_MACHINES.map((product, index) => (
-              <button key={product.name} onClick={onOpen} className="w-[45%] min-w-[135px] max-w-[190px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/90 bg-white/80 p-2 text-left shadow-sm">
+              <button key={product.name} onClick={onOpen} className="w-[45%] min-w-[135px] max-w-[190px] shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-300 bg-slate-100 p-2 text-left shadow-sm">
                 <div className={`relative flex h-24 items-center justify-center rounded-xl ${index === 0 ? 'bg-sky-50' : index === 1 ? 'bg-amber-50' : 'bg-rose-50'}`}><img src={product.image} alt={product.name} loading="lazy" className="h-20 w-full object-contain drop-shadow-md" /></div>
-                <div className="px-1 pb-1 pt-2"><h4 className="text-xs font-semibold text-slate-900">{product.name}</h4><p className="mt-0.5 text-[10px] text-slate-500">ICU ventilator</p><span className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-700">View in catalog <ArrowUpRight className="h-3 w-3" /></span></div>
+                <div className="px-1 pb-1 pt-2"><h4 className="text-xs font-semibold text-slate-900">{product.name}</h4><p className="mt-0.5 text-[10px] font-medium text-slate-700">ICU ventilator</p><span className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-700">View in catalog <ArrowUpRight className="h-3 w-3" /></span></div>
               </button>
             ))}
           </div>

@@ -458,7 +458,7 @@ export default function PartsPage() {
               initial={{ scale: 0.9 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.9 }}
-              className="bg-white rounded-2xl p-8 max-w-sm shadow-2xl"
+              className="erp-form-theme bg-white rounded-2xl p-8 max-w-sm shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-xl font-bold text-slate-900 mb-2">Delete this part?</h3>
@@ -498,7 +498,7 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
         initial={{ scale: 0.9 }}
         animate={{ scale: 1 }}
         exit={{ scale: 0.9 }}
-        className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden"
+        className="erp-form-theme bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Image Section */}
@@ -515,7 +515,7 @@ function PartDetailModal({ part, onClose }: { part: Part; onClose: () => void })
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="erp-form-header p-6 space-y-6">
           <div>
             <h2 className="text-3xl font-light text-slate-900">{part.partName}</h2>
           </div>
@@ -600,10 +600,10 @@ function PartFormModal({
         initial={{ scale: 0.96, y: 16 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.96, y: 16 }}
-        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl"
+        className="erp-form-theme flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+        <div className="erp-form-header relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
           <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#f6d55c]/20 blur-3xl" />
           <div className="relative flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b] shadow-lg">
@@ -623,7 +623,7 @@ function PartFormModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit} className="erp-form-theme flex min-h-0 flex-1 flex-col">
           <div data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
             <div>
               <label className={lbl}>Part Name <span className="text-rose-500">*</span></label>

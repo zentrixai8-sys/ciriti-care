@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import {
-  Wallet, Loader2, Plus, Trash2, Printer, Save, RefreshCw, CalendarDays, FileText,
+  Wallet, Loader2, Plus, Trash2, Printer, Save, CalendarDays, FileText,
 } from 'lucide-react';
 import { erpApi, fmtMoney, type CompanySettings, type PayLine, type Payslip } from './erpApi';
 import { CustomSelect } from './CustomSelect';
@@ -336,7 +336,7 @@ export const SalarySlipPage: React.FC = () => {
               <p className="text-3xl font-bold tabular-nums text-[#1f1f1f]">{fmtMoney(net)}</p>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b] disabled:opacity-60">
+              <button onClick={save} disabled={saving} className="erp-form-primary inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b] disabled:opacity-60">
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save
               </button>
               <button onClick={print} className="inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-black">
@@ -352,7 +352,7 @@ export const SalarySlipPage: React.FC = () => {
         <div className={`${GLASS} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-slate-200/70 px-4 py-3">
             <h4 className="text-sm font-semibold text-slate-800">Recent slips</h4>
-            <button onClick={loadRecent} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className="h-3.5 w-3.5" /></button>
+
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">

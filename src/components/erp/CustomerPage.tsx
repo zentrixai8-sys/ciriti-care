@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Building2, Search, Plus, Eye, Pencil, Trash2, X, Loader2, Check, RefreshCw, Inbox,
+  Building2, Search, Plus, Eye, Pencil, Trash2, X, Loader2, Check, Inbox,
   MapPin, Phone, Mail, Users, CircleCheck, CircleSlash, Download, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { erpApi, fmtDate, notifyActivity, type Customer } from './erpApi';
@@ -39,14 +39,12 @@ const telHref = (mobile?: string) => toText(mobile).replace(/[^\d+]/g, '');
 const initials = (name?: string) =>
   (toText(name) || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-const StatTile: React.FC<{ label: string; value: string; icon: React.ComponentType<{ className?: string }>; accent?: boolean }> = ({ label, value, icon: Icon, accent }) => (
-  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}
-    className="rounded-2xl bg-white/80 p-3 sm:bg-white/60 sm:p-4 ring-1 ring-white/80 backdrop-blur-sm">
-    <span className={`mb-2 sm:mb-3 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
-      <Icon className="h-4 w-4" />
-    </span>
-    <p className="break-words text-base font-semibold sm:text-xl sm:font-light text-[#1f1f1f]">{value}</p>
-    <p className="mt-0.5 text-[11px] text-slate-500">{label}</p>
+const StatTile: React.FC<{ label: string; value: string; icon: React.ComponentType<{ className?: string }>; tone: string; description: string }> = ({ label, value, icon: Icon, tone, description }) => (
+  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} transition={{ duration: 0.3 }} className="customer-stat group relative overflow-hidden rounded-3xl border border-slate-300 bg-gradient-to-br from-white to-slate-100 px-4 py-3 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.18)] sm:px-5">
+    <div aria-hidden="true" className={`absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-gradient-to-r ${tone} opacity-70`} />
+    <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-gradient-to-br ${tone} opacity-[0.04]`} />
+    <div className="relative flex items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-700 sm:text-xs">{label}</p><p className="mt-1.5 break-all text-3xl font-semibold leading-none tracking-tight text-slate-950 tabular-nums sm:text-[34px]">{value}</p></div><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-md ring-1 ring-inset ring-white/20 sm:h-12 sm:w-12`}><Icon className="h-5 w-5" /></span></div>
+    <p className="relative mt-2 hidden border-t border-slate-300 pt-1.5 text-xs font-medium leading-4 text-slate-700 sm:block">{description}</p>
   </motion.div>
 );
 
@@ -59,8 +57,8 @@ const Modal: React.FC<{ title: string; subtitle?: string; onClose: () => void; w
         <motion.div
           initial={still ? false : { opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.97 }}
           transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-          className={`flex max-h-[92vh] w-full ${wide ? 'max-w-2xl' : 'max-w-md'} flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl`}>
-          <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+          className={`erp-form-theme flex max-h-[92vh] w-full ${wide ? 'max-w-2xl' : 'max-w-md'} flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl`}>
+          <div className="erp-form-header relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
             <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#f6d55c]/20 blur-3xl" />
             <div className="relative flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b] shadow-lg">
@@ -135,7 +133,7 @@ const CustomerFormModal: React.FC<{ initial?: Customer | null; onClose: () => vo
           <button onClick={onClose} disabled={saving}
             className="rounded-xl bg-white/60 px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 transition-all hover:bg-white disabled:opacity-50">Cancel</button>
           <button onClick={save} disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 transition-all hover:bg-black disabled:opacity-50">
+            className="erp-form-primary inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 transition-all hover:bg-black disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? 'Saving…' : initial ? 'Update' : 'Add customer'}
           </button>
@@ -325,13 +323,13 @@ export const CustomerPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-y-4">
+    <div className="customer-directory min-w-0 space-y-3 pb-24 sm:space-y-5 sm:pb-0">
+      <div className="customer-directory-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="shrink-0 rounded-lg bg-white/60 p-2 ring-1 ring-white/80"><Building2 className="h-6 w-6 text-[#2b2b2b]" /></div>
           <div className="min-w-0">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#1f1f1f] sm:text-3xl lg:text-4xl">Customers</h1>
-            <p className="mt-1 text-sm text-slate-500">{stats.total.toLocaleString('en-IN')} records in the directory</p>
+            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">Customer directory</h1>
+            <p className="mt-1 text-xs font-medium text-slate-600">{stats.total.toLocaleString('en-IN')} records in the directory</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -339,57 +337,55 @@ export const CustomerPage: React.FC = () => {
             className="rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]">
             <Download className="h-5 w-5" />
           </button>
-          <button onClick={load} title="Refresh"
-            aria-label="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           <button onClick={() => setAdding(true)}
             className="flex shrink-0 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 py-2.5 font-medium text-white transition hover:bg-black sm:px-5">
-            <Plus className="h-5 w-5 shrink-0" /><span className="whitespace-nowrap">Add Customer</span>
+            <Plus className="h-5 w-5 shrink-0" /><span className="whitespace-nowrap sm:hidden">Add customer</span><span className="hidden whitespace-nowrap sm:inline">Add Customer</span>
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <StatTile label="Total customers" value={stats.total.toLocaleString('en-IN')} icon={Users} />
-        <StatTile label="Active" value={stats.active.toLocaleString('en-IN')} icon={CircleCheck} accent />
-        <StatTile label="Inactive" value={stats.inactive.toLocaleString('en-IN')} icon={CircleSlash} />
+      <div className="customer-directory-stats grid grid-cols-3 gap-2 sm:gap-4">
+        <StatTile label="Total customers" value={stats.total.toLocaleString('en-IN')} icon={Users} tone="from-[#2b2b2b] to-black" description="All customers in your directory" />
+        <StatTile label="Active" value={stats.active.toLocaleString('en-IN')} icon={CircleCheck} tone="from-emerald-500 to-green-600" description="Currently active customers" />
+        <StatTile label="Inactive" value={stats.inactive.toLocaleString('en-IN')} icon={CircleSlash} tone="from-slate-600 to-slate-800" description="Customers marked inactive" />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-md">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, city, mobile or email…"
-            className="w-full rounded-xl bg-white/60 py-2.5 pl-10 pr-3 text-sm text-slate-700 ring-1 ring-white/80 backdrop-blur-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
+            className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2.5 pl-10 pr-3 text-sm font-medium text-slate-900 shadow-sm placeholder:text-slate-600 outline-none transition-all focus:border-amber-600 focus:ring-2 focus:ring-amber-100" />
         </div>
         <CustomSelect value={city} onChange={setCity} className="min-w-0 flex-1 sm:w-44 sm:flex-none sm:shrink-0"
           options={[{ value: 'all', label: 'All cities' }, ...cities.map((c) => ({ value: c, label: c }))]} />
-        <CustomSelect value={status} onChange={setStatus} className="min-w-0 flex-1 sm:w-36 sm:flex-none sm:shrink-0"
-          options={[{ value: 'all', label: 'All status' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+        <div role="group" aria-label="Customer status filter" className="flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white p-1 shadow-sm">{[{ value: 'all', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }].map(option => <button type="button" key={option.value} aria-pressed={status === option.value} onClick={() => setStatus(option.value)} className={`min-h-8 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-amber-500 ${status === option.value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{option.label}</button>)}</div>
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-8 text-center text-sm text-red-600">{error}</div>}
 
       {!error && (
-        <div className="overflow-hidden rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm">
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="erp-mobile-table w-full min-w-[900px] text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/40">
+                <tr className="border-b border-slate-300 bg-slate-100">
                   {['Customer', 'Contact', 'City', 'District', 'Pincode', 'Status', ''].map((h, i) => (
-                    <th key={h || i} className="px-4 py-3 text-left text-xs font-semibold text-slate-600">{h}</th>
+                    <th key={h || i} className="px-4 py-3 text-left text-xs font-bold text-slate-800">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
+                  <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-600"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-400">
+                  <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-600">
                     <Inbox className="mx-auto mb-2 h-7 w-7" />
                     <p className="text-sm">No customers match your filters</p>
                   </td></tr>
                 ) : rows.map((c) => (
                   <motion.tr key={c._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    className="border-b border-slate-100 transition hover:bg-slate-50/40">
+                    className="border-b border-slate-200 bg-white transition even:bg-slate-50/70 hover:bg-amber-50">
                     <td data-label="Customer" className="px-4 py-3"><div className="erp-mobile-value">
                       <button onClick={() => setViewing(c)} title="View details"
                         className="group flex w-full items-center gap-3 text-left">
@@ -397,44 +393,44 @@ export const CustomerPage: React.FC = () => {
                           {initials(c.name)}
                         </span>
                         <span className="min-w-0">
-                          <span className="block max-w-[260px] truncate font-medium text-slate-800 underline-offset-2 group-hover:text-[#2b2b2b] group-hover:underline" title={c.name}>
+                          <span className="block max-w-[260px] truncate font-semibold text-slate-950 underline-offset-2 group-hover:text-[#2b2b2b] group-hover:underline" title={c.name}>
                             {c.name}
                           </span>
-                          {c.contactPerson && <span className="block truncate text-[11px] text-slate-400">{c.contactPerson}</span>}
+                          {c.contactPerson && <span className="block truncate text-xs font-medium text-slate-700">{c.contactPerson}</span>}
                         </span>
                       </button>
                     </div></td>
                     <td data-label="Contact" className="px-4 py-3"><div className="erp-mobile-value">
                       {c.mobile && (
                         <a href={`tel:${telHref(c.mobile)}`} title={`Call ${c.mobile}`}
-                          className="flex items-center gap-1 text-slate-600 underline-offset-2 transition-colors hover:text-[#2b2b2b] hover:underline">
-                          <Phone className="h-3 w-3 text-slate-400" />{c.mobile}
+                          className="flex items-center gap-1 font-medium text-slate-800 underline-offset-2 transition-colors hover:text-[#2b2b2b] hover:underline">
+                          <Phone className="h-3 w-3 text-slate-600" />{c.mobile}
                         </a>
                       )}
                       {c.email && (
                         <a href={`mailto:${c.email}`} title={`Email ${c.email}`}
-                          className="block max-w-[180px] truncate text-[11px] text-slate-400 underline-offset-2 transition-colors hover:text-[#2b2b2b] hover:underline">
+                          className="block max-w-[180px] truncate text-xs font-medium text-slate-700 underline-offset-2 transition-colors hover:text-[#2b2b2b] hover:underline">
                           {c.email}
                         </a>
                       )}
-                      {!c.mobile && !c.email && <span className="text-slate-300">—</span>}
+                      {!c.mobile && !c.email && <span className="text-slate-600">—</span>}
                     </div></td>
-                    <td data-label="City" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{c.city || <span className="text-slate-300">—</span>}</div></td>
-                    <td data-label="District" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{c.district || <span className="text-slate-300">—</span>}</div></td>
-                    <td data-label="Pincode" className="px-4 py-3 font-mono text-xs text-slate-500"><div className="erp-mobile-value">{c.pincode || <span className="text-slate-300">—</span>}</div></td>
+                    <td data-label="City" className="px-4 py-3 font-medium text-slate-800"><div className="erp-mobile-value">{c.city || <span className="text-slate-600">—</span>}</div></td>
+                    <td data-label="District" className="px-4 py-3 font-medium text-slate-800"><div className="erp-mobile-value">{c.district || <span className="text-slate-600">—</span>}</div></td>
+                    <td data-label="Pincode" className="px-4 py-3 font-mono text-sm font-medium text-slate-800"><div className="erp-mobile-value">{c.pincode || <span className="text-slate-600">—</span>}</div></td>
                     <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${c.status === 'inactive' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-700'}`}>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${c.status === 'inactive' ? 'border border-slate-400 bg-slate-200 text-slate-800' : 'border border-emerald-400 bg-emerald-100 text-emerald-900'}`}>
                         {c.status || 'active'}
                       </span>
                     </div></td>
                     <td data-label="Actions" className="px-4 py-3"><div className="erp-mobile-value">
                       <div className="flex items-center justify-end gap-1.5">
                         <button onClick={() => setViewing(c)} title="View"
-                          className="rounded-lg bg-white/70 p-1.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]"><Eye className="h-4 w-4" /></button>
+                          className="rounded-lg border border-slate-400 bg-slate-100 p-2 text-slate-800 transition-colors hover:text-[#2b2b2b]"><Eye className="h-4 w-4" /></button>
                         <button onClick={() => setEditing(c)} title="Edit"
-                          className="rounded-lg bg-white/70 p-1.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]"><Pencil className="h-4 w-4" /></button>
+                          className="rounded-lg border border-slate-400 bg-slate-100 p-2 text-slate-800 transition-colors hover:text-[#2b2b2b]"><Pencil className="h-4 w-4" /></button>
                         <button onClick={() => setRemoving(c)} title="Remove"
-                          className="rounded-lg bg-white/70 p-1.5 text-rose-500 ring-1 ring-white/80 transition-colors hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
+                          className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-rose-700 transition-colors hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </div></td>
                   </motion.tr>
@@ -444,8 +440,8 @@ export const CustomerPage: React.FC = () => {
           </div>
 
           {pages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-              <span className="text-xs text-slate-500">Page {page} of {pages}</span>
+            <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3">
+              <span className="text-xs text-slate-600">Page {page} of {pages}</span>
               <div className="flex items-center gap-2">
                 <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1 || loading}
                   className="inline-flex items-center gap-1 rounded-lg bg-white/70 px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b] disabled:opacity-40">

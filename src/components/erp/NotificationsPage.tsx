@@ -1,7 +1,8 @@
+import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bell, RefreshCw, Loader2, Check, X, CheckCheck, Plus, CalendarCheck, ListChecks,
+  Bell, Loader2, Check, X, CheckCheck, Plus, CalendarCheck, ListChecks,
   CalendarRange, Navigation, MessageSquare, Pencil, Trash2,
 } from 'lucide-react';
 import { erpApi, fmtDate, type Notice, type EmployeeOption } from './erpApi';
@@ -107,7 +108,7 @@ export const NotificationsPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button onClick={() => setComposeOpen((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full bg-[#2b2b2b] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-black"><Plus className="h-4 w-4" /> New task</button>
           <button onClick={markAll} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 shadow-sm ring-1 ring-black/5 transition hover:text-[#2b2b2b]"><CheckCheck className="h-4 w-4" /> Mark read</button>
-          <button onClick={load} aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
         </div>
       </div>
 
@@ -116,10 +117,10 @@ export const NotificationsPage: React.FC = () => {
         {composeOpen && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className={`${GLASS} grid grid-cols-1 gap-3 p-4 sm:grid-cols-4`}>
-              <select value={taskEmp} onChange={(e) => setTaskEmp(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b]">
+              <SearchableSelect value={taskEmp} onChange={(e) => setTaskEmp(e)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b]">
                 <option value="">Everyone</option>
                 {employees.map((e) => <option key={e._id} value={e._id}>{e.name}</option>)}
-              </select>
+              </SearchableSelect>
               <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b] sm:col-span-2" />
               <button onClick={postTask} disabled={posting || !taskTitle.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2b2b2b] px-4 py-2.5 text-sm font-bold text-white shadow transition hover:bg-black disabled:opacity-50">{posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Assign</button>
               <input value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Note (optional)" className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-[#2b2b2b] sm:col-span-4" />

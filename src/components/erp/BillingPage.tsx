@@ -1,9 +1,10 @@
+import { DirectoryStat as StatTile } from './DirectoryStat';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Receipt, Search, Plus, Eye, Pencil, Trash2, X, Loader2, Check, Printer, Settings2, FileSpreadsheet,
-  Wallet, TrendingUp, CircleAlert, Package, RefreshCw, Inbox,
+  Wallet, TrendingUp, CircleAlert, Package, Inbox,
 } from 'lucide-react';
 import {
   erpApi, fmtMoney, fmtDate,
@@ -30,19 +31,6 @@ const StatusChip: React.FC<{ s?: BillPaymentStatus }> = ({ s = 'unpaid' }) => (
   <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${STATUS_STYLE[s]}`}>{s}</span>
 );
 
-const StatTile: React.FC<{ label: string; value: string; icon: React.ComponentType<{ className?: string }>; accent?: boolean }> = ({ label, value, icon: Icon, accent }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}
-    className="rounded-2xl bg-white/80 p-3 sm:bg-white/60 sm:p-4 ring-1 ring-white/80 backdrop-blur-sm"
-  >
-    <span className={`mb-2 sm:mb-3 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-xl ${accent ? 'bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b]' : 'bg-[#2b2b2b] text-white'}`}>
-      <Icon className="h-4 w-4" />
-    </span>
-    <p className="break-words text-base font-semibold sm:text-xl sm:font-light text-[#1f1f1f]">{value}</p>
-    <p className="mt-0.5 text-[11px] text-slate-500">{label}</p>
-  </motion.div>
-);
-
 // Portalled to <body>: the ERP renders pages inside `relative z-[1]`, which opens a
 // stacking context the modal's own z-index cannot escape — the sticky topbar (z-20)
 // would otherwise paint over the modal and swallow clicks on its close button.
@@ -55,8 +43,8 @@ const Shell: React.FC<{ title: string; subtitle?: string; onClose: () => void; w
         <motion.div
           initial={still ? false : { opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.97 }}
           transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()}
-          className={`flex max-h-[92vh] w-full ${wide ? 'max-w-5xl' : 'max-w-lg'} flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl`}>
-          <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
+          className={`erp-form-theme flex max-h-[92vh] w-full ${wide ? 'max-w-5xl' : 'max-w-lg'} flex-col overflow-hidden rounded-3xl bg-[#faf8f3] shadow-2xl`}>
+          <div className="erp-form-header relative shrink-0 overflow-hidden bg-gradient-to-br from-[#2b2b2b] to-black px-6 py-5 text-white">
             <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#f6d55c]/20 blur-3xl" />
             <div className="relative flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f6d55c] to-[#ffc700] text-[#2b2b2b] shadow-lg">
@@ -200,7 +188,7 @@ const BillFormModal: React.FC<{ company: CompanySettings | null; initial?: Billi
           <button onClick={onClose} disabled={saving}
             className="rounded-xl bg-white/60 px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 transition-all hover:bg-white disabled:opacity-50">Cancel</button>
           <button onClick={save} disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 transition-all hover:bg-black disabled:opacity-50">
+            className="erp-form-primary inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/20 transition-all hover:bg-black disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? 'Saving…' : initial ? 'Update invoice' : 'Create invoice'}
           </button>
@@ -398,7 +386,7 @@ const SettingsModal: React.FC<{ settings: CompanySettings; onClose: () => void; 
       footer={
         <>
           <button onClick={onClose} disabled={saving} className="rounded-xl bg-white/60 px-5 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 hover:bg-white disabled:opacity-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-black disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="erp-form-primary inline-flex items-center gap-2 rounded-xl bg-[#2b2b2b] px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-black disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Save
           </button>
         </>
@@ -592,8 +580,8 @@ export const BillingPage: React.FC = () => {
         <div className="flex min-w-0 items-center gap-3">
           <div className="shrink-0 rounded-lg bg-white/60 p-2 ring-1 ring-white/80"><Receipt className="h-6 w-6 text-[#2b2b2b]" /></div>
           <div className="min-w-0">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#1f1f1f] sm:text-3xl lg:text-4xl">Billing</h1>
-            <p className="mt-1 text-sm text-slate-500">{stats.total} tax invoice{stats.total === 1 ? '' : 's'}</p>
+            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">Invoice directory</h1>
+            <p className="mt-1 text-xs font-medium text-slate-600">{stats.total} tax invoice{stats.total === 1 ? '' : 's'}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -605,7 +593,7 @@ export const BillingPage: React.FC = () => {
             className="rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-emerald-700 disabled:opacity-40">
             {exporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileSpreadsheet className="h-5 w-5" />}
           </button>
-          <button onClick={load} title="Refresh" aria-label="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           <button onClick={() => setAdding(true)}
             className="flex shrink-0 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 py-2.5 font-medium text-white transition hover:bg-black sm:px-5">
             <Plus className="h-5 w-5 shrink-0" /><span className="whitespace-nowrap">New Invoice</span>
@@ -613,62 +601,61 @@ export const BillingPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Invoices" value={String(stats.total)} icon={Receipt} />
-        <StatTile label="Billed value" value={fmtMoney(stats.totalValue)} icon={TrendingUp} />
-        <StatTile label="Received" value={fmtMoney(stats.paidValue)} icon={Wallet} accent />
-        <StatTile label="Outstanding" value={fmtMoney(stats.dueValue)} icon={CircleAlert} />
+      <div className="erp-summary-grid grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Invoices" value={String(stats.total)} icon={Receipt} description="All invoices in your directory" />
+        <StatTile label="Billed value" value={fmtMoney(stats.totalValue)} icon={TrendingUp} tone="from-slate-600 to-slate-800" description="Total invoiced amount" />
+        <StatTile label="Received" value={fmtMoney(stats.paidValue)} icon={Wallet} tone="from-emerald-500 to-green-600" description="Payments received" />
+        <StatTile label="Outstanding" value={fmtMoney(stats.dueValue)} icon={CircleAlert} tone="from-amber-600 to-amber-700" description="Balance awaiting payment" />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-sm">
+        <div className="relative min-w-0 basis-full sm:min-w-[200px] sm:flex-1 sm:basis-auto sm:max-w-md">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search invoice no, buyer or product…"
-            className="w-full rounded-xl bg-white/60 py-2.5 pl-10 pr-3 text-sm text-slate-700 ring-1 ring-white/80 backdrop-blur-sm outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
+            className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2.5 pl-10 pr-3 text-sm font-medium text-slate-900 shadow-sm placeholder:text-slate-600 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-100" />
         </div>
-        <CustomSelect value={status} onChange={setStatus} className="min-w-0 flex-1 sm:w-40 sm:flex-none sm:shrink-0"
-          options={[{ value: 'all', label: 'All status' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partial' }, { value: 'unpaid', label: 'Unpaid' }]} />
+        <div role="group" aria-label="Invoice payment status" className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-300 bg-white p-1 shadow-sm">{[{ value: 'all', label: 'All' }, { value: 'paid', label: 'Paid' }, { value: 'partial', label: 'Partial' }, { value: 'unpaid', label: 'Unpaid' }].map(option => <button type="button" key={option.value} aria-pressed={status === option.value} onClick={() => setStatus(option.value)} className={`min-h-8 rounded-lg px-3 text-xs font-semibold ${status === option.value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{option.label}</button>)}</div>
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-8 text-center text-sm text-red-600">{error}</div>}
 
       {!error && (
-        <div className="overflow-hidden rounded-2xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm">
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="erp-mobile-table w-full min-w-[920px] text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/40">
+                <tr className="border-b border-slate-200 bg-slate-100">
                   {['Inv No', 'Date', 'Buyer', 'Items', 'Taxable', 'Tax', 'Total', 'Balance', 'Status', ''].map((h, i) => (
-                    <th key={h || i} className={`px-4 py-3 text-xs font-semibold text-slate-600 ${i >= 4 && i <= 7 ? 'text-right' : 'text-left'}`}>{h}</th>
+                    <th key={h || i} className={`px-4 py-3 text-xs font-bold text-slate-800 ${i >= 4 && i <= 7 ? 'text-right' : 'text-left'}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-400"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
+                  <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-600"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={10} className="px-4 py-14 text-center text-slate-400">
+                  <tr><td colSpan={10} className="px-4 py-14 text-center text-slate-600">
                     <Inbox className="mx-auto mb-2 h-7 w-7" />
                     <p className="text-sm">{query || status !== 'all' ? 'No invoices match your filters' : 'No invoices yet — create your first one'}</p>
                   </td></tr>
                 ) : rows.map((b) => {
                   const names = (b.items || []).map((i) => i.description).filter(Boolean).join(', ');
                   return (
-                    <motion.tr key={b._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-100 transition hover:bg-slate-50/40">
+                    <motion.tr key={b._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-slate-200 transition hover:bg-slate-50/40">
                       <td data-label="Invoice" className="px-4 py-3 font-mono text-xs font-bold text-slate-700"><div className="erp-mobile-value">{b.invoiceNo}</div></td>
                       <td data-label="Date" className="px-4 py-3 font-bold text-slate-800"><div className="erp-mobile-value">{fmtDate(b.invoiceDate)}</div></td>
                       <td data-label="Buyer" className="px-4 py-3"><div className="erp-mobile-value">
                         <span className="block font-medium text-slate-800">{b.buyer?.name}</span>
-                        {b.buyer?.stateName && <span className="block text-[11px] text-slate-400">{b.buyer.stateName}</span>}
+                        {b.buyer?.stateName && <span className="block text-[11px] text-slate-600">{b.buyer.stateName}</span>}
                       </div></td>
                       <td data-label="Items" className="max-w-[240px] px-4 py-3"><div className="erp-mobile-value">
                         <span className="block truncate text-slate-600" title={names}>{names || '—'}</span>
-                        <span className="text-[11px] text-slate-400">{b.items?.length || 0} item{b.items?.length === 1 ? '' : 's'}</span>
+                        <span className="text-[11px] text-slate-600">{b.items?.length || 0} item{b.items?.length === 1 ? '' : 's'}</span>
                       </div></td>
                       <td data-label="Taxable" className="px-4 py-3 text-right font-bold text-slate-800"><div className="erp-mobile-value">{fmtMoney(b.tax?.taxableValue)}</div></td>
-                      <td data-label="Tax" className="px-4 py-3 text-right text-slate-500"><div className="erp-mobile-value">
+                      <td data-label="Tax" className="px-4 py-3 text-right text-slate-700"><div className="erp-mobile-value">
                         <span className="font-bold text-slate-800">{fmtMoney(b.tax?.totalTax)}</span>
-                        <span className="block text-[10px] text-slate-400">{b.tax?.interState ? 'IGST' : 'CGST+SGST'}</span>
+                        <span className="block text-[10px] text-slate-600">{b.tax?.interState ? 'IGST' : 'CGST+SGST'}</span>
                       </div></td>
                       <td data-label="Total" className="px-4 py-3 text-right font-bold text-slate-900"><div className="erp-mobile-value">{fmtMoney(b.tax?.grandTotal)}</div></td>
                       <td data-label="Balance" className="px-4 py-3 text-right font-bold text-rose-600"><div className="erp-mobile-value">{fmtMoney(b.payment?.balance)}</div></td>

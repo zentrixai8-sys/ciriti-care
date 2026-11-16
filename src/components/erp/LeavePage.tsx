@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Plus, X, Check, Loader2, CalendarDays, RefreshCw, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter, Pencil, Trash2 } from 'lucide-react';
+import { Plus, X, Check, Loader2, CalendarDays, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter, Pencil, Trash2 } from 'lucide-react';
 import { erpApi, fmtDate, manageLeave, type ErpUser, type EmployeeOption } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 
@@ -16,9 +16,9 @@ interface Leave {
 
 const StatusChip: React.FC<{ s?: string }> = ({ s }) => {
   const v = (s || 'pending').toLowerCase();
-  const cls = v === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-    : v === 'rejected' ? 'bg-red-50 text-red-600 border-red-200'
-      : 'bg-amber-50 text-amber-700 border-amber-200';
+  const cls = v === 'approved' ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
+    : v === 'rejected' ? 'bg-red-100 text-red-800 border-red-400'
+      : 'bg-amber-100 text-amber-900 border-amber-400';
   return <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold capitalize ${cls}`}><span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{v}</span>;
 };
 
@@ -62,8 +62,8 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; initial?: Leave; to
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
       className="fixed inset-0 z-[85] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <motion.div initial={still ? false : { opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }}
-        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 p-5">
+        transition={{ duration: 0.25, ease: EASE }} onClick={(e) => e.stopPropagation()} className="erp-form-theme max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl">
+        <div className="erp-form-header flex items-center justify-between border-b border-slate-100 p-5">
           <h3 className="text-lg font-bold text-slate-900">{initial ? (admin ? 'Edit leave application' : 'Request leave changes') : 'Apply for leave'}</h3>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
@@ -110,7 +110,7 @@ const ApplyModal: React.FC<{ empId: string; admin?: boolean; initial?: Leave; to
         </div>
         <div className="flex gap-3 border-t border-slate-100 p-4">
           <button onClick={() => !saving && onClose()} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 hover:bg-cyan-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="erp-form-primary flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-cyan-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-600/25 hover:bg-cyan-800 disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {initial ? (admin ? 'Save changes' : 'Send for approval') : 'Apply'}
           </button>
         </div>
@@ -214,15 +214,15 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
               <button onClick={() => setView('table')} title="Table view" className={`rounded-lg p-1.5 transition-colors ${view === 'table' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><ListIcon className="h-4 w-4" /></button>
             </div>
           )}
-          <button onClick={load} aria-label="Refresh leaves" title="Refresh" className="erp-refresh-icon text-slate-500"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+
           {(
-            <button onClick={() => setApplying(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-cyan-600 sm:flex-none px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500"><Plus className="h-4 w-4" /> Apply Leave</button>
+            <button onClick={() => setApplying(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-cyan-700 sm:flex-none px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-cyan-600/25 transition-colors hover:bg-cyan-500"><Plus className="h-4 w-4" /> Apply Leave</button>
           )}
         </div>
       </div>
 
-      {!admin && <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-white/80 bg-white/75 p-1.5 shadow-sm" role="group" aria-label="Filter leave status">
-        {['all', 'pending', 'approved', 'rejected'].map((status) => <button key={status} aria-pressed={fStatus === status} onClick={() => setFStatus(status)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors ${fStatus === status ? 'bg-[#243d4b] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'}`}><span className="text-base font-bold tabular-nums">{loading ? '?' : rows.filter((leave) => status === 'all' || (leave.status || 'pending').toLowerCase() === status).length}</span><span className="text-[10px] capitalize">{status === 'all' ? 'All requests' : status}</span></button>)}
+      {!admin && <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-300 bg-slate-100 p-1.5 shadow-sm" role="group" aria-label="Filter leave status">
+        {['all', 'pending', 'approved', 'rejected'].map((status) => <button key={status} aria-pressed={fStatus === status} onClick={() => setFStatus(status)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors ${fStatus === status ? 'bg-[#243d4b] text-white shadow-sm' : 'text-slate-800 hover:bg-slate-200'}`}><span className="text-base font-bold tabular-nums">{loading ? '?' : rows.filter((leave) => status === 'all' || (leave.status || 'pending').toLowerCase() === status).length}</span><span className="text-[10px] font-semibold capitalize">{status === 'all' ? 'All requests' : status}</span></button>)}
       </div>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
 
@@ -255,27 +255,27 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">{rows.length === 0 ? 'No leave applications yet.' : 'No leaves match the filters.'}</p></div>
       ) : !admin ? (
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1"><h3 className="text-xs font-semibold text-slate-600">Leave history</h3><span className="text-[10px] text-slate-400">{shown.length} requests</span></div>
+          <div className="flex items-center justify-between px-1"><h3 className="text-xs font-bold text-slate-800">Leave history</h3><span className="text-[11px] font-medium text-slate-600">{shown.length} requests</span></div>
           {shown.map((leave, index) => {
             const date = new Date(leave.fromDate || '');
             const validDate = !isNaN(date.getTime());
             const shortDate = (value?: string) => value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '?';
-            return <motion.article key={leave._id || index} initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+            return <motion.article key={leave._id || index} initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-2xl border border-slate-300 bg-white p-3 shadow-sm">
               <div className="flex items-start gap-3">
-                <div className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-slate-50 py-2 ring-1 ring-slate-100"><span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{validDate ? date.toLocaleDateString('en-IN', { month: 'short' }) : 'Leave'}</span><span className="text-xl font-bold leading-7 text-slate-800">{validDate ? date.getDate() : '?'}</span></div>
+                <div className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-slate-200 py-2 ring-1 ring-slate-300"><span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">{validDate ? date.toLocaleDateString('en-IN', { month: 'short' }) : 'Leave'}</span><span className="text-xl font-bold leading-7 text-slate-800">{validDate ? date.getDate() : '?'}</span></div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5"><h4 className="text-sm font-semibold text-slate-800">{leave.type || 'Leave'} leave</h4><StatusChip s={leave.status} /></div>
-                  <p className="mt-1.5 text-xs font-medium text-slate-600">{shortDate(leave.fromDate)}{!leave.halfDay && leave.toDate?.slice(0, 10) !== leave.fromDate?.slice(0, 10) ? ` ? ${shortDate(leave.toDate)}` : ''}<span className="mx-1.5 text-slate-300">?</span>{daysOf(leave)} {daysOf(leave) === 1 ? 'day' : 'days'}</p>
-                  {leave.halfDay && <p className="mt-1 text-[10px] text-violet-600">Half day ? {leave.session || 'First Half'}</p>}
-                  {leave.reason && <p className="mt-2 break-words text-xs leading-5 text-slate-500">{leave.reason}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5"><h4 className="text-sm font-bold text-slate-900">{leave.type || 'Leave'} leave</h4><StatusChip s={leave.status} /></div>
+                  <p className="mt-1.5 text-xs font-semibold text-slate-800">{shortDate(leave.fromDate)}{!leave.halfDay && leave.toDate?.slice(0, 10) !== leave.fromDate?.slice(0, 10) ? ` to ${shortDate(leave.toDate)}` : ''}<span className="mx-1.5 text-slate-600">|</span>{daysOf(leave)} {daysOf(leave) === 1 ? 'day' : 'days'}</p>
+                  {leave.halfDay && <p className="mt-1 text-[10px] text-violet-600">Half day | {leave.session || 'First Half'}</p>}
+                  {leave.reason && <p className="mt-2 break-words text-xs font-medium leading-5 text-slate-700">{leave.reason}</p>}
                 </div>
               </div>
               {leave.changeRequest && <p className={`mt-2 rounded-lg px-2 py-1.5 text-[10px] ${leave.changeRequest.status === 'pending' ? 'bg-amber-50 text-amber-800' : leave.changeRequest.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{leave.changeRequest.action === 'edit' ? 'Edit' : 'Delete'} request {leave.changeRequest.status === 'pending' ? 'awaiting admin approval' : leave.changeRequest.status}</p>}
-              <div className="mt-2 flex items-center justify-end gap-2 border-t border-slate-100 pt-2">
-                <button onClick={() => setEditing(leave)} disabled={leave.changeRequest?.status === 'pending'} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-600 disabled:opacity-40"><Pencil className="h-3.5 w-3.5" />Edit</button>
-                <button onClick={() => { setError(''); setDeleting(leave); }} disabled={leave.changeRequest?.status === 'pending'} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-3 text-[11px] font-semibold text-red-600 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" />Delete</button>
+              <div className="mt-2 flex items-center justify-end gap-2 border-t border-slate-200 pt-2">
+                <button onClick={() => setEditing(leave)} disabled={leave.changeRequest?.status === 'pending'} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-400 bg-slate-100 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-40"><Pencil className="h-3.5 w-3.5" />Edit</button>
+                <button onClick={() => { setError(''); setDeleting(leave); }} disabled={leave.changeRequest?.status === 'pending'} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-300 bg-red-100 px-3 text-xs font-semibold text-red-800 hover:bg-red-200 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" />Delete</button>
               </div>
-              <p className="mt-2.5 border-t border-slate-100 pt-2 text-[10px] text-slate-400"><CalendarDays className="mr-1 inline h-3 w-3" />Applied {fmtDate(leave.createdAt)}<span className="float-right">{validDate ? date.getFullYear() : ''}</span></p>
+              <p className="mt-2.5 border-t border-slate-200 pt-2 text-[11px] font-medium text-slate-600"><CalendarDays className="mr-1 inline h-3 w-3" />Applied {fmtDate(leave.createdAt)}<span className="float-right">{validDate ? date.getFullYear() : ''}</span></p>
             </motion.article>;
           })}
         </div>
@@ -354,7 +354,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
         {editing && <ApplyModal key={editing._id} empId={empId} admin={admin} initial={editing} token={user.pushToken} onClose={() => setEditing(null)} onApplied={() => { setEditing(null); load(); }} />}
         {deleting && (
           <div onClick={() => !busyId && setDeleting(null)} className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div role="dialog" aria-modal="true" aria-label={admin ? "Delete leave application" : "Request leave deletion"} onClick={(event) => event.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-white/80 bg-white p-5 shadow-2xl">
+            <div role="dialog" aria-modal="true" aria-label={admin ? "Delete leave application" : "Request leave deletion"} onClick={(event) => event.stopPropagation()} className="erp-form-theme w-full max-w-sm rounded-2xl border border-white/80 bg-white p-5 shadow-2xl">
               <h3 className="text-base font-semibold text-slate-900">{admin ? 'Delete leave application?' : 'Request leave deletion?'}</h3>
               <p className="mt-2 text-sm leading-6 text-slate-500">{fmtDate(deleting.fromDate)}. {admin ? 'This action cannot be undone.' : 'A delete request will be sent to admin. Your leave stays unchanged until approved.'}</p>
               {error && <p role="alert" className="mt-3 text-xs text-red-600">{error}</p>}

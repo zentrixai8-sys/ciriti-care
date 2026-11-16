@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Search, RefreshCw, Inbox } from 'lucide-react';
+import { Search, Inbox } from 'lucide-react';
 import { get } from './erpApi';
 
 export interface Column {
@@ -64,13 +64,7 @@ export const DataTable: React.FC<DataTableProps> = ({
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
           {filtered.length} of {rows.length}
         </span>
-        {onRefresh && (
-          <motion.button
-            whileTap={still ? undefined : { scale: 0.95 }}
-            onClick={onRefresh}
-            aria-label="Refresh" title="Refresh" className="erp-refresh-icon text-slate-500 ml-auto"
-          ><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></motion.button>
-        )}
+
       </div>
       )}
 
@@ -92,11 +86,11 @@ export const DataTable: React.FC<DataTableProps> = ({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+            <tr className="border-b border-slate-300 bg-slate-100 text-xs uppercase tracking-wider text-slate-700">
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className={`whitespace-nowrap px-4 py-3.5 font-semibold ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''}`}
+                  className={`whitespace-nowrap px-4 py-3.5 font-bold ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''}`}
                 >
                   {c.label}
                 </th>
@@ -107,7 +101,7 @@ export const DataTable: React.FC<DataTableProps> = ({
             {loading ? (
               // Shimmer skeleton rows
               Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-slate-50">
+                <tr key={i} className="border-b border-slate-200">
                   {columns.map((c) => (
                     <td key={c.key} className="px-4 py-4">
                       <div className="h-3.5 w-full max-w-[120px] animate-pulse rounded bg-slate-200/70" />
@@ -137,14 +131,14 @@ export const DataTable: React.FC<DataTableProps> = ({
                   initial={still ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: Math.min(i * 0.025, 0.4), ease: [0.2, 0.8, 0.25, 1] }}
-                  className="group border-b border-slate-50 transition-colors last:border-0 hover:bg-cyan-50/50"
+                  className="group border-b border-slate-200 transition-colors last:border-0 hover:bg-cyan-50/50"
                 >
                   {columns.map((c) => {
                     const raw = get(row, c.key);
                     return (
                       <td
                         key={c.key}
-                        className={`px-4 py-3.5 align-middle text-slate-700 ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''} ${c.mono ? 'font-mono text-xs' : ''}`}
+                        className={`px-4 py-3.5 align-middle font-medium text-slate-800 ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''} ${c.mono ? 'font-mono text-xs' : ''}`}
                       >
                         {c.render ? c.render(raw, row) : raw != null && raw !== '' ? String(raw) : <span className="text-slate-300">—</span>}
                       </td>

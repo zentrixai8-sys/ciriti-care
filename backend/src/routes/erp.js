@@ -1,3 +1,4 @@
+import clientVisitHistoryRoutes from './clientVisitHistory.js';
 import expenseRoutes from './expenses.js';
 import { buildEmployeeOrder, targetActualPipeline } from '../salesOrders.js';
 import { isEmployee, leaveChanges, resolveLeaveChange, leaveDecisionNotice } from '../leaveChanges.js';
@@ -66,6 +67,7 @@ router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
 router.use('/expenses', expenseRoutes);
+router.use('/visits', clientVisitHistoryRoutes);
 
 // Small polling payloads: never send complete records or tracking histories.
 async function liveMeetingRows(db) {
@@ -1683,6 +1685,35 @@ router.patch('/follow-ups/:id/arrive', async (req, res) => {
   }
 });
 
+// Search existing names without creating customer or doctor records while typing.
+router.get('/visits/suggestions', async (req, res) => {
+  const kind = req.query.kind === 'doctor' ? 'doctor' : 'company';
+  const q = String(req.query.q || '').trim().slice(0, 200);
+  const company = String(req.query.company || '').trim().slice(0, 200);
+  if (!q) return res.json({ ok: true, rows: [] });
+  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = { $regex: escape(q), $options: 'i' };
+  const own = isEmployee(req.accountRole);
+  const ids = own ? [new ObjectId(req.accountUserId), String(req.accountUserId)] : [];
+  const companyMatch = company ? { $regex: '^' + escape(company) + '$', $options: 'i' } : null;
+  try {
+    const db = await getDb();
+    const [customers, visits, tasks] = await Promise.all([
+      kind === 'company' ? db.collection(COL.customers).find({ $or: [{ hospitalName: rx }, { name: rx }, { fullName: rx }] }, { projection: { hospitalName: 1, name: 1, fullName: 1, address: 1, city: 1, doctorName: 1 } }).limit(12).toArray() : [],
+      db.collection(COL.visits).find({ ...(own ? { employeeId: { $in: ids } } : {}), [kind === 'doctor' ? 'doctorName' : 'customerName']: rx, ...(kind === 'doctor' && companyMatch ? { customerName: companyMatch } : {}) }, { projection: { customerName: 1, doctorName: 1, address: 1, city: 1 } }).sort({ createdAt: -1 }).limit(20).toArray(),
+      db.collection(COL.tasks).find({ ...(own ? { assignedToId: { $in: ids } } : {}), [kind === 'doctor' ? 'doctorName' : 'hospital']: rx, ...(kind === 'doctor' && companyMatch ? { hospital: companyMatch } : {}) }, { projection: { hospital: 1, doctorName: 1, city: 1 } }).sort({ createdAt: -1 }).limit(20).toArray(),
+    ]);
+    const seen = new Set();
+    const rows = [...customers.map(c => ({ name: String(c.hospitalName || c.name || c.fullName || ''), doctorName: String(c.doctorName || ''), address: String(c.address || c.city || '') })), ...visits.map(v => ({ name: String(v.customerName || ''), doctorName: String(v.doctorName || ''), address: String(v.address || v.city || '') })), ...tasks.map(t => ({ name: String(t.hospital || ''), doctorName: String(t.doctorName || ''), address: String(t.city || '') }))].filter(row => {
+      const label = kind === 'doctor' ? row.doctorName : row.name;
+      const key = label.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 12);
+    res.json({ ok: true, rows });
+  } catch { res.status(500).json({ ok: false, error: 'Could not load suggestions. You can still enter a new name.' }); }
+});
+
 // Create visit plan in visits collection
 router.post('/visits/plan', async (req, res) => {
   const b = req.body || {};
@@ -1693,6 +1724,7 @@ router.post('/visits/plan', async (req, res) => {
   const companies = (Array.isArray(b.companies) ? b.companies : [])
     .map((c) => ({
       name: String(c.name || '').trim(),
+      doctorName: String(c.doctorName || '').trim().slice(0, 200),
       address: String(c.address || c.city || '').trim(),
     }))
     .filter((c) => c.name);
@@ -1717,6 +1749,7 @@ router.post('/visits/plan', async (req, res) => {
       salesPersonName,
       shift,
       customerName: c.name,
+      doctorName: c.doctorName,
       address: c.address,
       city: c.address,
       status: 'planned',
@@ -2262,10 +2295,16 @@ router.get('/sales-orders', async (req, res) => {
   } catch { res.status(500).json({ ok: false, error: 'Could not load sales orders' }); }
 });
 router.post('/sales-orders', async (req, res) => {
-  if (!isEmployee(req.accountRole)) return res.status(403).json({ ok: false, error: 'Use an employee account to create an employee sales order.' });
+  if (!isEmployee(req.accountRole) && !['admin', 'superadmin'].includes(req.accountRole)) return res.status(403).json({ ok: false, error: 'Your account cannot create sales orders.' });
   try {
     const db = await getDb();
-    const employee = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.accountUserId) });
+    let employee = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.accountUserId) }, { projection: { username: 1, name: 1 } });
+    if (!employee && ['admin', 'superadmin'].includes(req.accountRole)) {
+      for (const collection of [process.env.MONGODB_ADMINS_COLLECTION || 'admins', process.env.MONGODB_USERS_COLLECTION || 'users']) {
+        employee = await db.collection(collection).findOne({ _id: new ObjectId(req.accountUserId) }, { projection: { username: 1, name: 1 } });
+        if (employee) break;
+      }
+    }
     const body = req.body || {};
     let items = body.items;
     if (Array.isArray(items) && items.some((item) => item?.productId)) {
@@ -2276,7 +2315,12 @@ router.post('/sales-orders', async (req, res) => {
       if (items.some((item) => item?.productId && !byId.has(String(item.productId)))) return res.status(400).json({ ok: false, error: 'A selected product is no longer available. Please select it again.' });
       items = items.map((item) => item.productId ? { ...item, productName: byId.get(String(item.productId)).productName } : item);
     }
-    const doc = buildEmployeeOrder({ ...body, items }, { id: req.accountUserId, name: employee?.username || employee?.name || 'Employee' });
+    const doc = buildEmployeeOrder({ ...body, items }, { id: req.accountUserId, name: employee?.username || employee?.name || (isEmployee(req.accountRole) ? 'Employee' : 'Admin') });
+    if (!isEmployee(req.accountRole)) {
+      doc.source = 'admin';
+      doc.salesPersonId = '';
+      doc.salesPersonName = '';
+    }
     const coll = db.collection(COL.salesOrders);
     await coll.updateOne({ _id: doc._id }, { $setOnInsert: doc }, { upsert: true });
     res.status(201).json({ ok: true, row: clean(await coll.findOne({ _id: doc._id })) });

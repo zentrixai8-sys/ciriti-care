@@ -57,8 +57,8 @@ export function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved
   };
 
   return createPortal(<div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !saving && onClose()}>
-    <form ref={formRef} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="expense-form-title" className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#faf9f5] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
-      <header className="shrink-0 border-b border-amber-900/5 bg-gradient-to-br from-[#fffdf6] to-[#f7efcf] px-4 pb-3 pt-2 sm:pt-4">
+    <form ref={formRef} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="expense-form-title" className="erp-form-theme flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#faf9f5] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+      <header className="erp-form-header shrink-0 border-b border-amber-900/5 bg-gradient-to-br from-[#fffdf6] to-[#f7efcf] px-4 pb-3 pt-2 sm:pt-4">
         <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#d9d1b7] sm:hidden" />
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2b2b2b] text-[#f6d55c]"><Wallet className="h-4 w-4" /></span><div><h2 id="expense-form-title" className="text-base font-bold tracking-tight text-slate-900">Add expense</h2><p className="mt-0.5 text-[10px] text-slate-500">Add items and send for review</p></div></div>

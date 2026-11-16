@@ -24,7 +24,18 @@ export function equipmentPipeline(filter, page) {
       endDate: { $convert: { input: '$endDate', to: 'date', onError: null, onNull: null } },
     } },
     { $match: filter },
-    { $facet: { rows: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (page - 1) * 25 }, { $limit: 25 }], total: [{ $count: 'count' }] } },
+    { $facet: {
+      rows: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (page - 1) * 25 }, { $limit: 25 }],
+      total: [{ $count: 'count' }],
+      summary: [
+        { $group: { _id: null, hospitals: { $addToSet: '$hospitalName' }, brands: { $addToSet: '$brand' } } },
+        { $project: {
+          _id: 0,
+          hospitals: { $size: { $setDifference: ['$hospitals', [null, '']] } },
+          brands: { $size: { $setDifference: ['$brands', [null, '']] } },
+        } },
+      ],
+    } },
   ];
 }
 const types = ['AMC', 'CMC', 'Value CMC', 'Warranty', 'Extended Warranty'];
@@ -52,7 +63,7 @@ router.get('/', async (req, res) => {
     const [result] = await coll.aggregate(equipmentPipeline(filter, page)).toArray();
     const day = (value) => value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString().slice(0, 10) : '';
     const rows = (result?.rows || []).map((row) => ({ ...row, hospitalName: row.hospitalName || '', contactPerson: row.contactPerson || '', equipmentName: row.equipmentName || '', brand: row.brand || '', startDate: day(row.startDate), endDate: day(row.endDate) }));
-    res.json({ ok: true, rows, total: result?.total?.[0]?.count || 0, page, limit: 25 });
+    res.json({ ok: true, rows, total: result?.total?.[0]?.count || 0, summary: result?.summary?.[0] || { hospitals: 0, brands: 0 }, page, limit: 25 });
   } catch { res.status(500).json({ ok: false, error: 'Could not load customer equipment.' }); }
 });
 router.post('/', async (req, res) => {
