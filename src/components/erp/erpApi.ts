@@ -83,7 +83,13 @@ async function getJson<T>(path: string): Promise<T> {
   if (pending) return pending as Promise<T>;
   const request = (async () => {
     const res = await authenticatedFetch(`${API_URL}/api/erp${path}`);
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    if (!res.ok) {
+      if (res.status === 404 && path.startsWith('/expenses')) {
+        throw new Error('Expenses service is unavailable. Please contact your administrator to update the server.');
+      }
+      const result = await res.json().catch(() => null);
+      throw new Error(result?.error || `Request failed (${res.status})`);
+    }
     return await res.json() as T;
   })();
   pendingReads.set(path, request);
