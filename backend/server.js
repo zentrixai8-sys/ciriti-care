@@ -7,7 +7,7 @@ import compression from 'compression';
 import authRoutes from './src/routes/auth.js';
 import enquiryRoutes from './src/routes/enquiry.js';
 import erpRoutes from './src/routes/erp.js';
-import { startPushWorker } from './src/pushQueue.js';
+import { startPushWorker, recordPushReceipt } from './src/pushQueue.js';
 import { startAutoPunchWorker } from './src/autoPunch.js';
 
 // Criti Care API server — a standalone backend, separate from the frontend.
@@ -124,6 +124,7 @@ app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 
 // ───────────────────────── ROUTES ─────────────────────────
+app.post('/api/push/receipt', recordPushReceipt);
 app.use('/api', authRoutes);
 app.use('/api', enquiryRoutes);
 app.get('/api/career/jobs', publicCareerJobs);

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 const api = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const errorMessage = (error: unknown) => error instanceof TypeError ? 'Cannot reach the notification API. Check the backend URL, connection and allowed frontend origin, then retry.' : error instanceof Error ? error.message : 'Could not enable notifications.';
 const supported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let publicKey: Promise<string> | undefined;
 const pending = new Map<string, Promise<void>>();
@@ -15,7 +16,7 @@ async function syncSubscription(token: string) {
     }).catch((error) => { publicKey = undefined; throw error; });
     const key = await publicKey;
     await navigator.serviceWorker.register('/push-sw.js', { updateViaCache: 'none' });
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Notification worker did not start. Reload the page and try again.')), 15000))]);
     const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
     const applicationServerKey = Uint8Array.from(raw, (character) => character.charCodeAt(0));
     let subscription = await registration.pushManager.getSubscription();
@@ -64,7 +65,7 @@ export function usePushSetup(token?: string) {
     const restore = async () => {
       if (!token || !supported() || Notification.permission !== 'granted') return;
       try { await syncSubscription(token); if (!cancelled) { setEnabled(true); setMessage(''); } }
-      catch (error) { if (!cancelled) { setEnabled(false); setMessage(error instanceof Error ? error.message : 'Could not restore notifications.'); } }
+      catch (error) { if (!cancelled) { setEnabled(false); setMessage(errorMessage(error)); } }
     };
     void restore();
     window.addEventListener('online', restore);
@@ -72,27 +73,30 @@ export function usePushSetup(token?: string) {
     return () => { cancelled = true; window.removeEventListener('online', restore); window.removeEventListener('criticare:notification-permission', restore); };
   }, [token]);
 
-  const test = async () => {
+  const test = async (background = false) => {
     setBusy(true); setMessage('');
     try {
-      const response = await fetch(`${api}/api/erp/push/test`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      if (!token) throw new Error('Please log in again.');
+      await syncSubscription(token);
+      const response = await fetch(`${api}/api/erp/push/test`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ background }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not send test notification.');
-      setMessage('Test queued. Check your device notifications.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Test failed.'); }
+      setMessage(background ? 'Background test saved on the server. Close this app now; expect a push in 30?90 seconds. Keep internet on and do not log out.' : 'Test queued. Check your device notifications.');
+    } catch (error) { setMessage(errorMessage(error)); }
     finally { setBusy(false); }
   };
-  return { busy, message, enabled, available, enable, test };
+  return { busy, message, enabled, available, enable, test, testBackground: () => test(true) };
 }
 
 export type PushSetup = ReturnType<typeof usePushSetup>;
 export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }> = ({ setup, compact }) => {
-  if (compact && setup.enabled) return null;
+
   return <div className={compact ? 'shrink-0 border-b border-amber-200/60 bg-amber-50 px-4 py-2' : 'border-b border-slate-100 px-4 py-3'}>
-    <button disabled={setup.busy} onClick={setup.enabled ? setup.test : setup.enable} className={compact ? 'flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-amber-900' : 'min-h-11 w-full rounded-xl bg-blue-50 px-3 text-sm font-semibold text-blue-700 disabled:opacity-60'}>
-      {setup.busy ? 'Setting up notifications?' : setup.enabled ? 'Send test notification' : compact ? 'Enable notifications for leave & visit alerts' : 'Enable push notifications'}
-      {compact && <span className="shrink-0 rounded-lg bg-amber-200/60 px-2 py-1 text-[10px]">Enable</span>}
+    <button disabled={setup.busy} onClick={setup.enabled ? () => setup.test() : setup.enable} className={compact ? 'flex min-h-9 w-full items-center justify-between gap-2 text-left text-xs font-semibold text-amber-900' : 'min-h-11 w-full rounded-xl bg-blue-50 px-3 text-sm font-semibold text-blue-700 disabled:opacity-60'}>
+      {setup.busy ? 'Setting up notifications...' : setup.enabled ? 'Send test notification' : compact ? 'Enable notifications for attendance, leave, tasks and visits' : 'Enable push notifications'}
+      {compact && <span className="shrink-0 rounded-lg bg-amber-200/60 px-2 py-1 text-[10px]">{setup.enabled ? 'Test' : 'Enable'}</span>}
     </button>
+    {setup.enabled && <button type="button" disabled={setup.busy} onClick={setup.testBackground} className="mt-1 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 disabled:opacity-50">Test while app is closed</button>}
     {setup.message && <p role="status" className="mt-1 text-xs leading-5 text-slate-600">{setup.message}</p>}
   </div>;
 };

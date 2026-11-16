@@ -11,7 +11,7 @@ function fixture() {
   const rows = (name) => { if (!data.has(name)) data.set(name, []); return data.get(name); };
   const matches = (row, query) => Object.entries(query).every(([key, value]) => {
     if (key === '$or') return value.some((branch) => matches(row, branch));
-    if (value && typeof value === 'object' && !(value instanceof Date)) return Object.entries(value).every(([operator, operand]) => operator === '$in' ? operand.includes(row[key]) : operator === '$gt' ? row[key] > operand : operator === '$lte' ? row[key] <= operand : false);
+    if (value && typeof value === 'object' && !(value instanceof Date)) return Object.entries(value).every(([operator, operand]) => operator === '$exists' ? (row[key] !== undefined) === operand : operator === '$in' ? operand.includes(row[key]) : operator === '$gt' ? row[key] > operand : operator === '$lte' ? row[key] <= operand : false);
     return row[key] === value;
   });
   const update = (row, change) => {
@@ -42,7 +42,7 @@ function fixture() {
       const error = failures.get(subscription.endpoint); if (error) throw error;
     },
   } });
-  vm.runInContext(`${code}\nthis.api = { sendLeavePush, sendVisitPush, queuePushEvent, drainPushQueue };`, context);
+  vm.runInContext(`${code}\nthis.api = { sendLeavePush, sendVisitPush, queuePushEvent, drainPushQueue, recordPushReceipt };`, context);
   const configure = () => Object.assign(env, { VAPID_PUBLIC_KEY: 'test', VAPID_PRIVATE_KEY: 'test', VAPID_SUBJECT: 'https://example.test' });
   return { rows, env, calls, failures, configure, ...context.api };
 }
@@ -107,3 +107,7 @@ test('service worker shows notifications and opens the correct app page while th
   handlers.notificationclick({ notification: { data: { url: 'https://unsafe.test/' }, close() {} }, waitUntil(value) { pending = value; } }); await pending;
   assert.equal(opened, 'https://example.test/login');
 });
+
+test('a persisted background test waits until due and dispatches without any open app client', async () => { const f = fixture(); f.rows('pushsubscriptions').push({ _id: 'closed-device', userId: 'employee', subscription: { endpoint: 'closed-app' } }); await f.queuePushEvent('background-test', { userIds: ['employee'] }, { title: 'Background test', tag: 'background-test' }, 30000); f.configure(); await f.drainPushQueue(); assert.equal(f.calls.length, 0); const event = f.rows('pushevents')[0]; assert.equal(event.scheduled, true); event.nextAttemptAt = new Date(0); await f.drainPushQueue(); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].endpoint, 'closed-app'); });
+
+test('device display receipts require a valid per-job token', async () => { const f=fixture();f.configure();const id='a'.repeat(64); f.rows('pushjobs').push({_id:id,status:'sent'}); const res={status(n){this.code=n;return this;},json(){}}; await f.recordPushReceipt({body:{id,token:'invalid',stage:'shown'}},res);assert.equal(res.code,400);assert.equal(f.rows('pushjobs')[0].shownAt,undefined);const token=createHash('sha256').update(id+':test').digest('hex');await f.recordPushReceipt({body:{id,token,stage:'shown'}},res);assert.ok(f.rows('pushjobs')[0].shownAt instanceof Date);});

@@ -110,15 +110,17 @@ router.post('/push/subscribe', pushSession, async (req, res) => {
   if (!pushConfigured()) return res.status(503).json({ ok: false, error: 'Push notifications are not configured.' });
   try {
     const db = await getDb();
-    await db.collection('pushsubscriptions').updateOne({ 'subscription.endpoint': endpoint.href }, { $set: { userId: req.pushUserId, subscription: { endpoint: endpoint.href, keys: subscription.keys }, updatedAt: new Date() } }, { upsert: true });
-    void drainPushQueue().catch(() => console.error('[push] Pending notifications will retry.'));
+    await db.collection('pushsubscriptions').updateOne({ 'subscription.endpoint': endpoint.href }, { $set: { userId: req.pushUserId, subscription: { endpoint: endpoint.href, keys: subscription.keys }, receiptUrl: req.protocol + '://' + req.get('host') + '/api/push/receipt', updatedAt: new Date() } }, { upsert: true });
+    await db.collection('pushevents').updateMany({ status: 'pending', scheduled: { $ne: true }, $or: [{ 'target.userIds': req.pushUserId }, ...(['admin', 'superadmin', 'hr'].includes(req.accountRole) ? [{ 'target.admins': true }] : [])] }, { $set: { nextAttemptAt: new Date() } });
+    void drainPushQueue().catch((err) => console.error('[push] Pending notifications will retry:', err.message));
     res.json({ ok: true });
   } catch { res.status(500).json({ ok: false, error: 'Could not save subscription' }); }
 });
 
 router.post('/push/test', pushSession, async (req, res) => {
   try {
-    await queuePushEvent(`test-${req.pushUserId}-${Math.floor(Date.now() / 60000)}`, { userIds: [req.pushUserId] }, { title: 'Criti Care notifications are ready', body: 'This device can receive background notifications.', tag: 'push-test', page: 'dashboard' });
+    const delayMs = req.body?.background === true ? 30000 : 0;
+    await queuePushEvent(`test-${req.pushUserId}-${new ObjectId().toString()}`, { userIds: [req.pushUserId] }, { title: 'Criti Care notifications are ready', body: 'This device can receive background notifications.', tag: 'push-test', page: 'dashboard' }, delayMs);
     res.json({ ok: true });
   } catch { res.status(500).json({ ok: false, error: 'Could not queue test notification' }); }
 });
@@ -1202,6 +1204,8 @@ router.patch('/leaves/:id', async (req, res) => {
     const db = await getDb();
     const r = await db.collection(COL.leaves).updateOne({ _id: new ObjectId(id) }, { $set: { status, updatedAt: new Date() } });
     if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Leave not found' });
+    const leave = await db.collection(COL.leaves).findOne({ _id: new ObjectId(id) });
+    if (leave?.employeeId && status !== 'pending' && await notifyEnabled(db, 'leave')) await queuePushEvent('leave-status-' + id + '-' + status, { userIds: [String(leave.employeeId)] }, { title: 'Leave ' + status, body: 'Your ' + (leave.type || '') + ' leave request has been ' + status + '.', tag: 'leave-status-' + id, page: 'leaves' }).catch((err) => console.error('[push] Leave status alert:', err.message));
     res.json({ ok: true, status });
   } catch (err) {
     console.error('[erp update leave] error:', err);
@@ -3719,7 +3723,9 @@ async function emitNotification(db, n) {
       status: n.requiresApproval ? 'pending' : 'unread',
       createdAt: new Date(),
     };
-    await db.collection(COL.notifications).insertOne(doc);
+    const saved = await db.collection(COL.notifications).insertOne(doc);
+    // Feed entries also produce background device alerts.
+    await queuePushEvent('notice-' + saved.insertedId, { admins: true }, { title: doc.title, body: doc.body, tag: 'notice-' + saved.insertedId, page: 'notices' }).catch((err) => console.error('[push] Could not queue feed alert:', err.message));
     return doc;
   } catch (err) {
     console.error('[notify] emit error:', err);

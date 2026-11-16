@@ -4,12 +4,18 @@ import { getDb } from './db.js';
 
 const configured = () => process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT;
 const digest = (value) => createHash('sha256').update(value).digest('hex');
+export async function recordPushReceipt(req, res) {
+  const { id, token, stage } = req.body || {};
+  if (!process.env.VAPID_PRIVATE_KEY || typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id) || typeof token !== 'string' || token !== digest(id + ':' + process.env.VAPID_PRIVATE_KEY) || !['received', 'shown', 'failed'].includes(stage)) return res.status(400).json({ ok: false });
+  try { const db = await getDb(); const field = stage === 'shown' ? 'shownAt' : stage === 'received' ? 'receivedAt' : 'displayFailedAt'; await db.collection('pushjobs').updateOne({ _id: id }, { $set: { [field]: new Date() } }); res.json({ ok: true }); }
+  catch { res.status(503).json({ ok: false }); }
+}
 let running = false;
 let worker;
 
-export async function queuePushEvent(eventId, target, payload) {
+export async function queuePushEvent(eventId, target, payload, delayMs = 0) {
   const db = await getDb();
-  await db.collection('pushevents').updateOne({ _id: eventId }, { $setOnInsert: { target, payload, status: 'pending', nextAttemptAt: new Date(), expiresAt: new Date(Date.now() + 3 * 86400000) } }, { upsert: true });
+  await db.collection('pushevents').updateOne({ _id: eventId }, { $setOnInsert: { target, payload, status: 'pending', nextAttemptAt: new Date(Date.now() + delayMs), scheduled: delayMs > 0, expiresAt: new Date(Date.now() + 3 * 86400000) } }, { upsert: true });
   void drainPushQueue().catch(() => console.error('[push] Saved notification will retry.'));
 }
 
@@ -81,7 +87,7 @@ export async function drainPushQueue() {
       const subscription = await db.collection('pushsubscriptions').findOne({ _id: job.subscriptionId, userId: job.userId });
       if (!subscription) { await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'cancelled' } }); continue; }
       try {
-        await webpush.sendNotification(subscription.subscription, JSON.stringify(job.payload), { TTL: Math.max(1, Math.floor((job.expiresAt.getTime() - Date.now()) / 1000)), urgency: 'high', timeout: 10000 });
+        await webpush.sendNotification(subscription.subscription, JSON.stringify({ ...job.payload, ...(subscription.receiptUrl ? { receipt: { url: subscription.receiptUrl, id: job._id, token: digest(job._id + ':' + process.env.VAPID_PRIVATE_KEY) } } : {}) }), { TTL: Math.max(1, Math.floor((job.expiresAt.getTime() - Date.now()) / 1000)), urgency: 'high', timeout: 10000 });
         await db.collection('pushjobs').updateOne({ _id: job._id }, { $set: { status: 'sent', sentAt: new Date() } });
       } catch (error) {
         if (error.statusCode === 404 || error.statusCode === 410) {
@@ -101,7 +107,7 @@ export async function drainPushQueue() {
 
 export function startPushWorker() {
   if (worker) return;
-  const run = () => { void drainPushQueue().catch(() => console.error('[push] Queue unavailable; retrying next minute.')); };
+  const run = () => { void drainPushQueue().catch((err) => console.error('[push] Queue unavailable; retrying next minute:', err.message)); };
   worker = setInterval(run, 60000); worker.unref(); run();
   void getDb().then(async (db) => {
     for (const name of ['pushevents', 'pushjobs']) {

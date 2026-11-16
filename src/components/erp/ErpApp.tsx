@@ -1636,7 +1636,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const nav = navSections.flatMap((s) => s.items);
   const mobilePrimary = allowedPages ? allowedPages.slice(0, 4) : isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
-  const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage === 'tasks' ? 'tasks' : entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
+  const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage && Object.prototype.hasOwnProperty.call(PAGE_TITLE, entryPage) ? entryPage as PageKey : isEmployee ? 'attendance' : 'dashboard');
   const pageScrollRef = useRef<HTMLElement>(null);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);

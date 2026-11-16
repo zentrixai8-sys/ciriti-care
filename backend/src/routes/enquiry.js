@@ -1,3 +1,4 @@
+import { queuePushEvent } from '../pushQueue.js';
 import { Router } from 'express';
 import { getDb } from '../db.js';
 
@@ -43,6 +44,10 @@ router.post('/enquiry', async (req, res) => {
   try {
     const db = await getDb();
     const result = await db.collection(COLLECTION).insertOne(doc);
+    try {
+    const settings = await db.collection(process.env.MONGODB_APP_SETTINGS_COLLECTION || 'appsettings').findOne({ key: 'notifications' }, { projection: { notifications: 1 } });
+    if (settings?.notifications?.enquiry !== false) await queuePushEvent('enquiry-' + result.insertedId, { admins: true }, { title: 'New website enquiry', body: name + (doc.product ? ' - ' + doc.product : ''), tag: 'enquiry-' + result.insertedId, page: 'enquiry' }).catch((err) => console.error('[push] Enquiry alert:', err.message));
+    } catch (err) { console.error('[push] Enquiry notification unavailable:', err.message); }
     return res.status(201).json({ ok: true, id: result.insertedId });
   } catch (err) {
     console.error('[enquiry] error:', err);
