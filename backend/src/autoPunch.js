@@ -9,11 +9,15 @@ import { getDb } from './db.js';
 const LOGS = process.env.MONGODB_ATTENDANCE_LOGS_COLLECTION || 'attendancelogs';
 const SETTINGS = process.env.MONGODB_APP_SETTINGS_COLLECTION || 'appsettings';
 
-const dayStart = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function autoPunchWindow(now, configuredTime = '20:00') {
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(configuredTime)) ? configuredTime : '20:00';
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const start = new Date(`${date}T00:00:00+05:30`);
+  return { date, start, end: new Date(start.getTime() + 86400000), target: new Date(`${date}T${time}:00+05:30`), time };
+}
 
 let running = false;
-async function run() {
+async function run(now = new Date()) {
   if (running) return;
   running = true;
   try {
@@ -22,15 +26,8 @@ async function run() {
     const cfg = cfgDoc?.autoOutPunch || {};
     if (!cfg.enabled) return;
 
-    const [hh, mm] = String(cfg.time || '20:00').split(':').map(Number);
-    const now = new Date();
-    const target = new Date(now);
-    target.setHours(hh || 20, mm || 0, 0, 0);
-    if (now < target) return; // not yet the auto-punch time today
-
-    const start = dayStart();
-    const end = new Date(start.getTime() + 86400000);
-    const ds = ymd(start);
+    const { target, start, end, date: ds, time } = autoPunchWindow(now, cfg.time);
+    if (now < target) return;
 
     const logs = db.collection(LOGS);
     // Today's records (date may be stored as a Date or a YYYY-MM-DD string).
@@ -47,11 +44,19 @@ async function run() {
       !(d.logoutDateTime || d.outDateTime) &&       // not punched out
       String(d.status || '').toLowerCase() !== 'absent');
 
+    let punched = 0;
     for (const doc of open) {
       const inTime = new Date(doc.loginDateTime || doc.inDateTime);
-      const mins = Math.max(0, Math.round((target - inTime) / 60000));
+      // Never invent an OUT before the IN, or use an invalid imported punch.
+      if (isNaN(inTime.getTime()) || inTime > target) continue;
+      const mins = Math.round((target - inTime) / 60000);
       const totalHours = `${Math.floor(mins / 60)}h ${mins % 60}m`;
-      await logs.updateOne({ _id: doc._id }, {
+      const result = await logs.updateOne({ _id: doc._id,
+        logoutDateTime: { $in: [null, ''] }, outDateTime: { $in: [null, ''] },
+        loginDateTime: Object.prototype.hasOwnProperty.call(doc, 'loginDateTime') ? doc.loginDateTime : { $exists: false },
+        inDateTime: Object.prototype.hasOwnProperty.call(doc, 'inDateTime') ? doc.inDateTime : { $exists: false },
+        status: Object.prototype.hasOwnProperty.call(doc, 'status') ? doc.status : { $exists: false },
+      }, {
         $set: {
           logoutDateTime: target.toISOString(),
           outDateTime: target,
@@ -61,8 +66,9 @@ async function run() {
           updatedAt: new Date(),
         },
       });
+      punched += result?.modifiedCount || 0;
     }
-    if (open.length) console.log(`[auto-punch] punched out ${open.length} employee(s) at ${cfg.time}`);
+    if (punched) console.log(`[auto-punch] punched out ${punched} employee(s) at ${time} IST`);
   } catch (err) {
     console.error('[auto-punch] error:', err);
   } finally { running = false; }
