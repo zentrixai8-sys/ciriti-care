@@ -44,11 +44,31 @@
       setTimeout(function(){ d.classList.remove('pre'); }, 4000); /* Self-healing fallback */
     })();
   </script>
+  <!-- Critical boot layout stays styled even when the main CSS fails to load. -->
+  <style>
+    #root{visibility:hidden}
+    html[data-app-ready="true"] #root{visibility:visible}
+    #app-boot{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:#fff;padding:32px;box-sizing:border-box;font:14px system-ui,sans-serif;color:#334155;text-align:center}
+    #app-boot img{display:block;width:100%;max-width:440px;height:auto;margin:0 auto 28px}
+    #app-boot button{padding:12px 24px;margin-top:16px;border:0;border-radius:12px;background:#172033;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
+    html[data-app-ready="true"] #app-boot{display:none}
+  </style>
 </head>
 <body class="bg-[#F8FAFC] text-[#071326] antialiased selection:bg-[#0284C7] selection:text-white">
+  <div id="app-boot" role="status" aria-live="polite"><div><img src="/images/criti_care_logo_full.webp" alt="Criti Care Medical Equipments" width="1409" height="366"><div id="app-boot-message">Opening Criti Care...</div><button id="app-boot-retry" type="button" hidden onclick="window.location.reload()">Retry loading</button></div></div>
   <div id="root"></div>
+  <script>
+    window.setTimeout(function () {
+      if (document.documentElement.dataset.appReady === 'true') return;
+      var message = document.getElementById('app-boot-message');
+      var retry = document.getElementById('app-boot-retry');
+      if (message) message.textContent = 'The app is taking longer to load. Check your connection or retry.';
+      if (retry) retry.hidden = false;
+    }, 15000);
+  </script>
   <!-- Plain-HTML summary for crawlers and visitors without JavaScript (hidden otherwise) -->
   <noscript>
+    <style>#app-boot{display:none}</style>
     <main style="max-width:760px;margin:40px auto;padding:0 20px;font-family:Inter,system-ui,sans-serif;color:#071326">
       <h1>Criti Care Medical Equipments, Raipur</h1>
       <p>Authorised healthcare and medical equipment solutions partner across Chhattisgarh and Central India: ICU mechanical ventilators, high-flow respiratory care, patient monitors, NICU and neonatal care, OT lights and infusion pumps, with installation, AMC / CMC and calibration support.</p>

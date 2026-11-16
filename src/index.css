@@ -3901,3 +3901,6 @@ html.pre .hero-dot {
 .bg-\[\#f6d55c\]\/40  { background-color: color-mix(in srgb, var(--brand, #f6d55c) 40%, transparent) !important; }
 .ring-\[\#f6d55c\]\/50 { --tw-ring-color: color-mix(in srgb, var(--brand, #f6d55c) 50%, transparent) !important; }
 .border-\[\#f6d55c\]\/20 { border-color: color-mix(in srgb, var(--brand, #f6d55c) 20%, transparent) !important; }
+
+/* Boot only reveals the app once the bundled stylesheet has been applied. */
+:root { --criticare-css-ready: 1; }
