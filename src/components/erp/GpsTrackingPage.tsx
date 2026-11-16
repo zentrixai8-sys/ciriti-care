@@ -67,6 +67,9 @@ const SourcePill: React.FC<{ s?: string }> = ({ s }) => (
 export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
   const still = useReducedMotion();
   const [rows, setRows] = useState<GpsRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const requestId = useRef(0);
   const [mobiles, setMobiles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'table' | 'map'>('table');
@@ -89,7 +92,10 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       .finally(() => setLoading(false));
   };
   // reload whenever filters change
-  useEffect(load, [q, mobile, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const timer = window.setTimeout(load, 350);
+    return () => { window.clearTimeout(timer); ++requestId.current; };
+  }, [q, mobile, from, to, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500); };
 
@@ -203,7 +209,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       {/* Tabs */}
       <div className="flex gap-2">
         <button onClick={() => setTab('table')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'table' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-          <FileSpreadsheet className="h-4 w-4" /> Visit GPS ({rows.length})
+          <FileSpreadsheet className="h-4 w-4" /> Visit GPS ({total})
         </button>
         <button onClick={() => setTab('map')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'map' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
           <MapIcon className="h-4 w-4" /> Road Map
@@ -217,25 +223,32 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
           <span className="text-sm font-bold text-slate-700">Filters</span>
           <div className="relative min-w-0 basis-full sm:ml-2 sm:min-w-[180px] sm:flex-1 sm:basis-auto sm:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search records…" className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-400 focus:bg-white" />
+            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search records…" className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-400 focus:bg-white" />
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Smartphone className="h-3 w-3" /> Mobile Number</label>
-            <CustomSelect value={mobile} onChange={setMobile} options={[{ value: 'all', label: 'All Mobile Numbers' }, ...mobiles.map((m) => ({ value: m, label: m }))]} />
+            <CustomSelect value={mobile} onChange={(value) => { setMobile(value); setPage(1); }} options={[{ value: 'all', label: 'All Mobile Numbers' }, ...mobiles.map((m) => ({ value: m, label: m }))]} />
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Calendar className="h-3 w-3" /> From Date</label>
-            <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
+            <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Calendar className="h-3 w-3" /> To Date</label>
-            <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
+            <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="w-full rounded-xl bg-white/60 ring-1 ring-white/80 backdrop-blur-sm px-3 py-2.5 text-sm text-slate-700 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b]" />
           </div>
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+        <span>{total} GPS points ? Page {page} of {Math.max(1, Math.ceil(total / 50))}{tab === 'map' ? ' ? Map shows this page' : ''}</span>
+        <div className="flex gap-2">
+          <button className={btn} disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+          <button className={btn} disabled={loading || page * 50 >= total} onClick={() => setPage((p) => p + 1)}>Next</button>
+        </div>
+      </div>
       {/* Body */}
       {loading ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-20 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>

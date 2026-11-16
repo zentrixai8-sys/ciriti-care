@@ -1,3 +1,5 @@
+import careerJobsRoutes from './careerJobs.js';
+import customerEquipmentRoutes from './customerEquipment.js';
 import { Router } from 'express';
 import { departmentAccess } from '../access.js';
 import { ObjectId } from 'mongodb';
@@ -55,6 +57,8 @@ const MAX = 300;
 
 const router = Router();
 router.use(departmentAccess);
+router.use('/career-jobs', careerJobsRoutes);
+router.use('/customer-equipment', customerEquipmentRoutes);
 
 // Small polling payloads: never send complete records or tracking histories.
 async function liveMeetingRows(db) {
@@ -463,7 +467,7 @@ router.get('/team', async (_req, res) => {
     const db = await getDb();
     if (!(await collectionExists(db, COL.employees))) return res.json({ ok: true, rows: [] });
     const rows = await db.collection(COL.employees)
-      .find({}, { projection: { password: 0, fcmToken: 0, signature: 0, __v: 0 } })
+      .find({}, { projection: { username: 1, empCode: 1, email: 1, phone: 1, status: 1, locationName: 1, permissions: 1, profilePicture: 1, designation: 1, department: 1, shiftStart: 1, shiftEnd: 1, weekOff: 1, salary: 1, createdAt: 1 } })
       .sort({ createdAt: -1 })
       .toArray();
     res.json({ ok: true, rows: rows.map((e) => ({
@@ -1785,62 +1789,72 @@ router.get('/visits', async (req, res) => {
 
 // GPS points captured during visits (Check In + Check Out), in the GPS-log row shape used by the
 // GPS Tracking page. Filters: q, mobile, from, to (YYYY-MM-DD). Read-only.
+let visitGpsIndex;
 router.get('/visits/gps', async (req, res) => {
   try {
     const db = await getDb();
     if (!(await collectionExists(db, COL.visits))) return res.json({ ok: true, rows: [], mobiles: [], total: 0 });
-    const docs = await db.collection(COL.visits).aggregate([
-      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_e' } },
-      { $addFields: {
-        _empName: { $arrayElemAt: ['$_e.username', 0] },
-        _empPhone: { $arrayElemAt: ['$_e.phone', 0] },
-      } },
-      { $project: { _e: 0 } },
-    ]).toArray();
-
-    // Older checkouts were stored as a separate doc linked by `visitId`.
-    const legacy = new Map(docs.filter((d) => d.visitId && !d.customerName).map((d) => [String(d.visitId), d]));
-    const day = (s) => { const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null; };
-    const point = (v, kind, lat, lon, address, at) => {
-      const la = toNum(lat), lo = toNum(lon);
-      if (la == null || lo == null || !at) return null;
-      return {
-        _id: `${v._id}-${kind}`,
-        visitId: String(v._id),
-        mobileNumber: v._empPhone != null ? String(v._empPhone) : '',
-        name: v._empName || v.salesPersonName || '',
-        customerName: v.customerName || '',
-        latitude: la, longitude: lo,
-        mapLink: mapLinkOf(la, lo),
-        address: address || '',
-        dateTime: at,
-        source: kind === 'in' ? 'Check In' : 'Check Out',
-      };
-    };
-
-    let rows = [];
-    for (const v of docs) {
-      if (!v.customerName) continue; // legacy checkout docs are folded into their visit below
-      rows.push(point(v, 'in', v.departLatitude, v.departLongitude, v.departAddress, v.departDateTime));
-      const c = legacy.get(String(v._id));
-      rows.push(v.outDateTime
-        ? point(v, 'out', v.outLatitude, v.outLongitude, v.outAddress, v.outDateTime)
-        : c ? point(v, 'out', c.latitude, c.longitude, c.address, c.checkoutDateTime) : null);
-    }
-    rows = rows.filter(Boolean);
-    const mobiles = [...new Set(rows.map((r) => r.mobileNumber).filter(Boolean))].sort();
-
+    // Index the legacy checkout join once per process to avoid repeated collection scans.
+    if (!visitGpsIndex) visitGpsIndex = db.collection(COL.visits)
+      .createIndex({ visitId: 1 }, { sparse: true })
+      .catch((err) => { visitGpsIndex = undefined; throw err; });
+    await visitGpsIndex;
+    const requestedPage = Number(req.query.page);
+    const requestedLimit = Number(req.query.limit);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 200) : 50;
+    const filter = {};
     const mobile = String(req.query.mobile || '').trim();
-    if (mobile && mobile !== 'all') rows = rows.filter((r) => r.mobileNumber === mobile);
+    if (mobile && mobile !== 'all') filter.mobileNumber = mobile;
     const q = String(req.query.q || '').trim().toLowerCase();
-    if (q) rows = rows.filter((r) => [r.mobileNumber, r.name, r.customerName, r.address].some((x) => String(x).toLowerCase().includes(q)));
+    if (q) filter.$expr = { $or: ['mobileNumber', 'name', 'customerName', 'address'].map((field) => ({
+      $gte: [{ $indexOfCP: [{ $toLower: { $ifNull: ['$' + field, ''] } }, q] }, 0],
+    })) };
+    const day = (value) => {
+      const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      return Number.isNaN(date.getTime()) ? null : date;
+    };
     const from = req.query.from ? day(req.query.from) : null;
     const to = req.query.to ? day(req.query.to) : null;
-    if (from) rows = rows.filter((r) => new Date(r.dateTime) >= from);
-    if (to) rows = rows.filter((r) => new Date(r.dateTime) < new Date(to.getTime() + 86400000));
-
-    rows.sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
-    res.json({ ok: true, rows: rows.slice(0, 2000), mobiles, total: rows.length });
+    if (from || to) filter.dateTime = { ...(from ? { $gte: from } : {}), ...(to ? { $lt: new Date(to.getTime() + 86400000) } : {}) };
+    const point = (kind, lat, lon, address, at) => ({
+      _id: { $concat: [{ $toString: '$_id' }, '-' + kind] },
+      visitId: { $toString: '$_id' },
+      mobileNumber: { $convert: { input: { $arrayElemAt: ['$_e.phone', 0] }, to: 'string', onNull: '', onError: '' } },
+      name: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, { $ifNull: ['$salesPersonName', ''] }] },
+      customerName: '$customerName',
+      latitude: { $convert: { input: { $cond: [{ $eq: [lat, ''] }, null, lat] }, to: 'double', onNull: null, onError: null } },
+      longitude: { $convert: { input: { $cond: [{ $eq: [lon, ''] }, null, lon] }, to: 'double', onNull: null, onError: null } },
+      address: { $ifNull: [address, ''] },
+      dateTime: { $convert: { input: at, to: 'date', onNull: null, onError: null } },
+      source: kind === 'in' ? 'Check In' : 'Check Out',
+    });
+    const checkout = (current, legacy) => ({ $cond: ['$outDateTime', current, legacy] });
+    const [result] = await db.collection(COL.visits).aggregate([
+      { $match: { customerName: { $exists: true, $nin: ['', null] } } },
+      { $project: { employeeId: 1, customerName: 1, salesPersonName: 1, departLatitude: 1, departLongitude: 1, departAddress: 1, departDateTime: 1, outDateTime: 1, outLatitude: 1, outLongitude: 1, outAddress: 1 } },
+      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1, phone: 1 } }], as: '_e' } },
+      { $set: { _legacyIds: ['$_id', { $toString: '$_id' }] } },
+      { $lookup: { from: COL.visits, localField: '_legacyIds', foreignField: 'visitId', pipeline: [
+        { $match: { customerName: { $in: [null, ''] } } },
+        { $project: { latitude: 1, longitude: 1, address: 1, checkoutDateTime: 1 } },
+        { $sort: { _id: -1 } }, { $limit: 1 },
+      ], as: '_legacy' } },
+      { $set: { _checkout: { $arrayElemAt: ['$_legacy', 0] } } },
+      { $project: { points: [
+        point('in', '$departLatitude', '$departLongitude', '$departAddress', '$departDateTime'),
+        point('out', checkout('$outLatitude', '$_checkout.latitude'), checkout('$outLongitude', '$_checkout.longitude'), checkout('$outAddress', '$_checkout.address'), checkout('$outDateTime', '$_checkout.checkoutDateTime')),
+      ] } },
+      { $unwind: '$points' }, { $replaceWith: '$points' },
+      { $match: { latitude: { $ne: null }, longitude: { $ne: null }, dateTime: { $ne: null } } },
+      { $facet: {
+        mobiles: [{ $match: { mobileNumber: { $ne: '' } } }, { $group: { _id: '$mobileNumber' } }, { $sort: { _id: 1 } }],
+        rows: [{ $match: filter }, { $sort: { dateTime: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $match: filter }, { $count: 'count' }],
+      } },
+    ]).toArray();
+    res.json({ ok: true, rows: (result?.rows || []).map((row) => ({ ...row, mapLink: mapLinkOf(row.latitude, row.longitude) })), mobiles: (result?.mobiles || []).map((row) => row._id), total: result?.total?.[0]?.count || 0, page, limit });
   } catch (err) {
     console.error('[erp visits gps] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load visit GPS' });

@@ -1,3 +1,4 @@
+export interface CareerJob { _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
@@ -10,6 +11,10 @@ async function authenticatedFetch(url: string, init: RequestInit = {}) {
   return fetch(url, { ...init, headers });
 }
 
+export interface CustomerEquipment {
+  _id?: string; hospitalName: string; contactPerson: string; equipmentName: string;
+  brand: string; serialNumber: string; contractType: string; startDate: string; endDate: string;
+}
 export interface ErpUser {
   pushToken?: string;
   id?: string;
@@ -451,6 +456,13 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 
 export const erpApi = {
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
+  customerEquipment: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CustomerEquipment[]; total: number; page: number; limit: number }>(`/customer-equipment?${new URLSearchParams(params)}`),
+  saveCustomerEquipment: (data: CustomerEquipment) => data._id
+    ? patchJson<{ ok: boolean }>(`/customer-equipment/${data._id}`, data)
+    : postJson<{ ok: boolean }>('/customer-equipment', data),
+  deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
+  careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[] }>('/career-jobs'),
+  saveCareerJob: (data: CareerJob) => data._id ? patchJson<{ ok: boolean }>('/career-jobs/' + data._id, data) : postJson<{ ok: boolean }>('/career-jobs', data),
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).
@@ -633,8 +645,8 @@ export const erpApi = {
     return postJson<{ ok: boolean; type: string; time: string }>('/attendance/mark', { type, latitude, longitude, address, accuracy }, token);
   },
   // GPS points captured by visits (Check In / Check Out) in GPS-log row shape
-  visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string } = {}) => {
-    const qs = new URLSearchParams();
+  visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string; page?: number; limit?: number } = {}) => {
+    const qs = new URLSearchParams({ page: String(params.page || 1), limit: String(params.limit || 50) });
     if (params.mobile && params.mobile !== 'all') qs.set('mobile', params.mobile);
     if (params.from) qs.set('from', params.from);
     if (params.to) qs.set('to', params.to);

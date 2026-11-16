@@ -1,3 +1,4 @@
+import { CustomerEquipmentPage } from './CustomerEquipmentPage';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -33,7 +34,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -51,6 +52,7 @@ const ADMIN_NAV: NavSection[] = [
         icon: Users,
         children: [
           { key: 'directory', label: 'Employee Directory', icon: Users },
+          { key: 'jobs', label: 'Career Jobs', icon: FileText },
           { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
           { key: 'leaves', label: 'Leaves', icon: CalendarRange },
           { key: 'salary', label: 'Salary Slips', icon: Wallet },
@@ -62,6 +64,7 @@ const ADMIN_NAV: NavSection[] = [
     items: [
       { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
       { key: 'customers', label: 'Customers', icon: Building2 },
+      { key: 'equipment', label: 'Customer Equipment', icon: Package },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
       { key: 'targets', label: 'Targets', icon: Target },
@@ -115,6 +118,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   payments: 'Payment Follow-up',
   employees: 'Employees',
   customers: 'Customers',
+  equipment: 'Customer Equipment',
   catalog: 'Product Catalog',
   parts: 'Product Parts',
   hr: 'Human Resources',
@@ -1614,7 +1618,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const isEmployee = user.role === 'employee';
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr'],
-    sales: ['tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
+    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
     accounts: ['billing', 'payments'],
     inventory: ['catalog', 'parts'],
   };
@@ -1962,6 +1966,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
+                {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}

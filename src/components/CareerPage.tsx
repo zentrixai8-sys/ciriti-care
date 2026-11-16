@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
   Briefcase,
@@ -42,124 +42,24 @@ export interface JobOpening {
   qualifications: string[];
 }
 
-const JOB_OPENINGS: JobOpening[] = [
-  {
-    id: 'sr-biomedical-service-engineer',
-    title: 'Senior Biomedical Service Engineer',
-    department: 'Technical & Engineering Services',
-    category: 'biomedical',
-    location: 'Raipur, Chhattisgarh (HQ)',
-    experience: '2 - 5 Years',
-    type: 'Full Time',
-    description:
-      'Lead hospital installations, preventive maintenance routines, sensor calibration, and emergency diagnostic troubleshooting for ICU ventilators, patient monitors, and OT lighting across premier healthcare institutions.',
-    responsibilities: [
-      'Perform on-site installation, commissioning, and validation of turbine ICU ventilators and multiparameter monitors.',
-      'Execute periodic preventive maintenance (PPM) and NABL-traceable electrical safety checks under IEC 60601-1 standards.',
-      'Diagnose hardware board-level faults, pneumatics, and sensor calibration in critical care environments.',
-      'Conduct technical training sessions for hospital nursing supervisors and biomedical department staff.',
-    ],
-    qualifications: [
-      'B.E. / B.Tech or Diploma in Biomedical Engineering / Electronics & Instrumentation.',
-      '2+ years of hands-on experience in ICU ventilators or patient monitoring equipment.',
-      'Strong diagnostic capability with multimeters, safety analyzers, and flow/pressure calibration benches.',
-      'Valid driving license and willingness to travel for on-site hospital support across Chhattisgarh.',
-    ],
-  },
-  {
-    id: 'clinical-sales-specialist-icu',
-    title: 'Clinical Sales Specialist — ICU & Critical Care',
-    department: 'Institutional Healthcare Sales',
-    category: 'sales',
-    location: 'Raipur & Central India',
-    experience: '2 - 6 Years',
-    type: 'Full Time',
-    description:
-      'Drive institutional relationships with private hospital directors, intensivists, and healthcare procurement committees. Demonstrate life-support equipment and close competitive hospital quotations.',
-    responsibilities: [
-      'Identify and engage key decision-makers: Hospital Owners, Medical Superintendents, and Chief Intensivists.',
-      'Conduct persuasive equipment demonstrations highlighting clinical ventilation modes, Optiflow HFNC, and shadowless OT lights.',
-      'Generate institutional GST quotations and follow through from product trial to final purchase order.',
-      'Maintain strong after-sales relations to secure recurring Annual Maintenance Contracts (AMC/CMC).',
-    ],
-    qualifications: [
-      'Degree in Biomedical Engineering, Science (B.Sc), Biotechnology, or Healthcare Marketing (MBA preferred).',
-      'Proven track record in hospital equipment sales or medical device distribution in Central India.',
-      'Excellent verbal presentation skills in Hindi and English.',
-      'Strong negotiation skills with hospital purchase committees.',
-    ],
-  },
-  {
-    id: 'field-application-specialist',
-    title: 'Field Clinical Application Specialist (Respiratory)',
-    department: 'Clinical Education & Training',
-    category: 'biomedical',
-    location: 'Chhattisgarh & Adjacent Regions',
-    experience: '1 - 4 Years',
-    type: 'Full Time',
-    description:
-      'Bridge the gap between technology and bedside medical practice. Train doctors and nurses on ventilator waveforms, trigger sensitivity, lung mechanics, and heated humidification protocols.',
-    responsibilities: [
-      'Deliver bedside clinical application training on turbine ICU ventilators and F&P Airvo systems.',
-      'Support intensivists and anesthesiologists during initial patient clinical trials and complex weaning cases.',
-      'Develop localized clinical guides, quick-reference algorithm charts, and training presentations for ICU nurses.',
-      'Gather clinical feedback from doctors to report to OEM engineering teams.',
-    ],
-    qualifications: [
-      'B.Sc Respiratory Therapy / Biomedical Engineering / Nursing with ICU experience.',
-      'Deep understanding of mechanical ventilation graphics (flow-volume loops, compliance, PEEP, pressure-time curves).',
-      'Patient-centric empathy and polished communication skills.',
-    ],
-  },
-  {
-    id: 'biomedical-trainee-intern',
-    title: 'Biomedical Engineering Trainee (GET)',
-    department: 'Technical Services & QA',
-    category: 'fresher',
-    location: 'Raipur HQ Workstation',
-    experience: 'Fresher / 0 - 1 Year',
-    type: 'Full Time (Training to Permanent)',
-    description:
-      'Fast-track entry into life-support medical technology. Receive rigorous mentorship under senior engineers on sensor calibration, test lung simulation, circuit testing, and hospital installations.',
-    responsibilities: [
-      'Assist senior engineers in workbench equipment testing, calibration documentation, and dispatch inspections.',
-      'Learn routine electrical safety standards, battery impedance checks, and turbine filter replacements.',
-      'Accompany senior field engineers during hospital delivery and installation rounds.',
-      'Maintain digital service registers, AMC warranty dates, and equipment job cards.',
-    ],
-    qualifications: [
-      'Recent graduate (Diploma / B.Tech) in Biomedical Engineering (2024 / 2025 / 2026 batch).',
-      'Hungry to learn, tech-savvy, and passionate about life-saving medical devices.',
-      'Good teamwork and disciplined work ethic.',
-    ],
-  },
-  {
-    id: 'logistics-inventory-coordinator',
-    title: 'Medical Inventory & Operations Coordinator',
-    department: 'Operations & Supply Chain',
-    category: 'operations',
-    location: 'Raipur Office',
-    experience: '1 - 3 Years',
-    type: 'Full Time',
-    description:
-      'Coordinate rapid spare-parts dispatch, emergency loaner ventilator movement, warranty tracking, and seamless OEM procurement logistics.',
-    responsibilities: [
-      'Manage inventory levels for critical spare parts: O2 sensors, flow sensors, patient circuits, and battery packs.',
-      'Coordinate prompt dispatch of emergency loaner units to hospitals during critical breakdown calls.',
-      'Liaise with OEM manufacturing partners for warranty replacement dispatches and delivery tracking.',
-      'Maintain accurate ERP inventory logs, GST e-way bills, and transit documentation.',
-    ],
-    qualifications: [
-      'Graduate in Commerce, Logistics, Supply Chain, or General Science.',
-      'Experience in inventory handling, warehouse management, or medical distribution.',
-      'Proficiency in Excel, inventory software, and prompt client communication.',
-    ],
-  },
-];
-
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
 export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
+  const [jobs, setJobs] = useState<JobOpening[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState('');
+  const [jobsRetry, setJobsRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setJobsLoading(true); setJobsError('');
+    const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+    fetch(base + '/api/career/jobs', { signal: controller.signal })
+      .then(async (res) => { if (!res.ok) throw new Error('Could not load openings.'); return res.json(); })
+      .then((data) => { if (!controller.signal.aborted) setJobs(data.rows || []); })
+      .catch(() => { if (!controller.signal.aborted) setJobsError('Openings are temporarily unavailable. Please retry.'); })
+      .finally(() => { if (!controller.signal.aborted) setJobsLoading(false); });
+    return () => controller.abort();
+  }, [jobsRetry]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeJobForModal, setActiveJobForModal] = useState<JobOpening | null>(null);
   const [isGeneralApplyOpen, setIsGeneralApplyOpen] = useState(false);
@@ -180,7 +80,7 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
     openPositionsRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const filteredJobs = JOB_OPENINGS.filter((job) => {
+  const filteredJobs = jobs.filter((job) => {
     if (selectedCategory === 'all') return true;
     return job.category === selectedCategory;
   });
@@ -524,7 +424,10 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
 
           {/* Job Openings List */}
           <div className="space-y-6">
-            {filteredJobs.map((job, idx) => (
+            {jobsLoading && <p role="status" className="py-8 text-center text-slate-500">Loading openings?</p>}
+            {jobsError && <p role="alert" className="text-center text-red-600">{jobsError} <button onClick={() => setJobsRetry((v) => v + 1)} className="underline">Retry</button></p>}
+            {!jobsLoading && !jobsError && !filteredJobs.length && <p className="py-8 text-center text-slate-500">No openings in this category right now. You can still send us your resume below.</p>}
+            {!jobsLoading && !jobsError && filteredJobs.map((job, idx) => (
               <motion.div
                 key={job.id}
                 initial={{ opacity: 0, y: 20 }}

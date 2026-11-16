@@ -12,10 +12,13 @@ const SETTINGS = process.env.MONGODB_APP_SETTINGS_COLLECTION || 'appsettings';
 const dayStart = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+let running = false;
 async function run() {
+  if (running) return;
+  running = true;
   try {
     const db = await getDb();
-    const cfgDoc = await db.collection(SETTINGS).findOne({ key: 'attendance' });
+    const cfgDoc = await db.collection(SETTINGS).findOne({ key: 'attendance' }, { projection: { autoOutPunch: 1 } });
     const cfg = cfgDoc?.autoOutPunch || {};
     if (!cfg.enabled) return;
 
@@ -31,7 +34,13 @@ async function run() {
 
     const logs = db.collection(LOGS);
     // Today's records (date may be stored as a Date or a YYYY-MM-DD string).
-    const todays = await logs.find({ $or: [{ date: { $gte: start, $lt: end } }, { date: ds }] }).toArray();
+    const todays = await logs.find({
+      $and: [
+        { $or: [{ date: { $gte: start, $lt: end } }, { date: ds }] },
+        { $or: [{ loginDateTime: { $exists: true, $nin: [null, ''] } }, { inDateTime: { $exists: true, $nin: [null, ''] } }] },
+        { logoutDateTime: { $in: [null, ''] }, outDateTime: { $in: [null, ''] } },
+      ],
+    }, { projection: { loginDateTime: 1, inDateTime: 1, logoutDateTime: 1, outDateTime: 1, status: 1 } }).toArray();
 
     const open = todays.filter((d) =>
       (d.loginDateTime || d.inDateTime) &&          // punched in
@@ -56,7 +65,7 @@ async function run() {
     if (open.length) console.log(`[auto-punch] punched out ${open.length} employee(s) at ${cfg.time}`);
   } catch (err) {
     console.error('[auto-punch] error:', err);
-  }
+  } finally { running = false; }
 }
 
 let worker;

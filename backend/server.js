@@ -1,3 +1,4 @@
+import { publicCareerJobs } from './src/routes/careerJobs.js';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -13,6 +14,7 @@ import { startAutoPunchWorker } from './src/autoPunch.js';
 // Run with `npm run dev` (watch) or `npm start`.
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 app.use(compression({ threshold: 1024 }));
 
@@ -20,7 +22,8 @@ app.use(compression({ threshold: 1024 }));
 
 // HTTPS Enforcement — redirect HTTP to HTTPS in production
 app.use((req, res, next) => {
-  if (process.env.NODE_ENV === 'production' && req.header('x-forwarded-proto') !== 'https') {
+  if (req.path === '/api/health') return next();
+  if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] !== 'https') {
     return res.redirect(301, `https://${req.header('host')}${req.url}`);
   }
   next();
@@ -29,11 +32,14 @@ app.use((req, res, next) => {
 // Security Headers (Helmet) — prevents common attacks
 app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
-  xContentTypeOptions: { noSniff: true },
+  xContentTypeOptions: true,
   xFrameOptions: { action: 'deny' },
-  xXssProtection: { mode: 'block' },
+  xXssProtection: true,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
+
+// Health probes bypass CORS, request filtering and rate limiting.
+app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'criticare-backend' }));
 
 // Disable XML-RPC processing & block common attack vectors
 app.use((req, res, next) => {
@@ -116,12 +122,11 @@ export { loginLimiter };
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
-// Health check
-app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'criticare-backend' }));
 
 // ───────────────────────── ROUTES ─────────────────────────
 app.use('/api', authRoutes);
 app.use('/api', enquiryRoutes);
+app.get('/api/career/jobs', publicCareerJobs);
 app.use('/api/erp', erpRoutes);
 
 // 404 handler
@@ -135,7 +140,7 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ ok: false, error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   startPushWorker();
   startAutoPunchWorker();
   console.log(`Criti Care API listening on http://localhost:${PORT}`);

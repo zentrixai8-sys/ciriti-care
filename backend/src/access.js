@@ -3,8 +3,8 @@ import { getDb } from './db.js';
 import { tokenHash } from './push.js';
 
 const endpoints = {
-  hr: ['team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
-  sales: ['enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
+  hr: ['career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
+  sales: ['customer-equipment', 'enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
   accounts: ['billings', 'payment-followups', 'company-settings'],
   inventory: ['products', 'parts'],
 };
