@@ -3804,6 +3804,24 @@ html.pre .hero-dot {
   font-family: var(--font-sans);
 }
 
+/* Give ERP form fields a clearer outline and readable placeholder text. */
+.erp-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]), textarea, select) {
+  border-color: #94a3b8;
+}
+
+.erp-shell :is(input, textarea)::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.erp-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):hover:not(:disabled):not(:focus) {
+  border-color: #64748b;
+}
+
+.erp-shell :is(input, textarea, select):focus {
+  border-color: #b77900;
+}
+
 @media (max-width: 639px) {
   /* Keep data entry readable without Safari zooming the screen on focus. */
   .erp-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
