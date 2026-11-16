@@ -503,7 +503,7 @@ const TopProducts: React.FC<{ rows: { name: string; qty: number; revenue: number
 };
 
 // Yellow progress arc with tick marks on the unfilled part
-const ConversionRing: React.FC<{ pct: number; label: string }> = ({ pct, label }) => {
+const ConversionRing: React.FC<{ pct: number; count: number; label: string }> = ({ pct, count, label }) => {
   const p = Math.max(0, Math.min(100, pct));
   const r = 62;
   const c = 2 * Math.PI * r;
@@ -531,7 +531,7 @@ const ConversionRing: React.FC<{ pct: number; label: string }> = ({ pct, label }
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-extralight tracking-tight text-[#1f1f1f]">{pct}%</span>
+        <span className="text-4xl font-extralight tracking-tight text-[#1f1f1f]">{count.toLocaleString('en-IN')}</span>
         <span className="text-[11px] text-slate-500">{label}</span>
       </div>
     </div>
@@ -985,7 +985,7 @@ const Pie3D: React.FC<{ segments: number[]; palette?: string[][] }> = ({ segment
 const FlatDonut: React.FC<{ segments: number[]; palette?: string[][] }> = ({ segments, palette = PIE_SEGS }) => {
   const reduceMotion = useReducedMotion();
   const total = segments.reduce((s, v) => s + v, 0) || 1;
-  const hero = Math.round((segments[0] / total) * 100);
+  const hero = segments.reduce((sum, value) => sum + value, 0);
   const r = 15.9155, gap = 0.016;
   let start = 0;
   return (
@@ -1005,8 +1005,8 @@ const FlatDonut: React.FC<{ segments: number[]; palette?: string[][] }> = ({ seg
         })}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[22px] font-bold tabular-nums text-slate-800">{hero}%</span>
-        <span className="text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-400">rate</span>
+        <span className="text-[22px] font-bold tabular-nums text-slate-800">{hero.toLocaleString('en-IN')}</span>
+        <span className="text-[8.5px] font-semibold uppercase tracking-[0.16em] text-slate-400">total</span>
       </div>
     </div>
   );
@@ -1044,16 +1044,16 @@ const TileChart: React.FC<{ segments: number[]; style: ChartStyle; palette: stri
     : style === 'pie' ? <FlatPie segments={segments} palette={palette} />
       : <Pie3D segments={segments} palette={palette} />;
 
-type DonutTile = { label: string; segments: number[]; parts: string[]; icon: React.ComponentType<{ className?: string }>; delta: number; dataKey?: string };
+type DonutTile = { label: string; parts: string[]; icon: React.ComponentType<{ className?: string }>; dataKey?: string };
 const DASHBOARD_DONUTS: DonutTile[] = [
-  { label: 'Attendance',     icon: CalendarCheck, delta: 4,  dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'],        segments: [58, 22, 8, 12] },
-  { label: 'Sales',          icon: ShoppingCart,  delta: 8,  dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'],            segments: [62, 20, 9, 9] },
-  { label: 'Sale Order',     icon: FileText,      delta: 3,  dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'],  segments: [55, 24, 11, 10] },
-  { label: 'Delivery',       icon: Truck,         delta: 5,  parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'], segments: [60, 23, 7, 10] },
-  { label: 'Service Calls',  icon: Bell,          delta: -2, parts: ['Resolved', 'Open', 'Escalated', 'Pending'],      segments: [65, 18, 8, 9] },
-  { label: 'Workshop Calls', icon: Package,       delta: 6,  parts: ['Completed', 'Active', 'Waiting', 'Hold'],        segments: [57, 21, 10, 12] },
-  { label: 'Amc Status',     icon: ShieldCheck,   delta: 2,  parts: ['Active', 'Due', 'Expired', 'Lapsed'],            segments: [63, 19, 9, 9] },
-  { label: 'Bill To Make',   icon: Receipt,       delta: -1, dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'],         segments: [59, 22, 8, 11] },
+  { label: 'Attendance',     icon: CalendarCheck, dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'] },
+  { label: 'Sales',          icon: ShoppingCart,  dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'] },
+  { label: 'Sale Order',     icon: FileText,      dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
+  { label: 'Delivery',       icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
+  { label: 'Service Calls',  icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
+  { label: 'Workshop Calls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
+  { label: 'Amc Status',     icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
+  { label: 'Bill To Make',   icon: Receipt,       dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
 ];
 
 const DashboardDonutGrid: React.FC = () => {
@@ -1064,15 +1064,13 @@ const DashboardDonutGrid: React.FC = () => {
   return (
   <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
     {DASHBOARD_DONUTS.map((tile) => {
-      const { label, icon: Icon, delta, dataKey } = tile;
-      // Use real data where the backend returned a non-empty breakdown; else placeholder.
+      const { label, icon: Icon, dataKey } = tile;
+      // Display counts only when the backend supplies a breakdown.
       const real = dataKey ? live[dataKey] : undefined;
-      const isLive = !!real && real.segments.reduce((s, v) => s + v, 0) > 0;
-      const segments = isLive ? real!.segments : tile.segments;
+      const isLive = !!real;
+      const segments = real?.segments ?? tile.parts.map(() => 0);
       const parts = isLive ? real!.parts : tile.parts;
-      const up = delta >= 0;
-      const total = segments.reduce((s, v) => s + v, 0) || 1;
-      const pcts = segments.map((v) => Math.round((v / total) * 100));
+      const total = segments.reduce((s, v) => s + v, 0);
       return (
         <motion.div
           key={label}
@@ -1091,20 +1089,18 @@ const DashboardDonutGrid: React.FC = () => {
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-slate-700 transition-colors group-hover:text-[#0f4c4a]">{label}</span>
             {isLive && <span className="relative flex h-1.5 w-1.5 shrink-0" title="Live data"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" /></span>}
-            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ${up ? 'bg-[#2a9d8f]/15 text-[#157a6e] ring-[#2a9d8f]/30' : 'bg-slate-100 text-slate-500 ring-slate-200'}`}>
-              <ArrowUpRight className={`h-3 w-3 ${up ? '' : 'rotate-90'}`} />{Math.abs(delta)}%
-            </span>
+            <span title="Total records" className="inline-flex shrink-0 rounded-full bg-[#2a9d8f]/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#157a6e] ring-1 ring-[#2a9d8f]/30">{isLive ? total.toLocaleString('en-IN') : '—'}</span>
           </div>
           <div className="relative mt-1">
-            <TileChart segments={segments} style={chartStyle} palette={palette} />
+            <div className="flex min-h-[116px] items-center justify-center">{isLive ? <TileChart segments={segments} style={chartStyle} palette={palette} /> : <p className="text-xs text-slate-400">Data unavailable</p>}</div>
           </div>
-          {/* per-segment legend with percentages */}
+          {/* per-segment legend with record counts */}
           <div className="relative mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
             {parts.map((pLabel, i) => (
               <div key={pLabel} className="flex items-center gap-1.5 text-[10px]">
                 <span className="h-2 w-2 shrink-0 rounded-[3px] shadow-sm" style={{ backgroundColor: palette[i % 4][1] }} />
                 <span className="min-w-0 flex-1 truncate text-slate-500">{pLabel}</span>
-                <span className="shrink-0 font-bold tabular-nums text-slate-800">{pcts[i]}%</span>
+                <span className="shrink-0 font-bold tabular-nums text-slate-800">{isLive ? (segments[i] ?? 0).toLocaleString('en-IN') : '—'}</span>
               </div>
             ))}
           </div>
@@ -1133,7 +1129,6 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
   const so = counts?.salesOrders ?? 0;
   const po = counts?.purchaseOrders ?? 0;
   const orderRate = pctOf(so, enq);
-  const quoteRate = pctOf(quo, enq);
 
   // Follow-up status of the latest enquiries (what the API returns: the 5 most recent)
   const recent = data?.recentEnquiries ?? [];
@@ -1312,10 +1307,10 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
               <CornerLink onClick={() => onGo('so')} label="Open sales orders" />
             </div>
             <div className="flex-1 py-2">
-              <ConversionRing pct={orderRate} label="enquiry → order" />
+              <ConversionRing count={so} pct={orderRate} label="sales orders" />
             </div>
             <div className="flex items-center justify-between">
-              <span className="rounded-full bg-white px-3 py-1.5 text-xs text-slate-600 shadow-sm">Quote rate · {quoteRate}%</span>
+              <span className="rounded-full bg-white px-3 py-1.5 text-xs text-slate-600 shadow-sm">Quotations · {quo.toLocaleString('en-IN')}</span>
               <button onClick={() => onGo('quotation')} title="Open quotations"
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2b2b2b] text-white transition-colors hover:bg-black">
                 <FileText className="h-4 w-4" />
@@ -1327,7 +1322,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
           <div className={`${GLASS} flex flex-col p-5 xl:row-span-2`}>
             <div className="flex items-start justify-between px-1">
               <h3 className="text-2xl font-light text-[#1f1f1f]">Follow-up</h3>
-              <span className="text-4xl font-extralight leading-none text-[#1f1f1f]">{pctOf(doneCount, recent.length)}%</span>
+              <span className="text-4xl font-extralight leading-none text-[#1f1f1f]">{doneCount.toLocaleString('en-IN')}</span>
             </div>
             <div className="mt-4 flex gap-1 px-1">
               {[
@@ -1336,7 +1331,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
                 { label: 'Done', n: doneCount, cls: 'bg-slate-500 text-white' },
               ].map((s) => (
                 <div key={s.label} className="min-w-[44px]" style={{ flexGrow: Math.max(s.n, 0.6), flexBasis: 0 }}>
-                  <p className="mb-1.5 border-l border-slate-400/60 pl-1.5 text-[10px] text-slate-600">{pctOf(s.n, recent.length)}%</p>
+                  <p className="mb-1.5 border-l border-slate-400/60 pl-1.5 text-[10px] text-slate-600">{s.n.toLocaleString('en-IN')}</p>
                   <div className={`flex h-11 items-center rounded-2xl px-3 text-xs ${s.cls}`}>{s.label === 'New' ? s.label : ''}</div>
                 </div>
               ))}

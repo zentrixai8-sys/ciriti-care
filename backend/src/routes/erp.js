@@ -3258,21 +3258,18 @@ router.get('/dashboard', async (req, res) => {
 
 // Real segment breakdowns for the dashboard KPI pie tiles. Only the tiles that have
 // genuine data are returned (sales funnel, sale-order status, billing payment status,
-// today's attendance); the rest stay on the client's placeholder values.
+// today's attendance); unsupported tiles show an unavailable state.
 router.get('/kpi-breakdowns', async (_req, res) => {
   try {
     const db = await getDb();
     const out = {};
-    const sum = (a) => a.reduce((s, v) => s + v, 0);
 
     // ── Sales funnel distribution (real counts) ──
     const countSafe = async (name) => (await collectionExists(db, name)) ? db.collection(name).countDocuments({}) : 0;
     const [enq, quo, so, po] = await Promise.all([
       countSafe(COL.enquiries), countSafe(COL.quotations), countSafe(COL.salesOrders), countSafe(COL.purchaseOrders),
     ]);
-    if (sum([enq, quo, so, po]) > 0) {
-      out.sales = { parts: ['Orders', 'Quotations', 'Enquiries', 'Purchase'], segments: [so, quo, enq, po] };
-    }
+    out.sales = { parts: ['Orders', 'Quotations', 'Enquiries', 'Purchase'], segments: [so, quo, enq, po] };
 
     // ── Sale orders by status ──
     if (await collectionExists(db, COL.salesOrders)) {
@@ -3286,7 +3283,7 @@ router.get('/kpi-breakdowns', async (_req, res) => {
         (by.pending || 0) + (by.confirmed || 0) + (by.new || 0),
         (by.cancelled || 0) + (by.returned || 0),
       ];
-      if (sum(seg) > 0) out.salesOrders = { parts: ['Delivered', 'Processing', 'Pending', 'Cancelled'], segments: seg };
+      out.salesOrders = { parts: ['Delivered', 'Processing', 'Pending', 'Cancelled'], segments: seg };
     }
 
     // ── Billing by payment status ──
@@ -3296,7 +3293,7 @@ router.get('/kpi-breakdowns', async (_req, res) => {
       ]).toArray();
       const by = Object.fromEntries(rows.map((r) => [r._id, r.n]));
       const seg = [by.paid || 0, by.partial || 0, by.unpaid || 0];
-      if (sum(seg) > 0) out.billing = { parts: ['Paid', 'Partial', 'Unpaid'], segments: seg };
+      out.billing = { parts: ['Paid', 'Partial', 'Unpaid'], segments: seg };
     }
 
     // ── Today's attendance (present / half / punch-miss / absent) ──
@@ -3321,7 +3318,7 @@ router.get('/kpi-breakdowns', async (_req, res) => {
       }
       const absent = Math.max(0, empCount - (present + half + miss));
       const seg = [present, half, miss, absent];
-      if (sum(seg) > 0) out.attendance = { parts: ['Present', 'Half-day', 'Punch-miss', 'Absent'], segments: seg };
+      out.attendance = { parts: ['Present', 'Half-day', 'Punch-miss', 'Absent'], segments: seg };
     }
 
     res.json({ ok: true, breakdowns: out });
