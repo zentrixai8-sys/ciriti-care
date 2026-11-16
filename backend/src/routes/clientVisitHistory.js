@@ -30,7 +30,7 @@ router.get('/:id/history', async (req, res) => {
       { $facet: { total: [{ $count: 'n' }], rows: [
         { $sort: { historyDate: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
         { $lookup: { from: collection, let: { key: { $toString: '$_id' }, objectKey: '$_id' }, pipeline: [{ $match: { $expr: { $or: [{ $eq: ['$visitId', '$$key'] }, { $eq: ['$visitId', '$$objectKey'] }] } } }, { $sort: { createdAt: -1 } }, { $limit: 1 }, { $project: { personName: 1, contactNumber: 1, purpose: 1, discussionPoint: 1, checkoutDateTime: 1 } }], as: 'legacy' } },
-        { $project: { customerName: 1, doctorName: 1, salesPersonName: 1, employeeName: 1, date: 1, historyDate: 1, status: 1, arriveDateTime: 1, departDateTime: 1, outDateTime: 1, createdAt: 1, personName: 1, contactNumber: 1, purpose: 1, discussionPoint: 1, remark: 1, stayDuration: 1, address: 1, city: 1, legacy: 1 } },
+        { $project: { customerName: 1, doctorName: 1, salesPersonName: 1, employeeName: 1, date: 1, historyDate: 1, status: 1, arriveDateTime: 1, departDateTime: 1, outDateTime: 1, createdAt: 1, personName: 1, contactNumber: 1, purpose: 1, discussionPoint: 1, nextMeetingDate: 1, remark: 1, stayDuration: 1, address: 1, city: 1, legacy: 1 } },
       ] } },
     ]).toArray();
     const rows = (result?.rows || []).map(({ legacy, ...row }) => {

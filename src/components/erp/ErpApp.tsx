@@ -1,3 +1,4 @@
+import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
 import { ExpensesPage } from './ExpensesPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
@@ -591,6 +592,7 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
   };
 
   useEffect(() => {
+    let knownIds: Set<string> | null = null;
     let lastLoad = 0;
     let inFlight = false;
     let disposed = false;
@@ -659,13 +661,19 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
           sub: `${fmtMoney(expense.grandTotal)} - ${fmtDate(expense.date)}${expense.reviewNote ? ' - ' + String(expense.reviewNote) : ''}`,
           tone: 'bg-amber-50 text-amber-700', icon: Wallet });
       }
+      const newItems = knownIds ? out.filter(notice => !knownIds!.has(notice.id) && !(feed.dismissedIds || []).includes(notice.id)) : [];
+      if (newItems.length) void playNotificationSound(false, newItems.map(notice => notice.id).sort().join(','));
+      if (!knownIds) knownIds = new Set();
+      out.forEach(notice => knownIds!.add(notice.id));
       setItems(out.sort((a, b) => b.at - a.at).slice(0, 30));
     };
+    const onPush = () => { lastLoad = 0; void load(); };
+    window.addEventListener('criticare:push-received', onPush);
     refreshNotices.current = () => { void load(); };
     load();
     const t = window.setInterval(load, 300000);
     document.addEventListener('visibilitychange', load);
-    return () => { disposed = true; window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
+    return () => { disposed = true; window.clearInterval(t); window.removeEventListener('criticare:push-received', onPush); document.removeEventListener('visibilitychange', load); };
   }, [isEmployee, userId]);
 
   // close on outside click / Escape
@@ -1685,6 +1693,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     setSalesOpen(inSales);
     setOpenGroup(nav.some((n) => n.key === p && n.children) ? p : null);
     setMobileOpen(false);
+    setProfileOpen(false);
     // Landing on a grouped page (HR) from anywhere should reveal its sub-items.
     if (nav.some((n) => n.key === p && n.children)) setOpenGroup(p);
   };
@@ -1977,14 +1986,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
           {/* No z-index here: it would open a stacking context that traps page
               modals below the sticky topbar (z-20), stealing their clicks. */}
           <div className="relative">
-            <AnimatePresence mode="wait">
-              <motion.div
+              <div
                 key={`${page}-${refreshVersion}`}
                 className="erp-page-body" data-page={page}
-                initial={still ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12 }}
               >
                 {page === 'dashboard' && (isEmployee ? <EmployeeHomePage user={profile} onGo={go} allowedPages={allowedPages || []} quickActions={quickActions} /> : <DashboardPage user={profile} onGo={go} />)}
                 {page === 'enquiry' && <EnquiryPage />}
@@ -2027,8 +2031,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 )}
                 {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} />}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
-              </motion.div>
-            </AnimatePresence>
+              </div>
+
           </div>
         </main>
 
@@ -2048,25 +2052,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       </div>
       </div>
 
-      {/* Mobile sidebar */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-20 bg-black/50 lg:hidden"
-            />
-            <motion.aside
-              initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-              className="fixed inset-y-0 left-0 z-30 w-64 bg-gradient-to-b from-[#efefef] to-[#f7e9b0] lg:hidden"
-            >
-              {renderSidebar(false)}
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+      {/* Unmount the drawer/backdrop immediately so an exiting layer cannot intercept taps. */}
+      {mobileOpen && <div className="fixed inset-0 z-40 lg:hidden">
+        <button type="button" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} className="absolute inset-0 h-full w-full bg-black/50" />
+        <aside aria-label="Mobile sidebar" className="absolute inset-y-0 left-0 w-64 bg-gradient-to-b from-[#efefef] to-[#f7e9b0]">
+          {renderSidebar(false)}
+        </aside>
+      </div>}
 
       {/* Mobile floating bottom nav (health-app style tab bar) */}
       <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-lg items-center justify-between gap-1 rounded-[26px] border border-white/10 bg-[#232b31]/95 p-2 shadow-[0_12px_36px_rgba(15,23,42,0.28)] backdrop-blur-xl lg:hidden">

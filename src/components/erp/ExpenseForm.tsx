@@ -1,3 +1,4 @@
+import { lockScroll } from '../../utils/smoothScroll';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Wallet, Plus, X, Trash2, Loader2, Check, Banknote, Smartphone, CreditCard, Landmark, MoreHorizontal } from 'lucide-react';
@@ -30,8 +31,7 @@ export function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = lockScroll();
     formRef.current?.querySelector<HTMLButtonElement>('[aria-label="Close expense form"]')?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !savingRef.current) closeRef.current();
@@ -43,7 +43,7 @@ export function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', onKey); previous?.focus(); };
+    return () => { releaseScroll(); document.removeEventListener('keydown', onKey); previous?.focus(); };
   }, []);
 
   const save = async (event: React.FormEvent) => {

@@ -705,7 +705,7 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/arrive`, data),
   completeVisit: (id: string) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/complete`, {}),
-  saveVisitCheckout: (data: { visitId?: string; personName: string; contactNumber: string; purpose: string; discussionPoint?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+  saveVisitCheckout: (data: { visitId?: string; personName: string; contactNumber: string; purpose: string; discussionPoint?: string; nextMeetingDate?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     postJson<{ ok: boolean; _id?: string }>('/visits/checkout', data),
   followUps: (date?: string, employeeId?: string) => {
     const qs = new URLSearchParams();
@@ -904,5 +904,5 @@ export interface ClientVisitHistoryRow {
   _id: string; customerName?: string; doctorName?: string; salesPersonName?: string; employeeName?: string;
   historyDate?: string; date?: string; createdAt?: string; status?: string;
   departDateTime?: string; arriveDateTime?: string; outDateTime?: string; stayDuration?: string;
-  personName?: string; contactNumber?: string; purpose?: string; discussionPoint?: string; remark?: string; address?: string; city?: string;
+  personName?: string; contactNumber?: string; purpose?: string; discussionPoint?: string; nextMeetingDate?: string; remark?: string; address?: string; city?: string;
 }

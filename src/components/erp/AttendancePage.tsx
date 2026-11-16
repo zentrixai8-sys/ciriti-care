@@ -1,3 +1,4 @@
+import { lockScroll } from '../../utils/smoothScroll';
 import { createPortal } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -393,8 +394,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   useEffect(() => {
     if (!advancedFiltersOpen) return;
     const previous = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = lockScroll();
     const desktop = window.matchMedia('(min-width: 640px)');
     const closeOnDesktop = () => { if (desktop.matches) setAdvancedFiltersOpen(false); };
     const onKey = (event: KeyboardEvent) => {
@@ -408,7 +408,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
     };
     desktop.addEventListener('change', closeOnDesktop);
     document.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', onKey); desktop.removeEventListener('change', closeOnDesktop); previous?.focus(); };
+    return () => { releaseScroll(); document.removeEventListener('keydown', onKey); desktop.removeEventListener('change', closeOnDesktop); previous?.focus(); };
   }, [advancedFiltersOpen]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedEmpId, setSelectedEmpId] = useState<string>(admin ? 'all' : user.id || '');

@@ -1,3 +1,4 @@
+import { lockScroll } from '../../utils/smoothScroll';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
 import React, { useEffect, useRef, useState } from 'react';
@@ -42,8 +43,7 @@ export function CustomerEquipmentPage() {
   }, [filters, page, revision]);
   useEffect(() => {
     if (!modalOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = lockScroll();
     const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select') || []);
     focusable()[0]?.focus();
     const handle = (e: KeyboardEvent) => {
@@ -55,7 +55,7 @@ export function CustomerEquipmentPage() {
       }
     };
     document.addEventListener('keydown', handle);
-    return () => { document.body.style.overflow = previous; document.removeEventListener('keydown', handle); opener.current?.focus(); };
+    return () => { releaseScroll(); document.removeEventListener('keydown', handle); opener.current?.focus(); };
   }, [modalOpen, saving]);
   const open = (e: React.MouseEvent<HTMLButtonElement>, row?: CustomerEquipment, remove = false) => {
     opener.current = e.currentTarget; setFormError('');

@@ -15,7 +15,7 @@ export function usePullToRefresh(ref: RefObject<HTMLElement | null>, refresh: ()
       reset();
       if (busy || event.touches.length !== 1 || element.scrollTop > 0 || !window.matchMedia('(max-width: 1023px)').matches) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (!target || target.closest('button, a, input, textarea, select, summary, dialog, [role="combobox"], [role="listbox"], [contenteditable="true"], [role="dialog"]')) return;
       // A dialog or independently scrolled list must handle its own gesture.
       for (let parent: Element | null = target; parent && parent !== element; parent = parent.parentElement) {
         if (getComputedStyle(parent).position === 'fixed' || parent.scrollTop > 0) return;
@@ -44,6 +44,8 @@ export function usePullToRefresh(ref: RefObject<HTMLElement | null>, refresh: ()
         if (!disposed) setRefreshing(false);
       });
     };
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', reset);
     element.addEventListener('touchstart', onStart, { passive: true });
     element.addEventListener('touchmove', onMove, { passive: false });
     element.addEventListener('touchend', onEnd);
@@ -51,6 +53,9 @@ export function usePullToRefresh(ref: RefObject<HTMLElement | null>, refresh: ()
     setDistance(0); setRefreshing(false);
     return () => {
       disposed = true;
+      start = null; pulled = 0;
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', reset);
       element.removeEventListener('touchstart', onStart);
       element.removeEventListener('touchmove', onMove);
       element.removeEventListener('touchend', onEnd);

@@ -1,3 +1,4 @@
+import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
 import clientVisitHistoryRoutes from './clientVisitHistory.js';
 import expenseRoutes from './expenses.js';
 import { buildEmployeeOrder, targetActualPipeline } from '../salesOrders.js';
@@ -1983,6 +1984,9 @@ router.post('/visits/checkout', async (req, res) => {
   const contactNumber = String(b.contactNumber || '').trim();
   const purpose = String(b.purpose || '').trim();
   const discussionPoint = String(b.discussionPoint || '').trim();
+  let nextDate;
+  try { nextDate = meetingDate(b.nextMeetingDate); }
+  catch (error) { return res.status(400).json({ ok: false, error: error.message }); }
   const latitude = toNum(b.latitude);
   const longitude = toNum(b.longitude);
   const address = String(b.address || '').trim();
@@ -1994,14 +1998,17 @@ router.post('/visits/checkout', async (req, res) => {
   try {
     const db = await getDb();
     const _id = new ObjectId(visitId);
-    const visit = await db.collection(COL.visits).findOne({ _id });
+    const visit = await db.collection(COL.visits).findOne({ _id, ...(isEmployee(req.accountRole) ? { employeeId: { $in: [new ObjectId(req.accountUserId), String(req.accountUserId)] } } : {}) });
     if (!visit) return res.status(404).json({ ok: false, error: 'Visit not found' });
+    if (nextDate && !String(visit.customerName || '').trim()) return res.status(400).json({ ok: false, error: 'A client name is required to schedule the next meeting.' });
+    if (visit.nextMeetingDate && visit.nextMeetingDate !== (b.nextMeetingDate || '')) return res.status(409).json({ ok: false, error: 'A next meeting is already scheduled for this visit.' });
     const now = new Date();
     const set = {
       personName,
       contactNumber,
       purpose,
       discussionPoint,
+      ...(nextDate ? { nextMeetingDate: b.nextMeetingDate } : {}),
       outDateTime: now,
       outLatitude: latitude,
       outLongitude: longitude,
@@ -2016,7 +2023,13 @@ router.post('/visits/checkout', async (req, res) => {
     }
     const stayFrom = visit.arriveDateTime || visit.departDateTime;
     if (stayFrom) set.stayDuration = durationStr(now - new Date(stayFrom));
-    await db.collection(COL.visits).updateOne({ _id }, { $set: set });
+    const saved = await db.collection(COL.visits).updateOne({ _id, ...(nextDate ? { $or: [{ nextMeetingDate: { $exists: false } }, { nextMeetingDate: null }, { nextMeetingDate: b.nextMeetingDate }] } : {}) }, { $set: set });
+    if (!saved.matchedCount) return res.status(409).json({ ok: false, error: 'A different next meeting date has already been saved. Please refresh.' });
+    if (nextDate) {
+      const plan = nextMeetingPlan(visit, nextDate, personName, contactNumber, now);
+      await db.collection(COL.visits).updateOne({ _id: plan._id }, { $setOnInsert: plan }, { upsert: true });
+      await db.collection(COL.visits).updateOne({ _id }, { $set: { nextMeetingVisitId: String(plan._id) } });
+    }
     const row = await db.collection(COL.visits).findOne({ _id });
     res.json({ ok: true, row: clean(row) });
   } catch (err) {

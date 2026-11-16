@@ -33,6 +33,16 @@ self.addEventListener('push', (event) => {
         data: { url },
       });
     } catch (error) { stage = 'failed'; console.error(error); }
+    // Notify one visible window: it can play the foreground tone after user interaction.
+    // The system notification above still requests sound for background/locked devices.
+    if (stage === 'shown') {
+      try {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const visible = windows.filter(client => client.visibilityState === 'visible');
+        const target = visible.find(client => client.focused) || visible[0];
+        target?.postMessage({ type: 'criticare:push-received', id: String(data.receipt?.id || data.tag || '') + ':' + String(data.title || '') + ':' + String(data.body || '') });
+      } catch { /* System notification delivery does not depend on an open window. */ }
+    }
     await acknowledge(stage);
   })());
 });

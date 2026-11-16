@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { History, X, Loader2, CalendarDays, User, ChevronLeft, ChevronRight } from 'lucide-react';
-import { erpApi } from './erpApi';
+import { erpApi, fmtDate } from './erpApi';
 
 const dateTime = (value?: string) => {
   if (!value) return 'Not recorded';
@@ -35,6 +35,7 @@ function ClientVisitHistory({ visitId, name, onClose }: { visitId: string; name:
         <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700"><User className="h-3.5 w-3.5" />{row.employeeName || row.salesPersonName || 'Salesperson not recorded'}</p>
         <dl className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">{[['Person met', row.personName || row.doctorName || 'Not recorded'], ['Contact', row.contactNumber || 'Not recorded'], ['Check in', dateTime(row.arriveDateTime || row.departDateTime)], ['Check out', dateTime(row.outDateTime)]].map(([label, value]) => <div key={label}><dt className="font-medium text-slate-500">{label}</dt><dd className="mt-1 break-words font-semibold text-slate-800">{value}</dd></div>)}</dl>
         <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3"><h4 className="text-xs font-bold text-slate-800">Purpose</h4><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{row.purpose || 'Not recorded'}</p><h4 className="mt-3 text-xs font-bold text-slate-800">Discussion / notes</h4><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{row.discussionPoint || row.remark || 'No discussion notes recorded.'}</p></div>
+        {row.nextMeetingDate && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Next meeting: {fmtDate(row.nextMeetingDate)}</p>}
         {(row.address || row.city || row.stayDuration) && <p className="mt-3 break-words text-xs text-slate-600">{row.address || row.city}{row.stayDuration ? ' ? Duration: ' + row.stayDuration : ''}</p>}
       </article>)}
     </div>

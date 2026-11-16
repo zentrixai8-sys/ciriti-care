@@ -1,5 +1,6 @@
+import { playNotificationSound, unlockNotificationAudio, useNotificationSound } from './notificationSound';
 import React, { useCallback, useEffect, useState } from 'react';
-import { BellRing, CheckCircle2, Send, Smartphone, X } from 'lucide-react';
+import { BellRing, CheckCircle2, Send, Smartphone, Volume2, X } from 'lucide-react';
 
 const api = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const errorMessage = (error: unknown) => error instanceof TypeError ? 'Cannot reach the notification API. Check the backend URL, connection and allowed frontend origin, then retry.' : error instanceof Error ? error.message : 'Could not enable notifications.';
@@ -52,6 +53,7 @@ export async function disablePush(token?: string) {
 }
 
 export function usePushSetup(token?: string) {
+  useNotificationSound(Boolean(token));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [enabled, setEnabled] = useState(false);
@@ -84,7 +86,13 @@ export function usePushSetup(token?: string) {
     return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', restore); window.removeEventListener('criticare:notification-permission', restore); };
   }, [token]);
 
+  const testSound = async () => {
+    const unlocked = await unlockNotificationAudio();
+    const played = unlocked && await playNotificationSound(true);
+    setMessage(played ? 'Test tone played. If you cannot hear it, check media volume and site sound permission. Background push sound also needs phone notification sound enabled.' : 'Sound is blocked on this device. Allow site sound, turn up media volume, then tap Test sound again.');
+  };
   const test = async (background = false) => {
+    void unlockNotificationAudio();
     setBusy(true); setMessage('');
     try {
       if (!token) throw new Error('Please log in again.');
@@ -96,7 +104,7 @@ export function usePushSetup(token?: string) {
     } catch (error) { setMessage(errorMessage(error)); }
     finally { setBusy(false); }
   };
-  return { busy, message, enabled, available, enable, test, testBackground: () => test(true) };
+  return { busy, message, enabled, available, enable, test, testSound, testBackground: () => test(true) };
 }
 
 export type PushSetup = ReturnType<typeof usePushSetup>;
@@ -116,6 +124,7 @@ export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }
       {setup.enabled ? 'Send test' : 'Enable'}
     </button>
   );
+  const soundControl = <button type="button" onClick={() => void setup.testSound()} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100"><Volume2 className="h-4 w-4" />Test sound</button>;
   const secondary = setup.enabled && (
     <button type="button" disabled={setup.busy} onClick={setup.testBackground}
       className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60">
@@ -128,7 +137,7 @@ export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }
 
   if (!compact) {
     return <div className="border-b border-slate-100 px-4 py-3">
-      <div className="flex flex-wrap gap-2 [&>button]:flex-1">{primary}{secondary}</div>
+      <div className="flex flex-wrap gap-2 [&>button]:flex-1">{primary}{secondary}{soundControl}</div>
       {status}
     </div>;
   }
@@ -148,7 +157,7 @@ export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }
             <div className="text-xs leading-5 text-slate-500">{subtitle}</div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 sm:shrink-0">{secondary}{primary}</div>
+        <div className="flex flex-wrap gap-2 sm:shrink-0">{soundControl}{secondary}{primary}</div>
         {setup.enabled && (
           <button type="button" onClick={dismiss} aria-label="Hide notification banner"
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:static sm:shrink-0">

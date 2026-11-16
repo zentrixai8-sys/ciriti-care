@@ -29,7 +29,7 @@ interface Visit {
   outDateTime?: string | null; outMapLink?: string; outAddress?: string; outLatitude?: number | ''; outLongitude?: number | '';
   track?: { lat: number; lon: number; at?: string }[];
   travelDuration?: string; stayDuration?: string; createdAt?: string;
-  visitId?: string; personName?: string; contactNumber?: string; discussionPoint?: string; checkoutDateTime?: string | null;
+  visitId?: string; personName?: string; contactNumber?: string; discussionPoint?: string; nextMeetingDate?: string; checkoutDateTime?: string | null;
   latitude?: number | ''; longitude?: number | '';
 }
 
@@ -247,7 +247,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   const [liveId, setLiveId] = useState('');
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
   const [checkoutSaving, setCheckoutSaving] = useState(false);
-  const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
+  const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', discussionPoint: '', nextMeetingDate: '' });
   const watchRef = useRef<number | null>(null);
   const lastPingRef = useRef(0);
 
@@ -261,7 +261,8 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   });
   const openCheckout = (id: string) => {
     setCheckoutId(id);
-    setCheckoutData({ personName: '', contactNumber: '', purpose: '', discussionPoint: '' });
+    setMsg('');
+    setCheckoutData({ personName: '', contactNumber: '', purpose: '', discussionPoint: '', nextMeetingDate: '' });
   };
   const finishVisit = async (id: string, data: typeof checkoutData) => {
     setCheckoutSaving(true);
@@ -274,11 +275,11 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
         contactNumber: data.contactNumber,
         purpose: data.purpose,
         discussionPoint: data.discussionPoint,
+        nextMeetingDate: data.nextMeetingDate,
         latitude: location.latitude,
         longitude: location.longitude,
         address: location.address,
       });
-      await erpApi.completeVisit(id);
       setCheckoutId(null);
       onClose();
       onChanged();
@@ -460,7 +461,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                             </div>
                             {v.purpose && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700'}`}>{v.purpose}</span>}
                           </div>
-                          {v.discussionPoint && <p className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-600">{v.discussionPoint}</p>}
+                          {v.nextMeetingDate && <p className="mt-2 text-xs font-semibold text-amber-900">Next meeting: {fmtDate(v.nextMeetingDate)}</p>}{v.discussionPoint && <p className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-600">{v.discussionPoint}</p>}
                         </div>
                       </div>
                     </div>
@@ -512,6 +513,13 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                   <textarea value={checkoutData.discussionPoint} onChange={(e) => setCheckoutData((p) => ({ ...p, discussionPoint: e.target.value }))} placeholder="Any discussion points or notes..."
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm" rows={3} />
                 </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="next-meeting-date" className="text-xs font-semibold text-slate-600">Next Meeting Date <span className="font-normal">(optional)</span></label>
+                  <input id="next-meeting-date" type="date" value={checkoutData.nextMeetingDate} min={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())} onChange={event => setCheckoutData(previous => ({ ...previous, nextMeetingDate: event.target.value }))} className="min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-base text-slate-800 outline-none focus:border-amber-600 sm:text-sm" />
+                  <p className="text-xs leading-5 text-slate-600">A follow-up visit for this client will appear in Visit Plans on this date.</p>
+                </div>
+                {msg && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">{msg}</p>}
+
               </div>
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
                 <button onClick={() => setCheckoutId(null)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>

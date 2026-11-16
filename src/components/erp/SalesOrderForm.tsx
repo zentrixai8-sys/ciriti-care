@@ -1,3 +1,4 @@
+import { lockScroll } from '../../utils/smoothScroll';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X, Trash2, Loader2, Truck, Check, Banknote, Landmark, Clock } from 'lucide-react';
@@ -20,8 +21,8 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
   const savingRef = useRef(false), closeRef = useRef(onClose);
   savingRef.current = saving; closeRef.current = onClose;
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const previous = document.activeElement as HTMLElement | null;
+    const releaseScroll = lockScroll();
     formRef.current?.querySelector<HTMLButtonElement>('[aria-label="Close order form"]')?.focus();
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !savingRef.current) closeRef.current();
@@ -33,7 +34,7 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', keydown);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keydown); previous?.focus(); };
+    return () => { releaseScroll(); document.removeEventListener('keydown', keydown); previous?.focus(); };
   }, []);
   const subtotalOf = (item: Item) => round((Number(item.quantity) || 0) * round(Number(item.unitPrice) || 0));
   const subtotal = round(items.reduce((sum, item) => sum + subtotalOf(item), 0));
