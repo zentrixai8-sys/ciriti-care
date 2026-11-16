@@ -47,6 +47,22 @@ export function sendVisitPush(userId, count, eventId) {
   return queuePushEvent(`visit-${eventId}`, { userIds: [String(userId)] }, { title: 'New Visit Plan assigned', body: `${count} company visit${count === 1 ? '' : 's'} added to your plan.`, tag: `visit-${eventId}`, page: 'followup' });
 }
 
+export function sendEnquiryPush(enquiry) {
+  const id = 'enquiry-' + String(enquiry._id);
+  return queuePushEvent(id, { admins: true, enquiryOnly: true }, {
+    title: 'New website enquiry',
+    body: [enquiry.name || 'Website visitor', enquiry.product || enquiry.organization].filter(Boolean).join(' - ').slice(0, 400),
+    tag: id, page: 'enquiry',
+  });
+}
+
+// Clear the source flag only after its durable queue event exists (or alerts are disabled).
+export async function recoverEnquiryPush(db, record, enqueue = sendEnquiryPush, now = new Date()) {
+  const settings = await db.collection(process.env.MONGODB_APP_SETTINGS_COLLECTION || 'appsettings').findOne({ key: 'notifications' }, { projection: { notifications: 1 } });
+  if (settings?.notifications?.enquiry !== false && new Date(record.createdAt).getTime() + 3 * 86400000 > now.getTime()) await enqueue(record);
+  await db.collection(process.env.MONGODB_ENQUIRY_COLLECTION || 'WebEnquiry').updateOne({ _id: record._id }, { $unset: { pushPending: '' } });
+}
+
 export function sendLeavePush(leave) {
   return queuePushEvent(`leave-${leave._id}`, { admins: true }, { title: 'New leave application', body: `${leave.employeeName || 'An employee'} applied for ${leave.type || 'leave'} (${new Date(leave.fromDate).toLocaleDateString('en-IN')}${leave.halfDay ? ', half day' : ''}).`, tag: `leave-${leave._id}`, page: 'hr', tab: 'leaves' });
 }
@@ -59,8 +75,8 @@ export function sendTaskPush(task) {
   });
 }
 
-async function adminIds(db) {
-  const roles = { role: { $in: ['admin', 'hr', 'superadmin'] } };
+async function adminIds(db, enquiryOnly = false) {
+  const roles = { role: { $in: enquiryOnly ? ['admin', 'superadmin'] : ['admin', 'hr', 'superadmin'] } };
   const groups = await Promise.all([
     db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').find({ $or: [roles, { role: { $exists: false } }] }, { projection: { _id: 1 } }).toArray(),
     db.collection(process.env.MONGODB_USERS_COLLECTION || 'users').find(roles, { projection: { _id: 1 } }).toArray(),
@@ -80,9 +96,11 @@ export async function drainPushQueue() {
     const leavesCollection = process.env.MONGODB_LEAVES_COLLECTION || 'leaves';
     const visitsCollection = process.env.MONGODB_VISITS_COLLECTION || 'visits';
     const tasksCollection = process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks';
-    for (const collection of [leavesCollection, visitsCollection, tasksCollection]) {
+    const enquiriesCollection = process.env.MONGODB_ENQUIRY_COLLECTION || 'WebEnquiry';
+    for (const collection of [leavesCollection, visitsCollection, tasksCollection, enquiriesCollection]) {
       const pending = await db.collection(collection).find({ pushPending: true }).limit(20).toArray();
       for (const record of pending) {
+        if (collection === enquiriesCollection) { await recoverEnquiryPush(db, record); continue; }
         if (new Date(record.createdAt).getTime() + 3 * 86400000 > Date.now()) {
           if (collection === tasksCollection) {
             await sendTaskPush(record);
@@ -96,7 +114,7 @@ export async function drainPushQueue() {
     }
     const events = await db.collection('pushevents').find({ status: 'pending', nextAttemptAt: { $lte: new Date() }, expiresAt: { $gt: new Date() } }).limit(20).toArray();
     for (const event of events) {
-      const ids = event.target.admins ? await adminIds(db) : event.target.userIds;
+      const ids = event.target.admins ? await adminIds(db, event.target.enquiryOnly === true) : event.target.userIds;
       const subscriptions = await db.collection('pushsubscriptions').find({ userId: { $in: ids } }, { projection: { _id: 1, userId: 1 } }).toArray();
       if (!subscriptions.length) { await db.collection('pushevents').updateOne({ _id: event._id }, { $set: { nextAttemptAt: new Date(Date.now() + 300000) } }); continue; }
       await db.collection('pushjobs').bulkWrite(subscriptions.map((subscription) => ({ updateOne: { filter: { _id: digest(`${event._id}:${subscription._id}`) }, update: { $setOnInsert: { subscriptionId: subscription._id, userId: subscription.userId, payload: event.payload, status: 'pending', attempts: 0, nextAttemptAt: new Date(), expiresAt: event.expiresAt } }, upsert: true } })));
@@ -141,6 +159,7 @@ export function startPushWorker() {
     await db.collection('pushsessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await db.collection(process.env.MONGODB_LEAVES_COLLECTION || 'leaves').createIndex({ pushPending: 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_VISITS_COLLECTION || 'visits').createIndex({ pushPending: 1 }, { sparse: true });
+    await db.collection(process.env.MONGODB_ENQUIRY_COLLECTION || 'WebEnquiry').createIndex({ pushPending: 1 }, { sparse: true });
     await db.collection(process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks').createIndex({ pushPending: 1 }, { sparse: true });
   }).catch(() => console.error('[push] Could not prepare queue indexes.'));
 }

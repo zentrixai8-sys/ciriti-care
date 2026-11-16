@@ -1,3 +1,4 @@
+import { CallsPage } from './CallsPage';
 import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
 import { ExpensesPage } from './ExpensesPage';
@@ -43,7 +44,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -82,6 +83,10 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'followup', label: 'Follow-up', icon: Navigation },
       { key: 'gps', label: 'GPS Tracking', icon: MapPin },
     ],
+  },
+  {
+    title: 'Support',
+    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }],
   },
   {
     title: 'Inventory',
@@ -142,6 +147,8 @@ const PAGE_TITLE: Record<PageKey, string> = {
   gps: 'GPS Tracking',
   targets: 'Sales Targets',
   notices: 'Notifications',
+  'service-calls': 'Service Calls',
+  'workshop-calls': 'Workshop Calls',
   settings: 'Settings',
   profile: 'My Profile',
 };
@@ -1053,19 +1060,19 @@ const TileChart: React.FC<{ segments: number[]; style: ChartStyle; palette: stri
     : style === 'pie' ? <FlatPie segments={segments} palette={palette} />
       : <Pie3D segments={segments} palette={palette} />;
 
-type DonutTile = { label: string; parts: string[]; icon: React.ComponentType<{ className?: string }>; dataKey?: string };
+type DonutTile = { label: string; parts: string[]; icon: React.ComponentType<{ className?: string }>; dataKey?: string; page?: PageKey; tab?: HrTab };
 const DASHBOARD_DONUTS: DonutTile[] = [
-  { label: 'Attendance',     icon: CalendarCheck, dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'] },
-  { label: 'Sales',          icon: ShoppingCart,  dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'] },
-  { label: 'Sale Order',     icon: FileText,      dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
-  { label: 'Delivery',       icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
-  { label: 'Service Calls',  icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
-  { label: 'Workshop Calls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
-  { label: 'Amc Status',     icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
-  { label: 'Bill To Make',   icon: Receipt,       dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
+  { label: 'Attendance',     icon: CalendarCheck, page: 'hr', tab: 'attendance', dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'] },
+  { label: 'Sales',          icon: ShoppingCart, page: 'so', dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'] },
+  { label: 'Sale Order',     icon: FileText, page: 'so', dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
+  { label: 'Delivery', page: 'so', icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
+  { label: 'Service Calls', page: 'service-calls', dataKey: 'serviceCalls', icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
+  { label: 'Workshop Calls', page: 'workshop-calls', dataKey: 'workshopCalls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
+  { label: 'Amc Status', page: 'equipment', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
+  { label: 'Bill To Make',   icon: Receipt, page: 'billing', dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
 ];
 
-const DashboardDonutGrid: React.FC = () => {
+const DashboardDonutGrid: React.FC<{ onGo: (page: PageKey, tab?: HrTab) => void }> = ({ onGo }) => {
   const chartStyle = useChartStyle();
   const palette = usePaletteColors();
   const [live, setLive] = useState<Record<string, { parts: string[]; segments: number[] }>>({});
@@ -1088,6 +1095,7 @@ const DashboardDonutGrid: React.FC = () => {
           transition={{ duration: 0.3, ease: EASE }}
           className="group relative flex flex-col overflow-hidden rounded-[1.6rem] bg-gradient-to-b from-white to-[#f3f6f6] p-4 shadow-[0_10px_28px_-14px_rgba(15,78,74,0.35)] ring-1 ring-black/[0.045] transition-all duration-300 hover:shadow-[0_24px_48px_-18px_rgba(15,78,74,0.45)] hover:ring-[#2a9d8f]/45"
         >
+          {tile.page && <button type="button" onClick={() => onGo(tile.page!, tile.tab)} aria-label={`Open ${label}`} title={`Open ${label}`} className="absolute inset-0 z-10 cursor-pointer rounded-[1.6rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-amber-600" />}
           {/* top sheen */}
           <div aria-hidden className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
           {/* soft accent glow on hover */}
@@ -1120,7 +1128,7 @@ const DashboardDonutGrid: React.FC = () => {
   );
 };
 
-const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = ({ user, onGo }) => {
+const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) => void }> = ({ user, onGo }) => {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState('');
 
@@ -1269,7 +1277,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey) => void }> = (
       <motion.div variants={container} initial="hidden" animate="show" className="hidden space-y-6 lg:block">
         {/* Donut overview grid */}
         <motion.div variants={item}>
-          <DashboardDonutGrid />
+          <DashboardDonutGrid onGo={onGo} />
         </motion.div>
         {error && (
           <motion.p variants={item} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</motion.p>
@@ -2002,6 +2010,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
+                {page === 'service-calls' && <CallsPage kind="service" />}
+                {page === 'workshop-calls' && <CallsPage kind="workshop" />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}

@@ -20,7 +20,9 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
   const [employeeFilter, setEmployeeFilter] = useState('');
-  const [view, setView] = useState<'cards' | 'table'>('table');
+  const [view, setView] = useState<'cards' | 'table'>(() =>
+    window.matchMedia('(max-width: 639px)').matches ? 'cards' : 'table'
+  );
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
 

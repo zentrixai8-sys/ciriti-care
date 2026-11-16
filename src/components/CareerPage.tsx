@@ -1,3 +1,4 @@
+import { uploadToCloudinary } from '../utils/cloudinary';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
@@ -73,6 +74,11 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
   const [applicantRole, setApplicantRole] = useState('');
   const [applicantMessage, setApplicantMessage] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [resume, setResume] = useState<File | null>(null);
+  const uploadedResume = useRef('');
+  const applicationRequest = useRef(crypto.randomUUID());
 
   const openPositionsRef = useRef<HTMLDivElement>(null);
 
@@ -88,18 +94,28 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
   const handleOpenApply = (job: JobOpening) => {
     setActiveJobForModal(job);
     setApplicantRole(job.title);
-    setIsSubmitted(false);
+    setIsSubmitted(false); setSubmitError(''); setResume(null); uploadedResume.current = ''; applicationRequest.current = crypto.randomUUID();
   };
 
   const handleOpenGeneralApply = () => {
     setIsGeneralApplyOpen(true);
     setApplicantRole('Spontaneous Application / General Profile');
-    setIsSubmitted(false);
+    setIsSubmitted(false); setSubmitError(''); setResume(null); uploadedResume.current = ''; applicationRequest.current = crypto.randomUUID();
   };
 
-  const handleSubmitApplication = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitted(true);
+  const handleSubmitApplication = async (e: React.FormEvent) => {
+    e.preventDefault(); if (submitting) return;
+    setSubmitting(true); setSubmitError('');
+    try {
+      if (resume && (!resume.name.toLowerCase().endsWith('.pdf') || resume.size > 5 * 1024 * 1024)) throw new Error('Upload a PDF resume up to 5 MB.');
+      if (resume && !uploadedResume.current) uploadedResume.current = (await uploadToCloudinary(resume, { folder: 'career-resumes' })).url;
+      const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+      const response = await fetch(base + '/api/career/applications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: applicationRequest.current, jobId: activeJobForModal?.id || null, name: applicantName, email: applicantEmail, phone: applicantPhone, experience: applicantExp, city: applicantCity, message: applicantMessage, resumeUrl: uploadedResume.current, resumeName: resume?.name || '' }) });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Could not submit your application.');
+      setIsSubmitted(true);
+    } catch (error) { setSubmitError(error instanceof Error ? error.message : 'Could not submit your application. Please retry.'); }
+    finally { setSubmitting(false); }
   };
 
   const handleSendViaWhatsApp = () => {
@@ -570,7 +586,7 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
                       Application Submitted Successfully!
                     </h3>
                     <p className="text-sm text-slate-600 max-w-md mx-auto">
-                      Thank you, <strong className="text-slate-900">{applicantName || 'Candidate'}</strong>. Our talent acquisition and biomedical leadership team will review your application for <strong className="text-cyan-700">{applicantRole}</strong> within 48 hours.
+                      Thank you, <strong className="text-slate-900">{applicantName || 'Candidate'}</strong>. Our talent acquisition and biomedical leadership team will review your application for <strong className="text-cyan-700">{applicantRole}</strong> and contact you if your profile matches.
                     </p>
                     <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
                       <button
@@ -696,6 +712,8 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
                         />
                       </div>
 
+                      <div><label htmlFor="career-resume" className="mb-1.5 block text-xs font-semibold text-slate-700">Resume (PDF, up to 5 MB, optional)</label><input id="career-resume" type="file" accept=".pdf,application/pdf" disabled={submitting} onChange={event => { setResume(event.target.files?.[0] || null); uploadedResume.current = ''; }} className="w-full rounded-xl border border-slate-300 p-3 text-sm" /></div>
+                      {submitError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{submitError}</p>}
                       <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
                         <div className="text-[11px] font-mono text-slate-500">
                           Resumes can also be emailed to <strong className="text-cyan-700">{BUSINESS_INFO.email}</strong>
@@ -707,7 +725,7 @@ export const CareerPage: React.FC<CareerPageProps> = ({ onBackToHome }) => {
                             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-slate-900 hover:bg-cyan-700 text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
                           >
                             <Send className="w-4 h-4" />
-                            <span>Submit Application</span>
+                            <span>{submitting ? 'Submitting application...' : 'Submit Application'}</span>
                           </button>
                         </div>
                       </div>

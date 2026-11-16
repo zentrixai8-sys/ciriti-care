@@ -1,3 +1,4 @@
+import { callRouter, callBreakdown } from './calls.js';
 import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
 import clientVisitHistoryRoutes from './clientVisitHistory.js';
 import expenseRoutes from './expenses.js';
@@ -68,6 +69,8 @@ router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
 router.use('/expenses', expenseRoutes);
+router.use('/service-calls', callRouter('service'));
+router.use('/workshop-calls', callRouter('workshop'));
 router.use('/visits', clientVisitHistoryRoutes);
 
 // Small polling payloads: never send complete records or tracking histories.
@@ -3378,6 +3381,7 @@ router.get('/kpi-breakdowns', async (_req, res) => {
       out.attendance = { parts: ['Present', 'Half-day', 'Punch-miss', 'Absent'], segments: seg };
     }
 
+    [out.serviceCalls, out.workshopCalls] = await Promise.all([callBreakdown(db, 'service'), callBreakdown(db, 'workshop')]);
     res.json({ ok: true, breakdowns: out });
   } catch (err) {
     console.error('[erp kpi-breakdowns] error:', err);

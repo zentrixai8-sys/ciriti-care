@@ -1,4 +1,4 @@
-import { publicCareerJobs } from './src/routes/careerJobs.js';
+import { publicCareerJobs, submitCareerApplication, careerApplicationLimiter } from './src/routes/careerJobs.js';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -129,6 +129,7 @@ app.post('/api/push/resubscribe', resubscribePush);
 app.use('/api', authRoutes);
 app.use('/api', enquiryRoutes);
 app.get('/api/career/jobs', publicCareerJobs);
+app.post('/api/career/applications', careerApplicationLimiter, submitCareerApplication);
 app.use('/api/erp', erpRoutes);
 
 // 404 handler

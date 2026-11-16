@@ -1,5 +1,5 @@
 export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; }
-export interface CareerJob { _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
+export interface CareerJob { applicationCount?: number; _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
@@ -496,7 +496,11 @@ export const erpApi = {
     ? patchJson<{ ok: boolean }>(`/customer-equipment/${data._id}`, data)
     : postJson<{ ok: boolean }>('/customer-equipment', data),
   deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
-  careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[] }>('/career-jobs'),
+  calls: (kind: 'service' | 'workshop', params: Record<string, string>) => getJson<{ ok: boolean; rows: CallRecord[]; total: number; page: number; limit: number; breakdown: { parts: string[]; segments: number[] } }>(`/${kind}-calls?${new URLSearchParams(params)}`),
+  saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
+  careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[]; stats: CareerStats }>('/career-jobs'),
+  careerApplications: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CareerApplication[]; total: number; page: number; limit: number }>(`/career-jobs/applications?${new URLSearchParams(params)}`),
+  reviewCareerApplication: (id: string, status: string, reviewNote: string) => patchJson<{ ok: boolean }>(`/career-jobs/applications/${id}`, { status, reviewNote }),
   saveCareerJob: (data: CareerJob) => data._id ? patchJson<{ ok: boolean }>('/career-jobs/' + data._id, data) : postJson<{ ok: boolean }>('/career-jobs', data),
   userDepartments: () => getJson<{ ok: boolean; rows: { _id: string; name: string }[] }>('/user-management/departments'),
   addUserDepartment: (name: string) => postJson<{ ok: boolean; row: { _id: string; name: string } }>('/user-management/departments', { name }),
@@ -906,3 +910,8 @@ export interface ClientVisitHistoryRow {
   departDateTime?: string; arriveDateTime?: string; outDateTime?: string; stayDuration?: string;
   personName?: string; contactNumber?: string; purpose?: string; discussionPoint?: string; nextMeetingDate?: string; remark?: string; address?: string; city?: string;
 }
+
+export interface CareerStats { totalJobs: number; published: number; applications: number; shortlisted: number; general: number }
+export interface CareerApplication { _id: string; jobId?: string; jobTitle: string; name: string; email: string; phone: string; city: string; experience: string; message?: string; resumeUrl?: string; resumeName?: string; status: string; reviewNote?: string; createdAt?: string }
+
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string }
