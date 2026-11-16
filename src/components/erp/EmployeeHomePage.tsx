@@ -6,11 +6,11 @@ import { QuickActions, type QuickAction } from './QuickActions';
 
 const tools = [
   { key: 'attendance', label: 'Attendance', count: 'attendance', icon: CalendarCheck },
-  { key: 'tasks', label: 'Pending tasks', count: 'pendingTasks', icon: ListChecks },
+  { key: 'leaves', label: 'My Leaves', count: 'leaves', icon: CalendarRange },
   { key: 'quotation', label: 'Quotations', count: 'quotations', icon: FileText },
-  { key: 'so', label: 'Sales orders', count: 'salesOrders', icon: Truck },
-  { key: 'leaves', label: 'My leaves', count: 'leaves', icon: CalendarRange },
-  { key: 'followup', label: 'Visits', count: 'visits', icon: Navigation },
+  { key: 'followup', label: 'Visit', count: 'visits', icon: Navigation },
+  { key: 'tasks', label: 'Pending Task', count: 'pendingTasks', icon: ListChecks },
+  { key: 'so', label: 'Sale Order', count: 'salesOrders', icon: Truck },
 ] as const;
 
 export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, quickActions }: { user: ErpUser; onGo: (page: T) => void; allowedPages: T[]; quickActions: QuickAction<T>[] }) {
@@ -38,7 +38,7 @@ export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, q
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <section>
       <div className="mb-2 flex items-center justify-between sm:mb-3"><h3 className="text-sm font-semibold text-slate-900 sm:text-base">My overview</h3><span className="text-xs font-semibold text-slate-600">All time</span></div>
-      <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {visible.map(({ key, label, count, icon: Icon }, index) => <button type="button" key={key} title={`Open ${label}`} aria-label={`Open ${label}`} onClick={() => onGo(key as T)} className="group relative min-w-0 cursor-pointer rounded-2xl border border-slate-300 bg-slate-100 p-2.5 text-left shadow-sm transition-all hover:border-teal-600 hover:bg-teal-50 hover:shadow-md active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:rounded-3xl sm:p-4">
           <ChevronRight aria-hidden="true" className="absolute right-2 top-3 h-3.5 w-3.5 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-800 sm:right-3 sm:top-4" />
           <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl ${index % 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
