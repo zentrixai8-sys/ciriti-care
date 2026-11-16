@@ -7,9 +7,10 @@ const endpoints = {
   hr: ['expenses', 'career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
   sales: ['customer-equipment', 'enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
   accounts: ['expenses', 'billings', 'payment-followups', 'company-settings'],
-  inventory: ['products', 'parts'],
+  inventory: ['products', 'parts', 'store-management'],
 };
 export function canAccess(role, path, method = 'GET', pages) {
+  if (path.split('/')[1] === 'training-videos' && method === 'GET' && ['admin','superadmin','employee','user','sales','hr','accounts','inventory'].includes(role)) return true;
   const permission = employeePageAccess(role, path, method, pages);
   if (permission !== null) return permission;
   if (role === 'user') role = 'sales';

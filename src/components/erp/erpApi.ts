@@ -1,3 +1,6 @@
+export interface TrainingVideo { _id?: string; title: string; module: string; description: string; url: string; }
+export interface StoreItem { _id?: string; requestId?: string; name: string; sku: string; category: string; unit: string; location: string; minStock: number; quantity: number; }
+export interface StockMovement { requestId: string; type: string; quantity: number; reference: string; recipient: string; notes: string; createdAt?: string; createdBy?: string; createdByName?: string; delta?: number; }
 export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; }
 export interface CareerJob { applicationCount?: number; _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
@@ -490,6 +493,13 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 }
 
 export const erpApi = {
+  trainingVideos: () => getJson<{ ok: boolean; rows: TrainingVideo[] }>('/training-videos'),
+  saveTrainingVideo: (data: TrainingVideo) => data._id ? patchJson('/training-videos/' + data._id, data) : postJson('/training-videos', data),
+  deleteTrainingVideo: (id: string) => deleteJson('/training-videos/' + id),
+  storeItems: (params: Record<string,string>) => getJson<{ ok: boolean; rows: StoreItem[]; total: number; stats: { items: number; units: number; low: number } }>('/store-management?' + new URLSearchParams(params)),
+  saveStoreItem: (data: StoreItem) => data._id ? patchJson('/store-management/' + data._id, data) : postJson('/store-management', data),
+  stockMovement: (id: string, data: StockMovement) => postJson('/store-management/' + id + '/movements', data),
+  stockHistory: (id: string, page: number) => getJson<{ ok: boolean; rows: StockMovement[]; total: number }>('/store-management/' + id + '/history?page=' + page),
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
   customerEquipment: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CustomerEquipment[]; total: number; summary?: { hospitals: number; brands: number }; page: number; limit: number }>(`/customer-equipment?${new URLSearchParams(params)}`),
   saveCustomerEquipment: (data: CustomerEquipment) => data._id

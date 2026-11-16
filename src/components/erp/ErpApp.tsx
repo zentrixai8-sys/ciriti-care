@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
+  Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
   ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2,
@@ -44,7 +44,20 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+
+function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
+  const reduced = useReducedMotion();
+  return <motion.section initial={reduced ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="relative isolate flex min-h-[55dvh] flex-col items-center justify-center overflow-hidden rounded-3xl border border-slate-300 bg-white/90 px-5 py-12 text-center shadow-sm sm:min-h-[60vh]">
+    <motion.div aria-hidden="true" className="pointer-events-none absolute -z-10 h-64 w-64 rounded-full bg-amber-200/25 blur-3xl" animate={reduced ? undefined : { x: [-60, 60, -60], y: [20, -30, 20], scale: [1, 1.2, 1] }} transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }} />
+    <motion.span className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-slate-900 text-amber-300 shadow-lg" animate={reduced ? undefined : { y: [0, -10, 0], rotate: [0, -3, 3, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}><Icon className="h-10 w-10" /></motion.span>
+    <motion.p initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15, duration: 0.6 }} className="text-sm font-bold uppercase tracking-widest text-slate-600">{title}</motion.p>
+    <motion.h2 initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.7 }} className="relative mt-4 overflow-hidden text-4xl font-black tracking-tight text-slate-950 sm:text-6xl lg:text-7xl">COMING SOON
+      {!reduced && <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent" initial={{ x: '-120%' }} animate={{ x: ['-120%', '120%', '120%'] }} transition={{ duration: 5, repeat: Infinity, times: [0, 0.45, 1], ease: 'easeInOut' }} />}
+    </motion.h2>
+    <div aria-hidden="true" className="relative mt-6 h-1.5 w-24 overflow-hidden rounded-full bg-amber-100"><motion.div className="absolute inset-y-0 left-0 w-12 rounded-full bg-amber-400" animate={reduced ? undefined : { x: [0, 48, 0] }} transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }} /></div>
+  </motion.section>;
+}
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -93,11 +106,13 @@ const ADMIN_NAV: NavSection[] = [
     items: [
       { key: 'catalog', label: 'Catalog', icon: Package },
       { key: 'parts', label: 'Parts', icon: Layers },
+      { key: 'store', label: 'Store Management', icon: Warehouse },
     ],
   },
   {
     title: 'System',
     items: [
+      { key: 'training', label: 'Training Videos', icon: Video },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
     ],
   },
@@ -124,6 +139,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
+  training: 'Training Videos', store: 'Store Management',
   expenses: 'Expenses',
   dashboard: 'Dashboard',
   tasks: 'One-Time Tasks',
@@ -1637,12 +1653,12 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const still = useReducedMotion();
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
-    hr: ['hr', 'expenses'],
+    hr: ['hr', 'expenses', 'training'],
     sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
-    accounts: ['billing', 'payments', 'expenses'],
-    inventory: ['catalog', 'parts'],
+    accounts: ['billing', 'payments', 'expenses', 'training'],
+    inventory: ['catalog', 'parts', 'store', 'training'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses'].includes(key)), 'catalog', 'expenses'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses'].includes(key)), 'catalog', 'expenses', 'training'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
       { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -2006,6 +2022,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'employees' && <EmployeePage />}
                 {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
+                {page === 'training' && <ComingSoonPage title="Training Videos" icon={Video} />}
+                {page === 'store' && <ComingSoonPage title="Store Management" icon={Warehouse} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}

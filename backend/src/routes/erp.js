@@ -1,3 +1,5 @@
+import trainingVideosRoutes from './trainingVideos.js';
+import storeManagementRoutes from './storeManagement.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
 import { callRouter, callBreakdown } from './calls.js';
 import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
@@ -66,6 +68,8 @@ const MAX = 300;
 
 const router = Router();
 router.use(departmentAccess);
+router.use('/training-videos', trainingVideosRoutes);
+router.use('/store-management', storeManagementRoutes);
 router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);

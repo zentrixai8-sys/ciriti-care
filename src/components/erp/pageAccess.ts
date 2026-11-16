@@ -1,4 +1,5 @@
 export const PAGE_ACCESS_OPTIONS = [
+  { key: 'training', label: 'Training Videos' }, { key: 'store', label: 'Store Management' },
   { key: 'expenses', label: 'Expenses' },
   { key: 'attendance', label: 'Attendance' }, { key: 'leaves', label: 'Leave' },
   { key: 'so', label: 'Sales Orders (SO)' }, { key: 'quotation', label: 'Quotation' },
