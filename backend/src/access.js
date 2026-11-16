@@ -1,3 +1,4 @@
+import { employeePageAccess } from './pageAccess.js';
 import { ObjectId } from 'mongodb';
 import { getDb } from './db.js';
 import { tokenHash } from './push.js';
@@ -8,7 +9,11 @@ const endpoints = {
   accounts: ['billings', 'payment-followups', 'company-settings'],
   inventory: ['products', 'parts'],
 };
-export function canAccess(role, path, method = 'GET') {
+export function canAccess(role, path, method = 'GET', pages) {
+  const permission = employeePageAccess(role, path, method, pages);
+  if (permission !== null) return permission;
+  if (role === 'user') role = 'sales';
+  if (role === 'hr' && method === 'GET' && path === '/user-management/departments') return true;
   if (['admin', 'superadmin', 'employee'].includes(role)) return true;
   const resource = path.split('/').filter(Boolean)[0];
   if (resource === 'push') return true;
@@ -32,11 +37,12 @@ export async function departmentAccess(req, res, next) {
     if (!session || !ObjectId.isValid(session.userId)) return res.status(401).json({ ok: false, error: 'Session expired. Please log in again.' });
     let account;
     for (const [collection, fallback] of [[process.env.MONGODB_USERS_COLLECTION || 'users', 'client'], [process.env.MONGODB_ADMINS_COLLECTION || 'admins', 'admin'], [process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees', 'employee']]) {
-      account = await db.collection(collection).findOne({ _id: new ObjectId(session.userId) }, { projection: { role: 1, status: 1 } });
+      account = await db.collection(collection).findOne({ _id: new ObjectId(session.userId) }, { projection: { role: 1, status: 1, pageAccess: 1 } });
       if (account) { account.role ||= fallback; break; }
     }
     if (!account || ['inactive', 'disabled'].includes(account.status)) return res.status(401).json({ ok: false, error: 'Account is unavailable.' });
-    if (!canAccess(account.role, req.path, req.method)) return res.status(403).json({ ok: false, error: 'Your department does not have access to this module.' });
+    if (!canAccess(account.role, req.path, req.method, account.pageAccess)) return res.status(403).json({ ok: false, error: 'Your department does not have access to this module.' });
+    if (['user', 'employee', 'sales'].includes(account.role) && req.path.startsWith('/attendance') && req.method !== 'GET' && req.path !== '/attendance/mark') return res.status(403).json({ ok: false, error: 'Use the live attendance punch. Manual attendance changes require an administrator.' });
     req.accountRole = account.role;
     next();
   } catch { res.status(500).json({ ok: false, error: 'Could not verify access.' }); }

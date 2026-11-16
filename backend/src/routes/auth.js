@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_ACCESS } from '../pageAccess.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
@@ -26,14 +27,16 @@ router.post('/login', async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
-    return res.status(400).json({ ok: false, error: 'Email and password are required' });
+  if (!email || email.length > 254 || !password) {
+    return res.status(400).json({ ok: false, error: 'User ID or email and password are required' });
   }
 
   const verify = async (collection, defaultRole) => {
-    const user = await collection.findOne({ email });
+    const user = await collection.findOne(defaultRole === 'employee'
+      ? { $or: [{ email }, { loginId: email }, { $expr: { $eq: [{ $toLower: { $ifNull: ['$empCode', ''] } }, email] } }] }
+      : { email });
     const hash = user?.password || user?.passwordHash || '';
-    if (!user || !hash) return null;
+    if (!user || !hash || ['inactive', 'disabled'].includes(user.status)) return null;
     const valid = hash.startsWith('$2') ? await bcrypt.compare(password, hash) : password === hash;
     if (!valid) return null;
     return {
@@ -42,6 +45,7 @@ router.post('/login', async (req, res) => {
       name: user.fullName || user.username || user.name || '',
       phone: user.phone || '',
       role: user.role || defaultRole,
+      pageAccess: Array.isArray(user.pageAccess) ? user.pageAccess : DEFAULT_PAGE_ACCESS,
       profilePicture: user.profilePicture || '',
     };
   };

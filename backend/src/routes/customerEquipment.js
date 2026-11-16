@@ -3,7 +3,30 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
 
 const router = Router();
-const collection = 'customerequipment';
+const collection = 'customerequipments';
+const customerCollection = process.env.MONGODB_CUSTOMERS_COLLECTION || 'customers';
+
+// Match the established database schema; the API keeps the page's field names.
+function storedRecord(record) {
+  const { equipmentName, brand, startDate, endDate, ...rest } = record;
+  return { ...rest, equipment: equipmentName, make: brand, startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null };
+}
+
+export function equipmentPipeline(filter, page) {
+  return [
+    { $lookup: { from: customerCollection, localField: 'customerId', foreignField: '_id', pipeline: [{ $project: { hospitalName: 1, fullName: 1, name: 1, contactPerson: 1 } }], as: '_customer' } },
+    { $project: {
+      hospitalName: { $ifNull: ['$hospitalName', { $ifNull: [{ $arrayElemAt: ['$_customer.hospitalName', 0] }, { $arrayElemAt: ['$_customer.name', 0] }] }] },
+      contactPerson: { $ifNull: ['$contactPerson', { $ifNull: [{ $arrayElemAt: ['$_customer.fullName', 0] }, { $arrayElemAt: ['$_customer.contactPerson', 0] }] }] },
+      equipmentName: { $ifNull: ['$equipment', '$equipmentName'] }, brand: { $ifNull: ['$make', '$brand'] },
+      serialNumber: 1, contractType: 1, createdAt: 1,
+      startDate: { $convert: { input: '$startDate', to: 'date', onError: null, onNull: null } },
+      endDate: { $convert: { input: '$endDate', to: 'date', onError: null, onNull: null } },
+    } },
+    { $match: filter },
+    { $facet: { rows: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (page - 1) * 25 }, { $limit: 25 }], total: [{ $count: 'count' }] } },
+  ];
+}
 const types = ['AMC', 'CMC', 'Value CMC', 'Warranty', 'Extended Warranty'];
 const fields = ['hospitalName', 'contactPerson', 'equipmentName', 'brand', 'serialNumber', 'contractType', 'startDate', 'endDate'];
 function validate(body) {
@@ -26,11 +49,10 @@ router.get('/', async (req, res) => {
     for (const key of ['hospitalName', 'equipmentName', 'brand']) if (req.query[key]) filter[key] = { $regex: escape(req.query[key]), $options: 'i' };
     if (req.query.contractType) filter.contractType = String(req.query.contractType);
     const coll = (await getDb()).collection(collection);
-    const [rows, total] = await Promise.all([
-      coll.find(filter, { projection: Object.fromEntries([...fields, 'createdAt'].map((key) => [key, 1])) }).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(25).toArray(),
-      coll.countDocuments(filter),
-    ]);
-    res.json({ ok: true, rows, total, page, limit: 25 });
+    const [result] = await coll.aggregate(equipmentPipeline(filter, page)).toArray();
+    const day = (value) => value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString().slice(0, 10) : '';
+    const rows = (result?.rows || []).map((row) => ({ ...row, hospitalName: row.hospitalName || '', contactPerson: row.contactPerson || '', equipmentName: row.equipmentName || '', brand: row.brand || '', startDate: day(row.startDate), endDate: day(row.endDate) }));
+    res.json({ ok: true, rows, total: result?.total?.[0]?.count || 0, page, limit: 25 });
   } catch { res.status(500).json({ ok: false, error: 'Could not load customer equipment.' }); }
 });
 router.post('/', async (req, res) => {
@@ -38,7 +60,7 @@ router.post('/', async (req, res) => {
   try { record = validate(req.body); } catch (err) { return res.status(400).json({ ok: false, error: err.message }); }
   try {
     const now = new Date();
-    const result = await (await getDb()).collection(collection).insertOne({ ...record, createdAt: now, updatedAt: now });
+    const result = await (await getDb()).collection(collection).insertOne({ ...storedRecord(record), createdAt: now, updatedAt: now });
     res.status(201).json({ ok: true, id: result.insertedId });
   } catch { res.status(500).json({ ok: false, error: 'Could not save equipment.' }); }
 });
@@ -47,7 +69,7 @@ router.patch('/:id', async (req, res) => {
   let record;
   try { record = validate(req.body); } catch (err) { return res.status(400).json({ ok: false, error: err.message }); }
   try {
-    const result = await (await getDb()).collection(collection).updateOne({ _id: new ObjectId(req.params.id) }, { $set: { ...record, updatedAt: new Date() } });
+    const result = await (await getDb()).collection(collection).updateOne({ _id: new ObjectId(req.params.id) }, { $set: { ...storedRecord(record), updatedAt: new Date() } });
     if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Equipment not found.' });
     res.json({ ok: true });
   } catch { res.status(500).json({ ok: false, error: 'Could not update equipment.' }); }

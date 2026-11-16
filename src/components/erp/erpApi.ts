@@ -1,3 +1,4 @@
+export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; }
 export interface CareerJob { _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
 
@@ -16,6 +17,7 @@ export interface CustomerEquipment {
   brand: string; serialNumber: string; contractType: string; startDate: string; endDate: string;
 }
 export interface ErpUser {
+  pageAccess?: string[];
   pushToken?: string;
   id?: string;
   email: string;
@@ -463,6 +465,10 @@ export const erpApi = {
   deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
   careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[] }>('/career-jobs'),
   saveCareerJob: (data: CareerJob) => data._id ? patchJson<{ ok: boolean }>('/career-jobs/' + data._id, data) : postJson<{ ok: boolean }>('/career-jobs', data),
+  userDepartments: () => getJson<{ ok: boolean; rows: { _id: string; name: string }[] }>('/user-management/departments'),
+  addUserDepartment: (name: string) => postJson<{ ok: boolean; row: { _id: string; name: string } }>('/user-management/departments', { name }),
+  managedUsers: (q: string, page: number) => getJson<{ ok: boolean; rows: ManagedUser[]; total: number }>('/user-management?' + new URLSearchParams({ q, page: String(page) })),
+  saveManagedUser: (user: ManagedUser) => user._id ? patchJson<{ ok: boolean }>('/user-management/' + user.source + '/' + user._id, user) : postJson<{ ok: boolean }>('/user-management', user),
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).

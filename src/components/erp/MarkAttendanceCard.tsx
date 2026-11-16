@@ -24,8 +24,8 @@ export const MarkAttendanceCard: React.FC<{
           setError('');
           const today_rec = res.row;
           if (today_rec) {
-            setTodayCheckIn(today_rec.inDateTime ? new Date(today_rec.inDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
-            setTodayCheckOut(today_rec.outDateTime ? new Date(today_rec.outDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
+            setTodayCheckIn(today_rec.inDateTime ? new Date(today_rec.inDateTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
+            setTodayCheckOut(today_rec.outDateTime ? new Date(today_rec.outDateTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
           } else {
             setTodayCheckIn('');
             setTodayCheckOut('');
@@ -67,9 +67,9 @@ export const MarkAttendanceCard: React.FC<{
     setSuccess('');
     try {
       const location = await fetchLocation();
-      await erpApi.markMyAttendance('checkin', location.latitude, location.longitude, location.address, location.accuracy);
-      setSuccess(`Checked in at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
-      setTodayCheckIn(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      const punch = await erpApi.markMyAttendance('checkin', location.latitude, location.longitude, location.address, location.accuracy);
+      setSuccess(`Checked in at ${new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`);
+      setTodayCheckIn(new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }));
       onRefresh?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check in');
@@ -85,9 +85,9 @@ export const MarkAttendanceCard: React.FC<{
     setSuccess('');
     try {
       const location = await fetchLocation();
-      await erpApi.markMyAttendance('checkout', location.latitude, location.longitude, location.address, location.accuracy);
-      setSuccess(`Checked out at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
-      setTodayCheckOut(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      const punch = await erpApi.markMyAttendance('checkout', location.latitude, location.longitude, location.address, location.accuracy);
+      setSuccess(`Checked out at ${new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`);
+      setTodayCheckOut(new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }));
       onRefresh?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check out');

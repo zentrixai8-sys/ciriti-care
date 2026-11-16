@@ -1,3 +1,4 @@
+import userManagementRoutes from './userManagement.js';
 import careerJobsRoutes from './careerJobs.js';
 import customerEquipmentRoutes from './customerEquipment.js';
 import { Router } from 'express';
@@ -57,6 +58,7 @@ const MAX = 300;
 
 const router = Router();
 router.use(departmentAccess);
+router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
 
@@ -655,10 +657,12 @@ const mapLinkOf = (lat, lon) => (lat !== '' && lon !== '' && lat != null && lon 
 const numOr = (v) => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n : ''; };
 
 // Mark attendance: check in or check out with GPS location
+// Attendance dates use India time; punch timestamps always come from the server.
+const attendanceDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 router.get('/attendance/today', pushSession, async (req, res) => {
   try {
     const db = await getDb();
-    const date = new Date().toISOString().slice(0, 10);
+    const date = attendanceDay();
     const row = await db.collection(COL.attendanceLogs).findOne({
       employeeId: new ObjectId(req.pushUserId), date,
     });
@@ -678,7 +682,7 @@ router.post('/attendance/mark', pushSession, async (req, res) => {
     if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) return res.status(400).json({ ok: false, error: 'Precise GPS location required (within 100 metres). Enable precise location and try again.' });
 
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10);
+    const dateStr = attendanceDay(now);
     const existing = await db.collection(COL.attendanceLogs).findOne({ employeeId: new ObjectId(req.pushUserId), date: dateStr });
 
     if (type === 'checkin') {
@@ -700,7 +704,7 @@ router.post('/attendance/mark', pushSession, async (req, res) => {
       );
       const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(req.pushUserId) }, { projection: { username: 1, empCode: 1 } });
       const who = emp?.username || emp?.empCode || 'Employee';
-      await emitNotification(db, { category: 'attendance', title: `${who} checked in`, body: `${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}${address ? ' · ' + address : ''}`, actorName: who, actorRole: 'employee', entity: 'attendance' });
+      await emitNotification(db, { category: 'attendance', title: `${who} checked in`, body: `${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}${address ? ' · ' + address : ''}`, actorName: who, actorRole: 'employee', entity: 'attendance' });
       res.json({ ok: true, type: 'checkin', time: now });
     } else {
       if (!existing?.inDateTime) return res.status(400).json({ ok: false, error: 'Check in first' });
@@ -2084,19 +2088,19 @@ router.get('/products-list', async (req, res) => {
 
 const asObjectId = (v) => (typeof v === 'string' && ObjectId.isValid(v) ? new ObjectId(v) : undefined);
 
-// Generate the next quotation number (CCME-QUOTE-###), unique within the collection.
+// Include the Indian calendar year and retain the running sequence from legacy quotations.
 async function nextQuotationNo(coll) {
-  const docs = await coll.find({ quotationNo: /^CCME-QUOTE-\d+$/ }, { projection: { quotationNo: 1 } }).toArray();
+  const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date());
+  const docs = await coll.find({ quotationNo: /^CCME-(?:QUOTE-\d+|QTN-\d{4}-\d+)$/ }, { projection: { quotationNo: 1 } }).toArray();
   let max = 0;
   for (const d of docs) {
-    const m = /CCME-QUOTE-(\d+)/.exec(d.quotationNo || '');
-    if (m) max = Math.max(max, parseInt(m[1], 10));
+    const match = /^(?:CCME-QUOTE-|CCME-QTN-\d{4}-)(\d+)$/.exec(d.quotationNo || '');
+    if (match) max = Math.max(max, Number(match[1]));
   }
   let n = max + 1;
-  // Guard against a clash with the other software's own numbering.
-  // eslint-disable-next-line no-await-in-loop
-  while (await coll.findOne({ quotationNo: `CCME-QUOTE-${String(n).padStart(3, '0')}` })) n += 1;
-  return `CCME-QUOTE-${String(n).padStart(3, '0')}`;
+  const number = () => 'CCME-QTN-' + year + '-' + String(n).padStart(3, '0');
+  while (await coll.findOne({ quotationNo: number() })) n += 1;
+  return number();
 }
 
 // Create a new quotation. ONLY inserts into the quotations collection, matching the

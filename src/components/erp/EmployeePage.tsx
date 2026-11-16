@@ -9,6 +9,14 @@ import { erpApi, fmtDate, notifyActivity, type EmployeeLinkedCounts } from './er
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { CustomSelect } from './CustomSelect';
 
+const DepartmentSelect: React.FC<{ value: string; onChange: (value: string) => void; className: string }> = ({ value, onChange, className }) => {
+  const [names, setNames] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => { let active = true; setFailed(false); erpApi.userDepartments().then((r) => { if (active) setNames(r.rows.map((row) => row.name)); }).catch(() => { if (active) setFailed(true); }); return () => { active = false; }; }, [retry]);
+  return <><select aria-label="Department" className={className} value={value} onChange={(e) => onChange(e.target.value)}><option value="">Select department</option>{[...new Set([...names, ...(value ? [value] : [])])].map((name) => <option key={name} value={name}>{name}</option>)}</select>{failed && <button type="button" onClick={() => setRetry((v) => v + 1)} className="mt-1 text-xs text-red-600">Could not load departments. Retry</button>}</>;
+};
+
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
 interface Employee {
@@ -186,7 +194,7 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
     } finally { setSaving(false); }
   };
 
-  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
+  const fld = 'min-w-0 max-w-full w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
   const lbl = 'mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500';
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
@@ -201,12 +209,12 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
           </div>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
-        <div data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div data-lenis-prevent className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-5">
           <div>
             <label className={lbl}>Full name *</label>
             <input value={form.name} onChange={(ev) => set('name', ev.target.value)} placeholder="Employee name" className={fld} />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
             <div>
               <label className={lbl}>Email</label>
               <input value={form.email} onChange={(ev) => set('email', ev.target.value)} placeholder="email@company.com" className={fld} />
@@ -216,27 +224,27 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
               <input value={form.phone} onChange={(ev) => set('phone', ev.target.value)} placeholder="Mobile number" className={fld} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
             <div>
               <label className={lbl}>Designation</label>
               <input value={form.designation} onChange={(ev) => set('designation', ev.target.value)} placeholder="e.g. Sales Coordinator" className={fld} />
             </div>
             <div>
               <label className={lbl}>Department</label>
-              <input value={form.department} onChange={(ev) => set('department', ev.target.value)} placeholder="e.g. Sales / Service" className={fld} />
+              <DepartmentSelect value={form.department} onChange={(value) => set('department', value)} className={fld} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
             <div>
               <label className={lbl}>Location</label>
               <input value={form.locationName} onChange={(ev) => set('locationName', ev.target.value)} placeholder="City / office" className={fld} />
             </div>
             <div>
               <label className={lbl}>Status</label>
-              <CustomSelect value={form.status} onChange={(val) => set('status', val)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+              <select aria-label="Status" value={form.status} onChange={(ev) => set('status', ev.target.value)} className={fld}><option value="active">Active</option><option value="inactive">Inactive</option></select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0">
             <div>
               <label className={lbl}>Shift start</label>
               <input type="time" value={form.shiftStart} onChange={(ev) => set('shiftStart', ev.target.value)} className={fld} />
@@ -245,9 +253,9 @@ const EmployeeEditModal: React.FC<{ e: Employee; onClose: () => void; onSaved: (
               <label className={lbl}>Shift end</label>
               <input type="time" value={form.shiftEnd} onChange={(ev) => set('shiftEnd', ev.target.value)} className={fld} />
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className="col-span-1">
               <label className={lbl}>Week off</label>
-              <CustomSelect value={form.weekOff} onChange={(val) => set('weekOff', val)} options={[{ value: '', label: 'None' }, ...WEEKDAYS.map((d) => ({ value: d, label: d }))]} />
+              <select aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select>
             </div>
           </div>
           <div>
@@ -386,7 +394,7 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
     } finally { setSaving(false); }
   };
 
-  const fld = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
+  const fld = 'min-w-0 max-w-full w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition-all focus:ring-2 focus:ring-[#2b2b2b] focus:bg-white focus:ring-2 focus:ring-[#2b2b2b]/20';
   const lbl = 'mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500';
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !saving && onClose()}
@@ -398,27 +406,27 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
           <div><h3 className="text-lg font-bold text-slate-900">Add employee</h3><p className="text-sm text-slate-500">Employee code is assigned automatically.</p></div>
           <button onClick={() => !saving && onClose()} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
         </div>
-        <div data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div data-lenis-prevent className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-5">
           <div>
             <label className={lbl}>Full name *</label>
             <input value={form.name} onChange={(ev) => set('name', ev.target.value)} placeholder="Employee name" className={fld} />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
             <div><label className={lbl}>Email *</label><input value={form.email} onChange={(ev) => set('email', ev.target.value)} placeholder="email@company.com" className={fld} /></div>
             <div><label className={lbl}>Password * <span className="normal-case text-slate-400">(for login)</span></label><input value={form.password} onChange={(ev) => set('password', ev.target.value)} placeholder="Min 4 characters" className={fld} /></div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
             <div><label className={lbl}>Phone</label><input value={form.phone} onChange={(ev) => set('phone', ev.target.value)} placeholder="Mobile number" className={fld} /></div>
             <div><label className={lbl}>Designation</label><input value={form.designation} onChange={(ev) => set('designation', ev.target.value)} placeholder="e.g. Sales Coordinator" className={fld} /></div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><label className={lbl}>Department</label><input value={form.department} onChange={(ev) => set('department', ev.target.value)} placeholder="e.g. Sales / Service" className={fld} /></div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
+            <div><label className={lbl}>Department</label><DepartmentSelect value={form.department} onChange={(value) => set('department', value)} className={fld} /></div>
             <div><label className={lbl}>Salary (₹ / month)</label><input type="number" min="0" value={form.salary} onChange={(ev) => set('salary', ev.target.value)} placeholder="e.g. 25000" className={fld} /></div>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0">
             <div><label className={lbl}>Shift start</label><input type="time" value={form.shiftStart} onChange={(ev) => set('shiftStart', ev.target.value)} className={fld} /></div>
             <div><label className={lbl}>Shift end</label><input type="time" value={form.shiftEnd} onChange={(ev) => set('shiftEnd', ev.target.value)} className={fld} /></div>
-            <div className="col-span-2 sm:col-span-1"><label className={lbl}>Week off</label><CustomSelect value={form.weekOff} onChange={(val) => set('weekOff', val)} options={[{ value: '', label: 'None' }, ...WEEKDAYS.map((d) => ({ value: d, label: d }))]} /></div>
+            <div className="col-span-1"><label className={lbl}>Week off</label><select aria-label="Week off" value={form.weekOff} onChange={(ev) => set('weekOff', ev.target.value)} className={fld}><option value="">None</option>{WEEKDAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select></div>
           </div>
           {err && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{err}</p>}
         </div>
@@ -589,7 +597,7 @@ export const EmployeePage: React.FC = () => {
       {view === 'table' ? (
         <DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No employees found." hideToolbar />
       ) : loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 10 }).map((_, i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
         </div>
       ) : error ? (
@@ -600,7 +608,7 @@ export const EmployeePage: React.FC = () => {
           <p className="text-sm text-slate-400">No employees match this filter.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((e, i) => <EmployeeCard key={e._id ?? i} e={e} index={i} onView={setViewing} />)}
         </div>
       )}

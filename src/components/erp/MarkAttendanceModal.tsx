@@ -43,13 +43,12 @@ export const MarkAttendanceModal: React.FC<{
       setAddress('');
       // Load today's attendance
       if (user?.id) {
-        const today = new Date().toISOString().slice(0, 10);
-        erpApi.attendance({ date: today })
+        erpApi.myAttendanceToday(user.pushToken)
           .then((res) => {
-            const today_rec = (res.rows as any[] || []).find((r) => String(r.employeeId) === String(user.id));
+            const today_rec = res.row;
             if (today_rec) {
-              setTodayCheckIn(today_rec.inDateTime ? new Date(today_rec.inDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
-              setTodayCheckOut(today_rec.outDateTime ? new Date(today_rec.outDateTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
+              setTodayCheckIn(today_rec.inDateTime ? new Date(today_rec.inDateTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
+              setTodayCheckOut(today_rec.outDateTime ? new Date(today_rec.outDateTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
             } else {
               setTodayCheckIn('');
               setTodayCheckOut('');
@@ -100,9 +99,9 @@ export const MarkAttendanceModal: React.FC<{
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkin', lat, lon, address, accuracy);
-      setSuccess(`Checked in successfully at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
-      setTodayCheckIn(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      const punch = await erpApi.markMyAttendance('checkin', lat, lon, address, accuracy);
+      setSuccess(`Checked in successfully at ${new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`);
+      setTodayCheckIn(new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
         onSuccess?.();
         onClose();
@@ -123,9 +122,9 @@ export const MarkAttendanceModal: React.FC<{
     setError('');
     setSuccess('');
     try {
-      await erpApi.markMyAttendance('checkout', lat, lon, address, accuracy);
-      setSuccess(`Checked out successfully at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
-      setTodayCheckOut(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      const punch = await erpApi.markMyAttendance('checkout', lat, lon, address, accuracy);
+      setSuccess(`Checked out successfully at ${new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`);
+      setTodayCheckOut(new Date(punch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }));
       setTimeout(() => {
         onSuccess?.();
         onClose();

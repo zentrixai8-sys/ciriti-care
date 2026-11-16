@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_ACCESS, PAGE_ACCESS_OPTIONS } from './pageAccess';
 import { CustomerEquipmentPage } from './CustomerEquipmentPage';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1615,21 +1616,27 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     try { await disablePush(user.pushToken); } finally { finishLogout(); }
   };
   const still = useReducedMotion();
-  const isEmployee = user.role === 'employee';
+  const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr'],
     sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
     accounts: ['billing', 'payments'],
     inventory: ['catalog', 'parts'],
   };
-  const allowedPages = departmentPages[user.role];
-  const navSections = isEmployee ? EMPLOYEE_NAV : allowedPages
+  const allowedPages: PageKey[] | undefined = isEmployee ? (user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)) as PageKey[] : departmentPages[user.role];
+  const navSections: NavSection[] = isEmployee ? [
+    { title: 'My work', items: [
+      { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
+      { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
+      ...ADMIN_NAV.flatMap((section) => section.items).filter((item) => !['attendance', 'leaves'].includes(item.key)),
+    ].filter((item) => allowedPages?.includes(item.key as PageKey)) as NavItem[] },
+  ] : allowedPages
     ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => allowedPages.includes(item.key)) })).filter((section) => section.items.length)
     : ADMIN_NAV;
   const nav = navSections.flatMap((s) => s.items);
   const mobilePrimary = allowedPages ? allowedPages.slice(0, 4) : isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
-  const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0]) : entryPage === 'tasks' ? 'tasks' : entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
+  const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage === 'tasks' ? 'tasks' : entryPage === 'followup' ? 'followup' : entryPage === 'hr' && !isEmployee ? 'hr' : isEmployee ? 'attendance' : 'dashboard');
   const pageScrollRef = useRef<HTMLElement>(null);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -1972,7 +1979,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}
                 {page === 'tasks' && <TasksPage user={profile} admin={!isEmployee} />}
                 {page === 'notices' && <NotificationsPage />}
-                {page === 'settings' && <SettingsPage />}
+                {page === 'settings' && <SettingsPage canManageUsers={['admin', 'superadmin'].includes(profile.role)} />}
                 {page === 'profile' && (
                   <MyProfilePage user={profile} isEmployee={isEmployee} avatar={<Avatar sizes="h-28 w-28" text="text-4xl" ring="ring-4 ring-white/15" />}
                     uploading={uploading} uploadErr={uploadErr} onChangePhoto={() => fileRef.current?.click()} onGoHr={isEmployee || (allowedPages && !allowedPages.includes('hr')) ? undefined : () => go('hr')} />

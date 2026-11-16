@@ -9,15 +9,15 @@ function fixture() {
   let query, limit, offset;
   const rows = [{ _id: new ObjectId(), hospitalName: 'Hospital' }];
   const coll = {
-    find(filter) { query = filter; return { sort() { return this; }, skip(n) { offset = n; return this; }, limit(n) { limit = n; return this; }, async toArray() { return rows; } }; },
+    aggregate(pipeline) { query = pipeline.find((stage) => stage.$match).$match; const facet = pipeline.find((stage) => stage.$facet).$facet; offset = facet.rows.find((stage) => stage.$skip !== undefined).$skip; limit = facet.rows.find((stage) => stage.$limit).$limit; return { async toArray() { return [{ rows, total: [{ count: 60 }] }]; } }; },
     async countDocuments() { return 60; },
     async insertOne(record) { writes.push(record); return { insertedId: new ObjectId() }; },
     async updateOne(filter, update) { writes.push(update); return { matchedCount: 1 }; },
     async deleteOne() { return { deletedCount: 0 }; },
   };
   const router = Object.fromEntries(['get', 'post', 'patch', 'delete'].map((method) => [method, (path, handler) => { routes[method + path] = handler; }]));
-  const code = readFileSync(new URL('../src/routes/customerEquipment.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '').replace('export default router;', '');
-  vm.runInNewContext(code, { Router: () => router, ObjectId, getDb: async () => ({ collection(name) { assert.equal(name, 'customerequipment'); return coll; } }) });
+  const code = readFileSync(new URL('../src/routes/customerEquipment.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '').replace('export default router;', '').replace('export function', 'function');
+  vm.runInNewContext(code, { Router: () => router, ObjectId, process: { env: {} }, getDb: async () => ({ collection(name) { assert.equal(name, 'customerequipments'); return coll; } }) });
   return { writes, get query() { return query; }, get limit() { return limit; }, get offset() { return offset; }, async call(route, body = {}, query = {}, id = new ObjectId().toString()) {
     const response = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.body = data; return this; } };
     await routes[route]({ body, query, params: { id } }, response);

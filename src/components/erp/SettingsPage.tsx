@@ -1,6 +1,7 @@
+import { UserManagementPage } from './UserManagementPage';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings as SettingsIcon, Check, LayoutDashboard, Palette as PaletteIcon, Type, Save, RotateCcw, AlarmClock, Loader2, Bell } from 'lucide-react';
+import { Settings as SettingsIcon, Check, LayoutDashboard, Palette as PaletteIcon, Type, Save, RotateCcw, AlarmClock, Loader2, Bell, Users } from 'lucide-react';
 import {
   CHART_STYLE_OPTIONS, getChartStyle, setChartStyle, type ChartStyle,
   THEME_OPTIONS, THEMES, PALETTES, getTheme, setTheme, type Theme,
@@ -94,12 +95,13 @@ const SECTIONS = [
   { key: 'font', label: 'Font style', icon: Type },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'attendance', label: 'Attendance', icon: AlarmClock },
+  { key: 'users', label: 'User Management', icon: Users },
 ] as const;
 type SectionKey = typeof SECTIONS[number]['key'];
 
 type Draft = { style: ChartStyle; theme: Theme; font: AppFont };
 
-export const SettingsPage: React.FC = () => {
+export const SettingsPage: React.FC<{ canManageUsers?: boolean }> = ({ canManageUsers = false }) => {
   const [section, setSection] = useState<SectionKey>('dashboard');
   const [saved, setSaved] = useState<Draft>({ style: getChartStyle(), theme: getTheme(), font: getAppFont() });
   const [draft, setDraft] = useState<Draft>(saved);
@@ -199,7 +201,7 @@ export const SettingsPage: React.FC = () => {
       <div className="flex flex-col gap-5 lg:flex-row">
         {/* section nav */}
         <nav className="flex shrink-0 gap-2 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-visible">
-          {SECTIONS.map(({ key, label, icon: Icon }) => (
+          {SECTIONS.filter((item) => item.key !== 'users' || canManageUsers).map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setSection(key)}
               className={`flex shrink-0 items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-semibold transition-colors ${section === key ? 'bg-[#2b2b2b] text-white shadow-md' : 'bg-white/70 text-slate-600 ring-1 ring-black/5 hover:text-[#2b2b2b]'}`}>
               <Icon className="h-4 w-4" /> {label}
@@ -209,6 +211,7 @@ export const SettingsPage: React.FC = () => {
 
         {/* content */}
         <div className="min-w-0 flex-1">
+          {section === 'users' && canManageUsers && <UserManagementPage />}
           {section === 'dashboard' && (
             <div className={`${GLASS} p-5`}>
               <h3 className="text-sm font-semibold text-slate-800">Dashboard chart style</h3>

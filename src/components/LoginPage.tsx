@@ -70,7 +70,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
     e.preventDefault();
     setApiError('');
     const next: typeof errors = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = 'Please enter a valid email address';
+    if (!email.trim()) next.email = 'Please enter your User ID or email address';
     if (!password) next.password = 'Please enter your password';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -255,18 +255,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
               <h2 className="hidden lg:mt-4 lg:block lg:text-2xl lg:font-bold lg:tracking-tight lg:text-slate-900" style={{ fontFamily: 'Inter, sans-serif' }}>
                 Log in
               </h2>
-              <p className="hidden lg:mt-1 lg:block lg:text-sm lg:text-slate-500">Use the email address registered with Criti Care.</p>
+              <p className="hidden lg:mt-1 lg:block lg:text-sm lg:text-slate-500">Use your employee User ID or registered email address.</p>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5 lg:mt-7 lg:space-y-5">
             <div>
               <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Email address
+                User ID / Email address
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="login-email"
-                  type="email"
+                  type="text"
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
