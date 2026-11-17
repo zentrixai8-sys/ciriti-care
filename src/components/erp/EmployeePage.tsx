@@ -379,6 +379,7 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
   const set = (k: keyof typeof form, v: string) => setForm((p) => ({ ...p, [k]: v }));
 
   const save = async () => {
+    if (saving) return;
     if (!form.name.trim()) { setErr('Name is required.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { setErr('Enter a valid email.'); return; }
     if (form.password.trim().length < 4) { setErr('Password must be at least 4 characters.'); return; }
@@ -391,7 +392,9 @@ const AddEmployeeModal: React.FC<{ onClose: () => void; onCreated: (row: Employe
       });
       if (res.row) onCreated(res.row as Employee);
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Could not add employee.');
+      setErr(ex instanceof TypeError && /fetch|network|load failed/i.test(ex.message)
+        ? 'Server connection was interrupted. Your details are still here. Check the employee list before trying again, in case the save completed.'
+        : ex instanceof Error ? ex.message : 'Could not add employee.');
     } finally { setSaving(false); }
   };
 

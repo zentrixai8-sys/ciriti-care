@@ -122,8 +122,8 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
-async function postJson<T>(path: string, body: unknown, token?: string): Promise<T> {
-  const res = await authenticatedFetch(`${API_URL}/api/erp${path}`, {
+async function postJson<T>(path: string, body: unknown, token?: string, baseUrl = API_URL): Promise<T> {
+  const res = await authenticatedFetch(`${baseUrl}/api/erp${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
@@ -601,7 +601,8 @@ export const erpApi = {
   updateEmployee: (id: string, data: { name?: string; email?: string; phone?: string; locationName?: string; status?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/team/${id}`, data),
   createEmployee: (data: { name: string; email: string; password: string; phone?: string; designation?: string; department?: string; shiftStart?: string; shiftEnd?: string; weekOff?: string; salary?: string }) =>
-    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data),
+    postJson<{ ok: boolean; row?: Record<string, unknown> }>('/team', data, undefined,
+      typeof window !== 'undefined' && ['criticaremedicals.com', 'www.criticaremedicals.com'].includes(window.location.hostname) ? '' : API_URL),
   // Resolves (rather than throwing) on 409 so the caller can show what the
   // employee is still linked to and offer a forced delete.
   deleteEmployee: async (id: string, force = false): Promise<EmployeeDeleteResponse> => {
