@@ -1,3 +1,4 @@
+import { reportExpiredSession } from '../../utils/erpSession';
 import { playNotificationSound, unlockNotificationAudio, useNotificationSound } from './notificationSound';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BellRing, CheckCircle2, Send, Smartphone, Volume2, X } from 'lucide-react';
@@ -28,6 +29,8 @@ async function syncSubscription(token: string) {
     }
     subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
     const response = await fetch(`${api}/api/erp/push/subscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ subscription }) });
+    reportExpiredSession(response.status, token);
+
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not enable notifications.');
     // Let the service worker re-register by itself if the browser rotates the subscription
@@ -98,6 +101,8 @@ export function usePushSetup(token?: string) {
       if (!token) throw new Error('Please log in again.');
       await syncSubscription(token);
       const response = await fetch(`${api}/api/erp/push/test`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ background }) });
+      reportExpiredSession(response.status, token);
+
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not send test notification.');
       setMessage(background ? 'Background test saved on the server. Close this app now; expect a push in 30-90 seconds. Keep internet on and do not log out.' : 'Test queued. Check your device notifications.');

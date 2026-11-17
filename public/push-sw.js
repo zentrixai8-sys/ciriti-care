@@ -71,14 +71,22 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const paths = ['/login', '/login?erpPage=hr&hrTab=leaves', ...pages.map((page) => '/login?erpPage=' + page)];
   const path = paths.includes(event.notification.data?.url) ? event.notification.data.url : '/login';
-  const url = new URL(path, self.location.origin).href;
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
-    for (const client of windows) {
-      if (new URL(client.url).origin === self.location.origin) {
-        try { await client.navigate(url); } catch { /* uncontrolled client */ }
-        return client.focus();
-      }
+  const destination = new URL(path, self.location.origin);
+  // Even a second alert for the same page must cause a fresh document navigation.
+  destination.searchParams.set('_notification', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+  const url = destination.href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const appWindows = windows.filter(client => {
+      try { const current = new URL(client.url); return current.origin === self.location.origin && /^\/login\/?$/.test(current.pathname); }
+      catch { return false; }
+    }).sort((a, b) => Number(b.focused) - Number(a.focused));
+    for (const client of appWindows) {
+      try {
+        const navigated = await client.navigate(url);
+        if (navigated) { await navigated.focus().catch(() => {}); return; }
+      } catch { /* Try another app window or open a fresh one, never focus stale data. */ }
     }
     return self.clients.openWindow(url);
-  }));
+  })());
 });

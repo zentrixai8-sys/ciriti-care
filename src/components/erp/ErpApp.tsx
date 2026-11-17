@@ -1092,9 +1092,28 @@ const DashboardDonutGrid: React.FC<{ onGo: (page: PageKey, tab?: HrTab) => void 
   const chartStyle = useChartStyle();
   const palette = usePaletteColors();
   const [live, setLive] = useState<Record<string, { parts: string[]; segments: number[] }>>({});
-  useEffect(() => { erpApi.kpiBreakdowns().then((r) => setLive(r.breakdowns || {})).catch(() => {}); }, []);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setLoadError(false);
+    erpApi.kpiBreakdowns().then(r => { if (active) setLive(r.breakdowns || {}); })
+      .catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+  if (loading) return <div role="status" aria-label="Loading dashboard cards" aria-busy="true" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <span className="sr-only">Loading dashboard cards...</span>
+    {DASHBOARD_DONUTS.map(tile => <div key={tile.label} aria-hidden="true" className="flex min-w-0 flex-col rounded-[1.6rem] bg-gradient-to-b from-white to-[#f3f6f6] p-4 shadow-[0_10px_28px_-14px_rgba(15,78,74,0.35)] ring-1 ring-black/[0.045]">
+      <div className="flex items-center gap-2"><div className="erp-skeleton h-8 w-8 shrink-0 rounded-xl" /><div className="erp-skeleton h-3 w-24 rounded" /><div className="erp-skeleton ml-auto h-5 w-8 rounded-full" /></div>
+      <div className="mt-1 flex min-h-[116px] items-center justify-center"><div className="erp-skeleton h-24 w-28 rounded-[50%]" /></div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">{tile.parts.map(part => <div key={part} className="flex h-[15px] items-center gap-1.5"><div className="erp-skeleton h-2 w-2 rounded" /><div className="erp-skeleton h-2 flex-1 rounded" /><div className="erp-skeleton ml-2 h-2 w-4 rounded" /></div>)}</div>
+    </div>)}
+  </div>;
   return (
   <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {loadError && <p role="alert" className="col-span-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Dashboard charts could not load.<button type="button" onClick={() => setRetry(v => v + 1)} className="min-h-10 rounded-lg border border-red-300 bg-white px-3 font-semibold">Retry</button></p>}
     {DASHBOARD_DONUTS.map((tile) => {
       const { label, icon: Icon, dataKey } = tile;
       // Display counts only when the backend supplies a breakdown.
@@ -1125,7 +1144,7 @@ const DashboardDonutGrid: React.FC<{ onGo: (page: PageKey, tab?: HrTab) => void 
             <span title="Total records" className="inline-flex shrink-0 rounded-full bg-[#2a9d8f]/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#157a6e] ring-1 ring-[#2a9d8f]/30">{isLive ? total.toLocaleString('en-IN') : '—'}</span>
           </div>
           <div className="relative mt-1">
-            <div className="flex min-h-[116px] items-center justify-center">{isLive ? <TileChart segments={segments} style={chartStyle} palette={palette} /> : <p className="text-xs text-slate-400">Data unavailable</p>}</div>
+            <div className="flex min-h-[116px] items-center justify-center">{isLive ? <TileChart segments={segments} style={chartStyle} palette={palette} /> : <p className="text-xs text-slate-400">{loadError ? 'Could not load chart' : 'No data to display'}</p>}</div>
           </div>
           {/* per-segment legend with record counts */}
           <div className="relative mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
@@ -1454,16 +1473,15 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
               </div>
               <div className="flex items-center gap-5">
                 <div className="text-right">
-                  <p className="text-3xl font-extralight leading-none text-[#1f1f1f]">{compactINR(weekRevenue)}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{weekDeals} quotation{weekDeals === 1 ? '' : 's'}</p>
+                  {!data && !error ? <div role="status" aria-label="Loading revenue totals" className="space-y-2"><div aria-hidden="true" className="erp-skeleton ml-auto h-8 w-24 rounded-lg" /><div aria-hidden="true" className="erp-skeleton ml-auto h-3 w-20 rounded" /></div> : <><p className="text-3xl font-extralight leading-none text-[#1f1f1f]">{data ? compactINR(weekRevenue) : '?'}</p><p className="mt-1 text-[11px] text-slate-500">{data ? weekDeals + (weekDeals === 1 ? ' quotation' : ' quotations') : 'Could not load totals'}</p></>}
                 </div>
                 <CornerLink onClick={() => onGo('quotation')} label="Open quotations" />
               </div>
             </div>
             <div className="mt-5">
               {!data && !error ? (
-                <div className="h-32 animate-pulse rounded-2xl bg-white/50" />
-              ) : revenueWeek.length === 0 ? (
+                <div role="status" aria-label="Loading revenue chart" aria-busy="true" className="space-y-3"><div aria-hidden="true" className="flex h-32 items-end gap-3 rounded-2xl border-b border-slate-200 px-3">{[35,60,45,80,55,95,70].map((height,i) => <div key={i} className="erp-skeleton flex-1 rounded-t-lg" style={{height:height+'%'}} />)}</div><div aria-hidden="true" className="flex justify-between gap-3 px-3">{Array.from({length:7},(_,i) => <div key={i} className="erp-skeleton h-2 w-8 rounded" />)}</div></div>
+              ) : error && !data ? <EmptyChart label="Revenue could not load" /> : revenueWeek.length === 0 ? (
                 <EmptyChart label="No quotations in the last 7 days" />
               ) : (
                 <RevenueTrend rows={revenueWeek} mode={data?.revenueWindow ?? 'last7'} />
@@ -1482,10 +1500,8 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
             </div>
             <div className="mt-5">
               {!data && !error ? (
-                <div className="space-y-4">
-                  {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-9 animate-pulse rounded-xl bg-white/50" />)}
-                </div>
-              ) : topProducts.length === 0 ? (
+                <div role="status" aria-label="Loading top products" aria-busy="true" className="space-y-4">{Array.from({length:5},(_,i) => <div key={i} aria-hidden="true" className="flex items-center gap-3"><div className="erp-skeleton h-9 w-9 shrink-0 rounded-xl" /><div className="min-w-0 flex-1 space-y-2"><div className="erp-skeleton h-3 rounded" style={{width:(85-i*10)+'%'}} /><div className="erp-skeleton h-2 w-1/3 rounded" /></div><div className="erp-skeleton h-3 w-12 rounded" /></div>)}</div>
+              ) : error && !data ? <EmptyChart label="Top products could not load" /> : topProducts.length === 0 ? (
                 <EmptyChart label="No products quoted yet" />
               ) : (
                 <TopProducts rows={topProducts} />
@@ -1504,8 +1520,8 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
             </div>
             <div className="mt-5">
               {!data && !error ? (
-                <div className="h-[140px] animate-pulse rounded-full bg-white/50" />
-              ) : productMix.length === 0 ? (
+                <div role="status" aria-label="Loading product mix" aria-busy="true" className="flex min-h-[140px] flex-wrap items-center justify-center gap-6"><div aria-hidden="true" className="erp-skeleton relative h-32 w-32 shrink-0 rounded-full"><div className="absolute inset-5 z-10 rounded-full bg-[#faf9f3]" /></div><div aria-hidden="true" className="w-32 space-y-4">{Array.from({length:4},(_,i) => <div key={i} className="flex gap-2"><div className="erp-skeleton h-3 w-3 shrink-0 rounded" /><div className="erp-skeleton h-3 flex-1 rounded" /></div>)}</div></div>
+              ) : error && !data ? <EmptyChart label="Product mix could not load" /> : productMix.length === 0 ? (
                 <EmptyChart label="Nothing quoted yet" />
               ) : (
                 <ProductMixDonut rows={productMix} />
@@ -1989,7 +2005,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
               <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
-            {(isEmployee || !allowedPages) && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={go} />}
+            {(isEmployee || !allowedPages) && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={(target, tab) => {
+              const destination = new URL('/login', window.location.origin);
+              destination.searchParams.set('erpPage', target);
+              if (target === 'hr' && tab) destination.searchParams.set('hrTab', tab);
+              destination.searchParams.set('_notification', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+              window.location.assign(destination.href);
+            }} />}
             <button
               onClick={() => go('profile')}
               title="My Profile"

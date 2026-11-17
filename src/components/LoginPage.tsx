@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, MessageCircle, Phone, ShieldCheck, FileText, Wrench, ClipboardList } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { AppPermissions } from './AppPermissions';
 import { BUSINESS_INFO } from '../data/instrumentsData';
 import { ErpApp } from './erp/ErpApp';
-import type { ErpUser } from './erp/erpApi';
+import { setErpSession, type ErpUser } from './erp/erpApi';
+import { ERP_SESSION_EXPIRED } from '../utils/erpSession';
 
 const SESSION_KEY = 'criticare.user';
 
@@ -13,7 +14,13 @@ const SESSION_KEY = 'criticare.user';
 function readSession(): ErpUser | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as ErpUser) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as ErpUser;
+    if (!saved || typeof saved.id !== 'string' || !saved.id || typeof saved.pushToken !== 'string' || !saved.pushToken) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return saved;
   } catch {
     return null;
   }
@@ -52,7 +59,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome }) => {
   const [welcomeName, setWelcomeName] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<ErpUser | null>(() => readSession());
 
+  useEffect(() => {
+    const expired = (event: Event) => {
+      const token = (event as CustomEvent<{ token?: string }>).detail?.token;
+      // A delayed response from an old login must not clear a newer session.
+      if (!authUser?.pushToken || token !== authUser.pushToken) return;
+      try {
+        const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+        if (stored?.pushToken === token) localStorage.removeItem(SESSION_KEY);
+      } catch { /* Storage may be unavailable. In-memory logout still works. */ }
+      setErpSession(undefined);
+      setAuthUser(null); setWelcomeName(null); setPassword(''); setErrors({});
+      setEmail(authUser.email || '');
+      setApiError('Your session has expired. Please log in again to load your records and notifications.');
+    };
+    window.addEventListener(ERP_SESSION_EXPIRED, expired);
+    return () => window.removeEventListener(ERP_SESSION_EXPIRED, expired);
+  }, [authUser?.pushToken, authUser?.email]);
+
   const handleLogout = () => {
+    setErpSession(undefined);
     try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
     setAuthUser(null);
     setWelcomeName(null);

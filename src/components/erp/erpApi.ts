@@ -1,3 +1,4 @@
+import { reportExpiredSession } from '../../utils/erpSession';
 export interface TrainingVideo { _id?: string; title: string; module: string; description: string; url: string; }
 export interface StoreItem { _id?: string; requestId?: string; name: string; sku: string; category: string; unit: string; location: string; minStock: number; quantity: number; }
 export interface StockMovement { requestId: string; type: string; quantity: number; reference: string; recipient: string; notes: string; createdAt?: string; createdBy?: string; createdByName?: string; delta?: number; }
@@ -12,7 +13,10 @@ export function setErpSession(token?: string) { if (sessionToken !== token) pend
 async function authenticatedFetch(url: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (sessionToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${sessionToken}`);
-  return fetch(url, { ...init, headers });
+  const token = headers.get('Authorization')?.replace(/^Bearer /, '');
+  const response = await fetch(url, { ...init, headers });
+  reportExpiredSession(response.status, token);
+  return response;
 }
 
 export interface CustomerEquipment {
