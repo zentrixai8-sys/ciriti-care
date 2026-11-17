@@ -677,7 +677,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const headAccent = morning ? 'from-amber-400 to-orange-500' : 'from-indigo-400 to-violet-600';
 
   return (
-    <div className="space-y-3 sm:space-y-5">
+    <div className="sales-followup-page w-full min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere] sm:space-y-5">
       {/* Banner */}
       <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
         className={`relative overflow-hidden rounded-2xl border border-amber-100 sm:rounded-3xl bg-gradient-to-r ${morning ? 'from-amber-50 via-orange-50 to-white' : 'from-indigo-50 via-violet-50 to-white'} p-3.5 shadow-sm sm:p-6`}>
@@ -698,12 +698,12 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/70 bg-white p-2.5 sm:gap-3 sm:p-3 shadow-sm">
-        <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
+        <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[220px] sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sales person, company name, address…"
             className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-base outline-none sm:text-sm focus:border-cyan-400 focus:bg-white" />
         </div>
-        <div className="relative flex-1 sm:flex-none">
+        <div className="relative min-w-0 flex-1 sm:flex-none">
           <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-500" />
           <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-base font-semibold sm:w-auto sm:text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
@@ -821,12 +821,12 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
           </div>
         </div>
       ) : tab === 'summary' ? (
-        <div className={layout === 'grid' ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
+        <div className={layout === 'grid' ? 'grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
           {leaveOnly.map(([id, l]) => (
             <motion.div key={`leave-${id}`} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
               className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-slate-400 to-slate-500 text-sm font-bold text-white">{initialsOf(String(l.employeeName || '?'))}</span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-400 to-slate-500 text-sm font-bold text-white">{initialsOf(String(l.employeeName || '?'))}</span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold text-slate-900">{String(l.employeeName || l.empCode || 'Unknown')}</div>
                   <div className="flex items-center gap-1 text-xs text-slate-400"><Calendar className="h-3 w-3" /> {date.split('-').reverse().join('-')}</div>
@@ -848,7 +848,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
             const leave = live ? undefined : leaveByEmp.get(p.employeeId);
             return (
               <motion.button key={p.key} onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
-                className="group block rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
+                className="group block w-full min-w-0 max-w-full rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-sm font-bold text-white">{initialsOf(p.name)}</span>
                   <div className="min-w-0 flex-1">
@@ -866,20 +866,20 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
                 )}
 
                 <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                  <div className="mb-1.5 flex items-center justify-between">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Planned Visit List</span>
                     <span className="text-[10px] font-bold text-amber-600">{p.visits.length} TOTAL · {done} done</span>
                   </div>
                   <ul className="space-y-1">
                     {p.visits.slice(0, 4).map((v) => (
-                      <li key={v._id} className="flex items-center justify-between gap-2 text-sm">
-                        <span className="flex min-w-0 items-center gap-1.5">
+                      <li key={v._id} className="flex min-w-0 flex-col items-start gap-1.5 rounded-lg py-1 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                        <span className="flex w-full min-w-0 items-start gap-1.5 sm:flex-1">
                           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${v.status === 'completed' ? 'bg-emerald-500' : v.status === 'planned' ? 'bg-amber-400' : 'bg-sky-500'}`} />
-                          <span className="truncate text-slate-700">{v.customerName}</span>
+                          <span className="min-w-0 whitespace-normal break-words font-medium text-slate-700">{v.customerName}</span>
                         </span>
                         {live && v.departDateTime
-                          ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-200">In since {fmtTime(v.departDateTime)} · <LiveVisitDuration from={v.departDateTime} /></span>
-                          : (v.address || v.city) && <span className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500">{v.address || v.city}</span>}
+                          ? <span className="max-w-full whitespace-normal break-words rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-200">In since {fmtTime(v.departDateTime)} · <LiveVisitDuration from={v.departDateTime} /></span>
+                          : (v.address || v.city) && <span className="block max-w-full whitespace-normal break-words rounded-md border border-slate-200 bg-white px-2 py-1 text-left text-[11px] leading-4 text-slate-600 sm:max-w-[48%]">{v.address || v.city}</span>}
                       </li>
                     ))}
                     {p.visits.length > 4 && <li className="text-[11px] text-slate-400">+{p.visits.length - 4} more…</li>}
