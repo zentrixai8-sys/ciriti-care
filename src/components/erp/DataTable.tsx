@@ -1,3 +1,4 @@
+import { LoadingSkeleton, TableSkeleton } from './LoadingSkeleton';
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Search, Inbox } from 'lucide-react';
@@ -70,7 +71,7 @@ export const DataTable: React.FC<DataTableProps> = ({
 
       {/* Body */}
       <div className="space-y-3 p-3 sm:hidden">
-        {loading ? Array.from({ length: 3 }, (_, index) => <div key={index} className="h-28 animate-pulse rounded-xl bg-slate-100" />)
+        {loading ? <LoadingSkeleton layout="cards" rows={3} />
           : error ? <p role="alert" className="py-6 text-center text-sm text-red-600">{error}</p>
           : filtered.length === 0 ? <p className="py-6 text-center text-xs text-slate-500">{query ? 'No matches for your search.' : emptyText}</p>
           : filtered.map((row, index) => <div key={String(row._id ?? index)} className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-3">
@@ -98,18 +99,7 @@ export const DataTable: React.FC<DataTableProps> = ({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              // Shimmer skeleton rows
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-slate-200">
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-4">
-                      <div className="h-3.5 w-full max-w-[120px] animate-pulse rounded bg-slate-200/70" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : error ? (
+            {loading ? <TableSkeleton columns={columns.length} /> : error ? (
               <tr>
                 <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-red-500">
                   {error}

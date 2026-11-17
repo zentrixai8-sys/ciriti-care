@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { ClientHistoryButton } from './ClientVisitHistory';
 import { VisitNameInput } from './VisitNameInput';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -743,9 +744,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       </div>
 
       {/* Body */}
-      {loading ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-10 text-center sm:py-20 shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
-      ) : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
+      {loading ? <LoadingSkeleton layout="cards" rows={3} label="Loading visit plans" /> : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white px-3 py-8 text-center sm:py-16 shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm text-slate-400">{live ? 'No one is in a live meeting right now.' : `No ${shift} plans for this day.`}</p>

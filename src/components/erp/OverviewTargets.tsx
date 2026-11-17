@@ -1,3 +1,4 @@
+import { SkeletonBlock } from './LoadingSkeleton';
 ﻿import React, { useEffect, useState } from 'react';
 import { Target as TargetIcon, TrendingUp, ChevronRight } from 'lucide-react';
 import { erpApi, type Target } from './erpApi';
@@ -36,9 +37,9 @@ export function OverviewTargets({ userId, onOpen }: { userId?: string; onOpen: (
     {([{ label: 'Target', field: 'target', icon: TargetIcon, tone: 'bg-amber-100 text-amber-800' }, { label: 'Actual', field: 'actual', icon: TrendingUp, tone: 'bg-emerald-100 text-emerald-800' }] as const).map(({ label, field, icon: Icon, tone }) => <button type="button" key={field} title={label + ': ' + detail} aria-label={'Open my ' + label.toLowerCase()} onClick={onOpen} className="group relative min-w-0 cursor-pointer rounded-2xl border border-slate-300 bg-slate-100 p-2.5 text-left shadow-sm transition-all hover:border-teal-600 hover:bg-teal-50 hover:shadow-md active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:rounded-3xl sm:p-4">
       <ChevronRight aria-hidden="true" className="absolute right-2 top-3 h-3.5 w-3.5 text-slate-500 sm:right-3 sm:top-4" />
       <span className={'inline-flex h-7 w-7 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl ' + tone}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
-      <p className="mt-1.5 break-words text-xl font-bold leading-tight tabular-nums text-slate-900 [overflow-wrap:anywhere] sm:mt-3 sm:text-2xl">{selected ? format(selected[field]) : '—'}</p>
+      <p className="mt-1.5 break-words text-xl font-bold leading-tight tabular-nums text-slate-900 [overflow-wrap:anywhere] sm:mt-3 sm:text-2xl">{!rows && !error ? <SkeletonBlock className="h-6 w-20 max-w-full align-middle" /> : selected ? format(selected[field]) : '—'}</p>
       <p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-700 sm:mt-1 sm:text-xs">{label}</p>
-      <p className="mt-1 break-words text-[9px] font-medium leading-3 text-slate-600 sm:text-[10px]">{detail}</p>
+      <p className="mt-1 break-words text-[9px] font-medium leading-3 text-slate-600 sm:text-[10px]">{!rows && !error ? <SkeletonBlock className="h-2 w-24 max-w-full" /> : detail}</p>
     </button>)}
     {error && <p role="alert" className="col-span-2 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}<button type="button" onClick={() => setRetry(v => v + 1)} className="ml-2 min-h-9 font-semibold underline">Retry</button></p>}
   </>;

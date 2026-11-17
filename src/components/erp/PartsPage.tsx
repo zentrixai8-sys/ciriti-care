@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Package, Search, Plus, Eye, Edit2, Trash2, AlertCircle, Loader, Upload, Grid3x3, List, X, IndianRupee } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -716,7 +717,7 @@ function PartFormModal({
               disabled={loading || !form.partName}
             >
               {loading && <Loader className="h-4 w-4 animate-spin" />}
-              {loading ? 'Saving…' : initial ? 'Update Part' : 'Save Part'}
+              {loading ? <LoadingSkeleton layout="cards" rows={6} label="Loading parts" /> : initial ? 'Update Part' : 'Save Part'}
             </button>
           </div>
         </form>

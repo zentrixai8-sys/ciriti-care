@@ -1,3 +1,4 @@
+import { TableSkeleton } from './LoadingSkeleton';
 import { DirectoryStat as StatTile } from './DirectoryStat';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -229,7 +230,7 @@ export const PaymentFollowUpPage: React.FC = () => {
   }, [query, scope]);
 
   useEffect(() => {
-    const t = setTimeout(load, 250);
+    const t = setTimeout(load, query.trim() ? 250 : 0);
     return () => clearTimeout(t);
   }, [load]);
 
@@ -276,9 +277,7 @@ export const PaymentFollowUpPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-600"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
-                ) : rows.length === 0 ? (
+                {loading ? <TableSkeleton columns={10} /> : rows.length === 0 ? (
                   <tr><td colSpan={10} className="px-4 py-14 text-center text-slate-600">
                     <Inbox className="mx-auto mb-2 h-7 w-7" />
                     <p className="text-sm">{query ? 'No invoices match your search' : 'Nothing pending — everything is collected'}</p>

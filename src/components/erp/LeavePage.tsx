@@ -1,3 +1,4 @@
+import { LoadingSkeleton, SkeletonBlock } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus, X, Check, Loader2, CalendarDays, Inbox, CalendarRange, Search, LayoutGrid, List as ListIcon, Filter, Pencil, Trash2 } from 'lucide-react';
@@ -222,7 +223,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
       </div>
 
       {!admin && <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-300 bg-slate-100 p-1.5 shadow-sm" role="group" aria-label="Filter leave status">
-        {['all', 'pending', 'approved', 'rejected'].map((status) => <button key={status} aria-pressed={fStatus === status} onClick={() => setFStatus(status)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors ${fStatus === status ? 'bg-[#243d4b] text-white shadow-sm' : 'text-slate-800 hover:bg-slate-200'}`}><span className="text-base font-bold tabular-nums">{loading ? '?' : rows.filter((leave) => status === 'all' || (leave.status || 'pending').toLowerCase() === status).length}</span><span className="text-[10px] font-semibold capitalize">{status === 'all' ? 'All requests' : status}</span></button>)}
+        {['all', 'pending', 'approved', 'rejected'].map((status) => <button key={status} aria-pressed={fStatus === status} onClick={() => setFStatus(status)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors ${fStatus === status ? 'bg-[#243d4b] text-white shadow-sm' : 'text-slate-800 hover:bg-slate-200'}`}><span className="text-base font-bold tabular-nums">{loading ? <SkeletonBlock className="h-5 w-6 align-middle" /> : rows.filter((leave) => status === 'all' || (leave.status || 'pending').toLowerCase() === status).length}</span><span className="text-[10px] font-semibold capitalize">{status === 'all' ? 'All requests' : status}</span></button>)}
       </div>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
 
@@ -249,9 +250,7 @@ export const LeavePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ user, a
         </div>
       )}
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}</div>
-      ) : shown.length === 0 ? (
+      {loading ? <LoadingSkeleton layout="cards" rows={6} label="Loading leave requests" /> : shown.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">{rows.length === 0 ? 'No leave applications yet.' : 'No leaves match the filters.'}</p></div>
       ) : !admin ? (
         <div className="space-y-2.5">

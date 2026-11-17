@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { lockScroll } from '../../utils/smoothScroll';
 import { createPortal } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -1201,12 +1202,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
             </span>
           </div>
 
-          {loading ? (
-            <div className="py-16 text-center">
-              <Loader2 className="mx-auto h-7 w-7 animate-spin text-teal-600" />
-              <p className="mt-2 text-xs font-semibold text-slate-500">Loading attendance log…</p>
-            </div>
-          ) : filteredRecords.length === 0 ? (
+          {loading ? <LoadingSkeleton label="Loading attendance log" /> : filteredRecords.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-sm font-semibold text-slate-500">No attendance entries matching filters.</p>
               <button

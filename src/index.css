@@ -4205,3 +4205,10 @@ html.pre .hero-dot {
 @media (prefers-reduced-motion: reduce) {
   .erp-skeleton::after { animation: none; transform: none; opacity: .3; }
 }
+
+@media (max-width: 639px) {
+  .erp-mobile-table .erp-loading-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 14px; }
+  .erp-mobile-table .erp-loading-row .erp-loading-cell { display: block; min-width: 0; padding: 0; }
+  .erp-mobile-table .erp-loading-row .erp-loading-cell:first-child { grid-column: 1 / -1; }
+  .erp-mobile-table .erp-loading-row .erp-loading-cell:nth-child(n+4) { display: none; }
+}

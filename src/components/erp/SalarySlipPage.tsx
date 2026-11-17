@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -142,6 +143,7 @@ export const SalarySlipPage: React.FC = () => {
   const [team, setTeam] = useState<TeamRow[]>([]);
   const [company, setCompany] = useState<CompanySettings | null>(null);
   const [recent, setRecent] = useState<Payslip[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
 
   const [empId, setEmpId] = useState('');
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -165,7 +167,7 @@ export const SalarySlipPage: React.FC = () => {
     loadRecent();
   }, []);
 
-  const loadRecent = () => erpApi.payslips().then((r) => setRecent(r.rows || [])).catch(() => {});
+  const loadRecent = () => { setRecentLoading(true); return erpApi.payslips().then((r) => setRecent(r.rows || [])).catch(() => {}).finally(() => setRecentLoading(false)); };
 
   const loadPrefill = async () => {
     if (!empId) { setError('Select an employee first.'); return; }
@@ -348,7 +350,8 @@ export const SalarySlipPage: React.FC = () => {
       )}
 
       {/* Recent slips */}
-      {recent.length > 0 && (
+      {recentLoading && <LoadingSkeleton rows={3} label="Loading salary slips" />}
+      {!recentLoading && recent.length > 0 && (
         <div className={`${GLASS} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-slate-200/70 px-4 py-3">
             <h4 className="text-sm font-semibold text-slate-800">Recent slips</h4>
@@ -383,7 +386,7 @@ export const SalarySlipPage: React.FC = () => {
         </div>
       )}
 
-      {!emp && recent.length === 0 && (
+      {!recentLoading && !emp && recent.length === 0 && (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-2 py-16 text-center`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><FileText className="h-6 w-6" /></span>
           <p className="text-base font-semibold text-slate-800">Generate a salary slip</p>

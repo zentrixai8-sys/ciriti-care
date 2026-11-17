@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { DirectoryStat } from './DirectoryStat';
 import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -252,9 +253,9 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
       </div>
 
       <div className="erp-summary-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
-        <DirectoryStat label={admin ? 'Targets set' : 'My targets'} value={loading || error ? '—' : String(summary.total)} icon={TargetIcon} description={admin ? 'Targets assigned across your team' : 'All your assigned targets'} />
-        <DirectoryStat label="Targets met" value={loading || error ? '—' : String(summary.met)} icon={CheckCircle2} tone="from-emerald-500 to-green-600" description="Successfully achieved targets" />
-        <DirectoryStat label="Avg progress" value={loading || error ? '—' : summary.avg + '%'} icon={TrendingUp} tone="from-slate-600 to-slate-800" description="Average progress across targets" />
+        <DirectoryStat loading={loading} label={admin ? 'Targets set' : 'My targets'} value={loading || error ? '—' : String(summary.total)} icon={TargetIcon} description={admin ? 'Targets assigned across your team' : 'All your assigned targets'} />
+        <DirectoryStat loading={loading} label="Targets met" value={loading || error ? '—' : String(summary.met)} icon={CheckCircle2} tone="from-emerald-500 to-green-600" description="Successfully achieved targets" />
+        <DirectoryStat loading={loading} label="Avg progress" value={loading || error ? '—' : summary.avg + '%'} icon={TrendingUp} tone="from-slate-600 to-slate-800" description="Average progress across targets" />
       </div>
 
       {!admin && rows.length > 0 && <div className="flex items-center gap-2 sm:hidden">
@@ -300,9 +301,7 @@ export const TargetsPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ use
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>}
 
       {/* Target cards */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20 text-slate-600"><Loader2 className="h-6 w-6 animate-spin" /></div>
-      ) : rows.length === 0 ? (
+      {loading ? <LoadingSkeleton label="Loading targets" /> : rows.length === 0 ? (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-3 py-16 text-center`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><TargetIcon className="h-6 w-6" /></span>
           <div>

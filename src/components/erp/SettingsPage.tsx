@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { UserManagementPage } from './UserManagementPage';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -280,9 +281,7 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean; activeSection?: 
               <h3 className="text-sm font-semibold text-slate-800">Notifications</h3>
               <p className="mb-4 text-xs text-slate-500">Choose which notifications are sent. Turn any category off to silence it for everyone.</p>
 
-              {notifLoading ? (
-                <div className="flex items-center justify-center py-10 text-slate-400"><Loader2 className="h-5 w-5 animate-spin" /></div>
-              ) : (
+              {notifLoading ? <LoadingSkeleton rows={4} label="Loading notification settings" /> : (
                 <div className="space-y-2.5">
                   {NOTIFY_CATEGORIES.map((c) => (
                     <div key={c.key} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
@@ -312,9 +311,7 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean; activeSection?: 
               <h3 className="text-sm font-semibold text-slate-800">Auto out-punch</h3>
               <p className="mb-4 text-xs text-slate-500">Automatically punch out everyone who checked in but never checked out, at a fixed time each night.</p>
 
-              {autoLoading ? (
-                <div className="flex items-center justify-center py-10 text-slate-400"><Loader2 className="h-5 w-5 animate-spin" /></div>
-              ) : (
+              {autoLoading ? <LoadingSkeleton layout="details" rows={1} label="Loading attendance settings" /> : (
                 <div className="space-y-4">
                   {/* toggle */}
                   <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3.5">

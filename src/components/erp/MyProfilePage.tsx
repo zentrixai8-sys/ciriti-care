@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
@@ -204,7 +205,7 @@ export const MyProfilePage: React.FC<{
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {stats
           ? stats.map((s, i) => <StatTile key={s.label} {...s} i={i} />)
-          : Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[118px] animate-pulse rounded-2xl border border-slate-200/70 bg-white" />)}
+          : Array.from({ length: 4 }).map((_, i) => <div key={i} className="erp-skeleton h-[118px] rounded-2xl border border-slate-200/70" />)}
       </div>
 
       {/* ───────── Details ───────── */}
@@ -220,9 +221,7 @@ export const MyProfilePage: React.FC<{
         )}
       </div>
 
-      {loading ? (
-        <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="h-72 animate-pulse rounded-3xl border border-slate-200/70 bg-white" />)}</div>
-      ) : (
+      {loading ? <LoadingSkeleton layout="details" rows={2} label="Loading profile" /> : (
         <div className="grid gap-4 md:grid-cols-2">
           <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}
             className="rounded-3xl border border-slate-200/70 bg-white px-5 py-4 shadow-sm sm:px-7 sm:py-5">

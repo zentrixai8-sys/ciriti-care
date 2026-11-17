@@ -1,3 +1,4 @@
+import { LoadingSkeleton, SkeletonBlock } from './LoadingSkeleton';
 import { OverviewTargets } from './OverviewTargets';
 import { DashboardToday, DashboardCatalog } from './DashboardHighlights';
 import React, { useEffect, useState } from 'react';
@@ -34,7 +35,7 @@ export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, q
       <div><p className="text-xs text-slate-600 sm:text-sm">{greeting},</p><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl text-slate-900">{user.name?.split(' ')[0] || 'Welcome'}</h2></div>
 
     </div>
-    <DashboardToday activity={loading ? 'Loading your activity...' : `${data?.counts.pendingTasks ?? 0} pending tasks - ${data?.counts.completedTasks ?? 0} completed`} actionLabel="View my attendance" onOpen={() => onGo('attendance' as T)} />
+    <DashboardToday loading={loading} activity={loading ? 'Loading your activity...' : `${data?.counts.pendingTasks ?? 0} pending tasks - ${data?.counts.completedTasks ?? 0} completed`} actionLabel="View my attendance" onOpen={() => onGo('attendance' as T)} />
     <QuickActions actions={quickActions} onGo={onGo} />
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <section>
@@ -43,7 +44,7 @@ export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, q
         {visible.map(({ key, label, count, icon: Icon }, index) => <button type="button" key={key} title={`Open ${label}`} aria-label={`Open ${label}`} onClick={() => onGo(key as T)} className="group relative min-w-0 cursor-pointer rounded-2xl border border-slate-300 bg-slate-100 p-2.5 text-left shadow-sm transition-all hover:border-teal-600 hover:bg-teal-50 hover:shadow-md active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:rounded-3xl sm:p-4">
           <ChevronRight aria-hidden="true" className="absolute right-2 top-3 h-3.5 w-3.5 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-teal-800 sm:right-3 sm:top-4" />
           <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl ${index % 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
-          <p className="mt-1.5 text-xl font-bold sm:mt-3 sm:text-2xl tabular-nums text-slate-900">{loading || !data ? '—' : data.counts[count] ?? 0}</p><p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-700 sm:mt-1 sm:text-xs">{label}</p>
+          <p className="mt-1.5 text-xl font-bold sm:mt-3 sm:text-2xl tabular-nums text-slate-900">{loading ? <SkeletonBlock className="h-6 w-12 max-w-full align-middle" /> : !data ? '—' : data.counts[count] ?? 0}</p><p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-700 sm:mt-1 sm:text-xs">{label}</p>
         </button>)}
         {allowedPages.includes('targets' as T) && <div className="col-span-3 mt-1 grid min-w-0 grid-cols-2 gap-2 sm:gap-3"><OverviewTargets key={user.id || user.email} userId={user.id} onOpen={() => onGo('targets' as T)} /></div>}
       </div>
@@ -51,7 +52,7 @@ export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, q
     <DashboardCatalog onOpen={() => onGo('catalog' as T)} />
     {allowedPages.includes('tasks' as T) && <section className="overflow-hidden rounded-3xl border border-slate-300 bg-slate-100 shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 sm:p-4"><h3 className="text-sm font-semibold">My recent tasks</h3><button onClick={() => onGo('tasks' as T)} className="min-h-10 text-xs text-slate-600">View all</button></div>
-      {!data?.recentTasks.length ? <p className="p-3 text-xs text-slate-600 sm:p-5 sm:text-sm">{loading ? 'Loading your tasks…' : 'Your assigned tasks will appear here.'}</p> : data.recentTasks.map((task) => <button key={task._id} onClick={() => onGo('tasks' as T)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 sm:p-4 text-left last:border-0"><ListChecks className="h-5 w-5 shrink-0 text-amber-700" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">Meet {task.doctorName}</span><span className="text-xs capitalize text-slate-600">{task.status}</span></span><ChevronRight className="h-4 w-4 text-slate-600" /></button>)}
+      {loading ? <LoadingSkeleton rows={3} label="Loading recent tasks" /> : !data?.recentTasks.length ? <p className="p-3 text-xs text-slate-600 sm:p-5 sm:text-sm">{loading ? 'Loading your tasks…' : 'Your assigned tasks will appear here.'}</p> : data.recentTasks.map((task) => <button key={task._id} onClick={() => onGo('tasks' as T)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 sm:p-4 text-left last:border-0"><ListChecks className="h-5 w-5 shrink-0 text-amber-700" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">Meet {task.doctorName}</span><span className="text-xs capitalize text-slate-600">{task.status}</span></span><ChevronRight className="h-4 w-4 text-slate-600" /></button>)}
     </section>}
   </div>;
 }

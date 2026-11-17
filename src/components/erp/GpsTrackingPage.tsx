@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -93,7 +94,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
   };
   // reload whenever filters change
   useEffect(() => {
-    const timer = window.setTimeout(load, 350);
+    const timer = window.setTimeout(load, q.trim() ? 350 : 0);
     return () => { window.clearTimeout(timer); ++requestId.current; };
   }, [q, mobile, from, to, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -250,9 +251,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
         </div>
       </div>
       {/* Body */}
-      {loading ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white py-20 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-300" /></div>
-      ) : tab === 'map' ? (
+      {loading ? <LoadingSkeleton label="Loading GPS records" /> : tab === 'map' ? (
         mapData.markers.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">No GPS points to map.</p></div>
         ) : (

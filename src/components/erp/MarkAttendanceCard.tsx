@@ -1,3 +1,4 @@
+import { SkeletonBlock } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Loader2, LogIn, Shield } from 'lucide-react';
@@ -12,6 +13,7 @@ export const MarkAttendanceCard: React.FC<{
   const still = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [reading, setReading] = useState(Boolean(user?.id));
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [todayCheckIn, setTodayCheckIn] = useState('');
@@ -19,6 +21,7 @@ export const MarkAttendanceCard: React.FC<{
 
   const loadTodayAttendance = () => {
     if (user?.id) {
+      setReading(true);
       erpApi.myAttendanceToday(user.pushToken)
         .then((res) => {
           setError('');
@@ -33,7 +36,7 @@ export const MarkAttendanceCard: React.FC<{
         })
         .catch((err) => {
           setError(err instanceof Error ? err.message : 'Could not load attendance. Tap Refresh to try again.');
-        });
+        }).finally(() => setReading(false));
     }
   };
 
@@ -135,12 +138,12 @@ export const MarkAttendanceCard: React.FC<{
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-white border border-teal-300 p-2.5 text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-teal-900 mb-1">Today IN</div>
-            <div className="text-base font-bold text-slate-950">{todayCheckIn || '—'}</div>
+            <div className="text-base font-bold text-slate-950">{reading ? <SkeletonBlock className="h-5 w-20 max-w-full align-middle" /> : todayCheckIn || '—'}</div>
             <div className="text-[11px] font-medium text-slate-700">Current day</div>
           </div>
           <div className="rounded-xl bg-white border border-teal-300 p-2.5 text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-teal-900 mb-1">Today OUT</div>
-            <div className="text-base font-bold text-slate-950">{todayCheckOut || '—'}</div>
+            <div className="text-base font-bold text-slate-950">{reading ? <SkeletonBlock className="h-5 w-20 max-w-full align-middle" /> : todayCheckOut || '—'}</div>
             <div className="text-[11px] font-medium text-slate-700">Current day</div>
           </div>
         </div>

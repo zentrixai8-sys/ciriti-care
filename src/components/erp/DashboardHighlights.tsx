@@ -1,3 +1,4 @@
+import { SkeletonBlock } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ChevronRight, ArrowUpRight } from 'lucide-react';
@@ -7,7 +8,7 @@ const DASHBOARD_MACHINES = [
   { name: 'CVENT-1200T', image: '/products/cutouts/cardiolabs_cvent1200t_ventilator_real.webp' },
   { name: 'L108', image: '/products/cutouts/l108_turbine_icu_ventilator_real.webp' },
 ];
-export function DashboardToday({ activity, actionLabel, onOpen }: { activity: string; actionLabel: string; onOpen: () => void }) {
+export function DashboardToday({ activity, actionLabel, onOpen, loading = false }: { loading?: boolean; activity: string; actionLabel: string; onOpen: () => void }) {
   const still = useReducedMotion();
   const reduceMotion = still;
   const [machineIndex, setMachineIndex] = useState(0);
@@ -54,7 +55,7 @@ export function DashboardToday({ activity, actionLabel, onOpen }: { activity: st
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f6d55c]">Today</p>
               <p className="truncate text-base">{today.toLocaleDateString('en-IN', { weekday: 'long' })}</p>
               <p className="mt-0.5 truncate text-[10px] leading-4 text-white/85 sm:text-xs">
-                {activity}
+                {loading ? <SkeletonBlock className="h-2 w-28 max-w-full align-middle" /> : activity}
               </p>
             </div>
           </div>

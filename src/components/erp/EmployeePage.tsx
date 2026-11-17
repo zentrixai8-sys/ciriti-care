@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -600,11 +601,7 @@ export const EmployeePage: React.FC = () => {
       {/* Content */}
       {view === 'table' ? (
         <DataTable columns={columns} rows={filtered as Record<string, unknown>[]} loading={loading} error={error} emptyText="No employees found." hideToolbar />
-      ) : loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0 lg:grid-cols-4 xl:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
-        </div>
-      ) : error ? (
+      ) : loading ? <LoadingSkeleton layout="cards" rows={10} label="Loading employees" /> : error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-12 text-center text-sm text-red-600">{error}</div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">

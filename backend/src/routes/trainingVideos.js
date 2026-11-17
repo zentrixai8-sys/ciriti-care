@@ -1,12 +1,15 @@
+import { youtubeVideoId } from '../youtube.js';
 ﻿import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
 export const TRAINING_MODULES = ['Dashboard','Attendance','My Leaves','One-Time Tasks','Customers','Customer Equipment','Website Enquiries','Quotations','Sales Orders','Targets','Billing','Payment Follow-up','Visit Plans','GPS Tracking','Expenses','Service Calls','Workshop Calls','Catalog','Parts','Store Management','Human Resources','Career Jobs','Settings'];
 export function validateTraining(body = {}) {
   const data = Object.fromEntries(['title','module','description','url'].map(key => [key, String(body[key] || '').trim()]));
-  if (!data.title || data.title.length > 180 || !TRAINING_MODULES.includes(data.module) || data.description.length > 3000 || data.url.length > 2000) throw Error('Enter a title, valid module and video URL.');
-  let url; try { url = new URL(data.url); } catch { throw Error('Enter a valid video URL.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || !['youtube.com','www.youtube.com','youtu.be','vimeo.com','www.vimeo.com','res.cloudinary.com'].includes(url.hostname)) throw Error('Use a YouTube, Vimeo or Cloudinary HTTPS video link.');
+  if (!data.module || data.module.length > 100 || data.title.length > 180 || data.description.length > 3000) throw Error('Enter a module name (up to 100 characters).');
+  const videoId = youtubeVideoId(data.url);
+  if (!videoId) throw Error('Enter a valid HTTPS YouTube video URL.');
+  data.title ||= data.module;
+  data.url = 'https://www.youtube.com/watch?v=' + videoId;
   return data;
 }
 const router = Router();

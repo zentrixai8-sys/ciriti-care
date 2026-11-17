@@ -43,11 +43,14 @@ test('concurrent issues cannot produce negative stock',async()=>{
   const results=await Promise.allSettled([0,1].map(i=>recordStockMovement(f.col,f.row._id,movement({type:'issue',quantity:4,recipient:'Staff',requestId:'concurrent-request-'+i}),'admin')));
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(f.row.quantity,1);assert.equal(f.row.movements.length,1);
 });
-test('training video links accept module videos and reject unsafe URLs',()=>{
-  for(const url of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ','https://vimeo.com/123456','https://res.cloudinary.com/demo/video/upload/training.mp4'])assert.equal(validateTraining({title:'Module guide',module:TRAINING_MODULES[0],url}).url,url);
-  for(const url of ['javascript:alert(1)','http://youtube.com/watch?v=123','https://evil.example/video.mp4','https://youtube.com.evil.example/video','https://user:pass@youtube.com/watch?v=123'])assert.throws(()=>validateTraining({title:'Guide',module:'Dashboard',url}));
-  assert.throws(()=>validateTraining({title:'Guide',module:'Unknown',url:'https://youtu.be/dQw4w9WgXcQ'}));
+test('training accepts a module and canonical YouTube link, rejecting other hosts',()=>{
+  const url='https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+  assert.equal(validateTraining({module:'Dashboard',url}).url,url);
+  assert.equal(validateTraining({module:'Custom module',url}).title,'Custom module');
+  for(const invalid of ['javascript:alert(1)','http://youtube.com/watch?v=123','https://evil.example/video.mp4','https://youtube.com.evil.example/video','https://user:pass@youtube.com/watch?v=123','https://vimeo.com/123456'])assert.throws(()=>validateTraining({module:'Dashboard',url:invalid}));
+  assert.throws(()=>validateTraining({module:'',url}));
 });
+
 test('training is readable by staff; store access follows department or explicit assignment',()=>{
   for(const role of ['admin','superadmin','employee','user','sales','hr','accounts','inventory'])assert.equal(canAccess(role,'/training-videos','GET'),true);
   assert.equal(canAccess('client','/training-videos','GET'),false);

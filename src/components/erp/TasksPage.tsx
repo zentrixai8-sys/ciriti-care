@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -129,9 +130,7 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       </div>
       <div className="flex items-center justify-between px-1"><h3 className="text-sm font-bold text-slate-900">{filter === 'pending' ? 'Pending tasks' : filter === 'completed' ? 'Completed tasks' : 'All tasks'}</h3><span className="text-xs font-medium text-slate-600">{loading ? 'Loading...' : shown.length + ' of ' + rows.length + ' tasks'}</span></div>
       {/* list */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
-      ) : shown.length === 0 ? (
+      {loading ? <LoadingSkeleton layout={view === 'table' ? 'list' : 'cards'} rows={4} label="Loading tasks" /> : shown.length === 0 ? (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-3 px-5 py-10 text-center sm:py-16`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><ListChecks className="h-6 w-6" /></span>
           <p className="text-base font-semibold text-slate-800">{rows.length > 0 ? 'No matching tasks' : admin ? 'No tasks yet' : 'No tasks assigned'}</p>

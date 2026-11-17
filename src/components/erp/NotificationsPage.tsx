@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { SearchableSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -140,9 +141,7 @@ export const NotificationsPage: React.FC = () => {
 
       {actionError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{actionError}</p>}
       {/* feed */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" /></div>
-      ) : shown.length === 0 ? (
+      {loading ? <LoadingSkeleton label="Loading notifications" /> : shown.length === 0 ? (
         <div className={`${GLASS} flex flex-col items-center justify-center gap-2 py-16 text-center`}>
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f6d55c]/25 text-[#8a6500]"><Bell className="h-6 w-6" /></span>
           <p className="text-base font-semibold text-slate-800">{filter === 'pending' ? 'No pending approvals' : 'No notifications yet'}</p>

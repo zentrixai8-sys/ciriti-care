@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
@@ -425,11 +426,7 @@ export const EnquiryPage: React.FC = () => {
         </div>
       )}
       <div className={view === 'list' ? 'sm:hidden' : ''}>
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-300 bg-white shadow-sm" />)}
-        </div>
-      ) : error ? (
+      {loading ? <LoadingSkeleton layout="cards" rows={6} label="Loading enquiries" /> : error ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-12 text-center text-sm text-red-600">{error}</div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-300 bg-white py-16 text-center shadow-sm">

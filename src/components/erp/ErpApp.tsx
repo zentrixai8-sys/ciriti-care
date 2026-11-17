@@ -1,3 +1,4 @@
+import { TrainingVideosPage } from './TrainingVideosPage';
 import { CallsPage } from './CallsPage';
 import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
@@ -1701,7 +1702,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const refreshPage = useCallback(async () => {
     clearPendingErpReads();
     setRefreshVersion((version) => version + 1);
-    await Promise.all([waitForErpRefresh(), new Promise((resolve) => window.setTimeout(resolve, 500))]);
+    await waitForErpRefresh();
   }, []);
   const [newVisitRequested, setNewVisitRequested] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -2044,7 +2045,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'employees' && <EmployeePage />}
                 {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
-                {page === 'training' && <ComingSoonPage title="Training Videos" icon={Video} />}
+                {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
                 {page === 'store' && <ComingSoonPage title="Store Management" icon={Warehouse} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}

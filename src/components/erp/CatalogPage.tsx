@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
@@ -427,7 +428,7 @@ export const CatalogPage: React.FC = () => {
       )}
 
       {!error && <div className="sm:hidden">
-        {loading ? <div className="grid grid-cols-2 gap-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-square animate-pulse rounded-2xl bg-white/70" />)}</div>
+        {loading ? <LoadingSkeleton layout="products" rows={6} label="Loading catalog" />
           : filtered.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">No products match this filter.</p>
           : <div className="grid grid-cols-2 gap-3">
             {filtered.map((product, index) => <button key={product._id ?? index} onClick={() => setViewing(product)} aria-label={`View ${product.productName || 'product'} details`} className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-colors hover:border-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
@@ -439,11 +440,7 @@ export const CatalogPage: React.FC = () => {
       <div className="hidden sm:block">
       {/* Grid View */}
       {viewMode === 'grid' && (
-        loading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, i) => <div key={i} className="h-80 animate-pulse rounded-2xl border border-slate-200/70 bg-white shadow-sm" />)}
-          </div>
-        ) : filtered.length === 0 ? (
+        loading ? <LoadingSkeleton layout="products" rows={10} label="Loading catalog" /> : filtered.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
             <p className="text-sm text-slate-400">No products match this filter.</p>
@@ -457,9 +454,7 @@ export const CatalogPage: React.FC = () => {
 
       {/* Table View */}
       {viewMode === 'table' && (
-        loading ? (
-          <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm h-80 animate-pulse" />
-        ) : filtered.length === 0 ? (
+        loading ? <LoadingSkeleton label="Loading catalog" /> : filtered.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100"><Inbox className="h-7 w-7 text-slate-300" /></div>
             <p className="text-sm text-slate-400">No products match this filter.</p>

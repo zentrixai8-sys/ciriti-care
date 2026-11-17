@@ -1,3 +1,4 @@
+import { TableSkeleton } from './LoadingSkeleton';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -302,7 +303,7 @@ export const CustomerPage: React.FC = () => {
   }, [query, city, status, page]);
 
   useEffect(() => {
-    const t = setTimeout(load, 250);
+    const t = setTimeout(load, query.trim() ? 250 : 0);
     return () => clearTimeout(t);
   }, [load]);
 
@@ -376,9 +377,7 @@ export const CustomerPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-600"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
-                ) : rows.length === 0 ? (
+                {loading ? <TableSkeleton columns={7} /> : rows.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-600">
                     <Inbox className="mx-auto mb-2 h-7 w-7" />
                     <p className="text-sm">No customers match your filters</p>
