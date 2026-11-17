@@ -10,13 +10,13 @@ import { ModuleDialog, moduleField } from './ModuleDialog';
 const MODULES = ['Dashboard', 'Attendance', 'My Leaves', 'One-Time Tasks', 'Customers', 'Customer Equipment', 'Website Enquiries', 'Quotations', 'Sales Orders', 'Targets', 'Billing', 'Payment Follow-up', 'Visit Plans', 'GPS Tracking', 'Expenses', 'Service Calls', 'Workshop Calls', 'Catalog', 'Parts', 'Store Management', 'Human Resources', 'Career Jobs', 'Settings'];
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-semibold disabled:opacity-50';
 
-function VideoThumbnail({ url }: { url: string }) {
+function VideoThumbnail({ url, compact = false }: { url: string; compact?: boolean }) {
   const id = youtubeVideoId(url);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [id]);
   return <>{id && !failed && <img src={'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />}
     <span className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10" />
-    <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg transition-transform group-hover:scale-110"><Play className="h-6 w-6 fill-current" /></span>
+    <span className={'relative flex items-center justify-center bg-red-600 text-white shadow-lg transition-transform group-hover:scale-110 ' + (compact ? 'h-8 w-10 rounded-lg' : 'h-14 w-14 rounded-2xl')}><Play className={compact ? 'h-4 w-4 fill-current' : 'h-6 w-6 fill-current'} /></span>
   </>;
 }
 
@@ -88,6 +88,7 @@ function TrainingForm({ initial, modules, onClose, onSaved }: { initial: Trainin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const suggestions = useId();
+  const formId = useId();
   const id = youtubeVideoId(url);
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
@@ -97,12 +98,12 @@ function TrainingForm({ initial, modules, onClose, onSaved }: { initial: Trainin
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save video.'); }
     finally { setBusy(false); }
   };
-  return <ModuleDialog title={initial._id ? 'Edit training video' : 'Add training video'} busy={busy} onClose={onClose}>
-    <form onSubmit={save} className="space-y-4"><fieldset disabled={busy} className="space-y-4">
+  return <ModuleDialog title={initial._id ? 'Edit training video' : 'Add training video'} busy={busy} onClose={onClose} compact footer={<div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className={button}>Cancel</button><button type="submit" form={formId} disabled={busy} className={button + ' border-slate-900 bg-slate-900 text-white'}>{busy ? 'Saving...' : 'Save video'}</button></div>}>
+    <form id={formId} onSubmit={save} className="space-y-4"><fieldset disabled={busy} className="space-y-4">
       <label className="block text-xs font-semibold">Module name *<input required maxLength={100} list={suggestions} value={module} onChange={e => setModule(e.target.value)} placeholder="e.g. Attendance" className={moduleField} /><datalist id={suggestions}>{modules.map(name => <option key={name} value={name} />)}</datalist></label>
       <label className="block text-xs font-semibold">YouTube URL *<input required type="url" maxLength={2000} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className={moduleField} /></label>
       <p className="text-xs text-slate-600">Paste a YouTube video, share or Shorts link. Its thumbnail appears automatically.</p>
-      {id && <div className="overflow-hidden rounded-2xl border border-slate-300"><div className="relative flex aspect-video items-center justify-center bg-slate-900"><VideoThumbnail key={id} url={url} /></div><p className="p-3 text-xs font-semibold text-slate-700">Thumbnail preview · {module.trim() || 'Module training'}</p></div>}
-    </fieldset>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}<div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className={button}>Cancel</button><button disabled={busy} className={button + ' border-slate-900 bg-slate-900 text-white'}>{busy ? 'Saving...' : 'Save video'}</button></div></form>
+      {id && <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3"><div className="relative flex aspect-video w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 sm:w-40"><VideoThumbnail key={id} url={url} compact /></div><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Thumbnail preview</p><p className="mt-1 break-words text-sm font-semibold text-slate-900">{module.trim() || 'Module training'}</p><p className="mt-1 text-xs text-slate-600">YouTube video</p></div></div>}
+    </fieldset>{error && <p role="alert" className="text-sm text-red-800">{error}</p>}</form>
   </ModuleDialog>;
 }
