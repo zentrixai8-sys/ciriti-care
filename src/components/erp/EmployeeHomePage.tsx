@@ -1,3 +1,4 @@
+import { OverviewTargets } from './OverviewTargets';
 import { DashboardToday, DashboardCatalog } from './DashboardHighlights';
 import React, { useEffect, useState } from 'react';
 import { CalendarCheck, CalendarRange, FileText, Truck, ListChecks, Navigation, ChevronRight } from 'lucide-react';
@@ -44,6 +45,7 @@ export function EmployeeHomePage<T extends string>({ user, onGo, allowedPages, q
           <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl ${index % 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
           <p className="mt-1.5 text-xl font-bold sm:mt-3 sm:text-2xl tabular-nums text-slate-900">{loading || !data ? '—' : data.counts[count] ?? 0}</p><p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-700 sm:mt-1 sm:text-xs">{label}</p>
         </button>)}
+        {allowedPages.includes('targets' as T) && <div className="col-span-3 mt-1 grid min-w-0 grid-cols-2 gap-2 sm:gap-3"><OverviewTargets key={user.id || user.email} userId={user.id} onOpen={() => onGo('targets' as T)} /></div>}
       </div>
     </section>
     <DashboardCatalog onOpen={() => onGo('catalog' as T)} />
