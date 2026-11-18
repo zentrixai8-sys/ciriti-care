@@ -1,5 +1,6 @@
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'targets', 'followup', 'expenses'];
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses'];
 const resources = { training: ['training-videos'], store: ['store-management'], expenses: ['expenses'], dashboard: ['dashboard', 'kpi-breakdowns'], enquiry: ['enquiries'], customers: ['customers', 'customers-list'], gps: ['gps-logs', 'visits'], catalog: ['products', 'products-list'], parts: ['parts'], billing: ['billings'], payments: ['payment-followups'], notices: ['notices', 'notification-summary'], attendance: ['attendance'], leaves: ['leaves'], so: ['sales-orders'], quotation: ['quotations'], tasks: ['tasks'], equipment: ['customer-equipment'], targets: ['targets'], followup: ['sales-visits', 'follow-ups', 'visits', 'broadcasts'] };
+resources.amc = ['amc-management'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {
   if (!['user', 'employee', 'sales'].includes(role)) return null;

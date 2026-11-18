@@ -16,7 +16,7 @@ function fixture() {
     async deleteOne() { return { deletedCount: 0 }; },
   };
   const router = Object.fromEntries(['get', 'post', 'patch', 'delete'].map((method) => [method, (path, handler) => { routes[method + path] = handler; }]));
-  const code = readFileSync(new URL('../src/routes/customerEquipment.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '').replace('export default router;', '').replace('export function', 'function');
+  const code = readFileSync(new URL('../src/routes/customerEquipment.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '').replace('export default router;', '').replaceAll('export function', 'function');
   vm.runInNewContext(code, { Router: () => router, ObjectId, process: { env: {} }, getDb: async () => ({ collection(name) { assert.equal(name, 'customerequipments'); return coll; } }) });
   return { writes, get query() { return query; }, get limit() { return limit; }, get offset() { return offset; }, async call(route, body = {}, query = {}, id = new ObjectId().toString()) {
     const response = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.body = data; return this; } };

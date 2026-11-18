@@ -25,7 +25,7 @@ function loadLeaflet(): Promise<void> {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; height?: number }> = ({ markers, path, height = 360 }) => {
+export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; paths?: MapPoint[][]; height?: number }> = ({ markers, path, paths, height = 360 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const layerRef = useRef<any>(null);
@@ -46,9 +46,9 @@ export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; height
         layerRef.current = group;
 
         const valid = (p: MapPoint) => isFinite(p.lat) && isFinite(p.lon);
-        const line = (path && path.length ? path : markers).filter(valid);
-        const latlngs = line.map((p) => [p.lat, p.lon] as [number, number]);
-        if (latlngs.length > 1) L.polyline(latlngs, { color: '#0ea5e9', weight: 3, opacity: 0.75 }).addTo(group);
+        const lines = (paths ?? [path && path.length ? path : markers]).map(line => line.filter(valid).map(p => [p.lat, p.lon] as [number, number]));
+        const latlngs = lines.flat();
+        lines.forEach(line => { if (line.length > 1) L.polyline(line, { color: '#0ea5e9', weight: 3, opacity: 0.75 }).addTo(group); });
 
         markers.filter(valid).forEach((p) => {
           L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: p.color || '#0ea5e9', fillOpacity: 1 })
@@ -56,7 +56,7 @@ export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; height
             .bindTooltip(p.label || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`, { direction: 'top' });
         });
 
-        const bounds = (latlngs.length ? latlngs : markers.filter(valid).map((m) => [m.lat, m.lon] as [number, number]));
+        const bounds = (!paths && latlngs.length ? latlngs : markers.filter(valid).map((m) => [m.lat, m.lon] as [number, number]));
         if (bounds.length === 1) mapRef.current.setView(bounds[0], 15);
         else if (bounds.length > 1) mapRef.current.fitBounds(bounds, { padding: [28, 28] });
         else mapRef.current.setView([21.2514, 81.6296], 10); // Raipur fallback
@@ -64,7 +64,7 @@ export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; height
       })
       .catch(() => { if (!cancelled) setErr('Map could not load — check the internet connection.'); });
     return () => { cancelled = true; };
-  }, [markers, path]);
+  }, [markers, path, paths]);
 
   // Tear down the map on unmount.
   useEffect(() => () => { if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } }, []);

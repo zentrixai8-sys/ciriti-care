@@ -8,6 +8,7 @@ import { usePullToRefresh } from './usePullToRefresh';
 import { DashboardToday, DashboardCatalog } from './DashboardHighlights';
 import { DEFAULT_PAGE_ACCESS, PAGE_ACCESS_OPTIONS } from './pageAccess';
 import { CustomerEquipmentPage } from './CustomerEquipmentPage';
+import { AmcManagementPage } from './AmcManagementPage';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -45,7 +46,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -89,6 +90,7 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
       { key: 'customers', label: 'Customers', icon: Building2 },
       { key: 'equipment', label: 'Customer Equipment', icon: Package },
+      { key: 'amc', label: 'AMC Management', icon: ShieldCheck },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
       { key: 'targets', label: 'Targets', icon: Target },
@@ -140,6 +142,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
+  amc: 'AMC Management',
   training: 'Training Videos', store: 'Store Management',
   expenses: 'Expenses',
   dashboard: 'Dashboard',
@@ -171,6 +174,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
 };
 
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
+  amc: 'Track contract expiry, client calls, renewals and follow-ups.',
   dashboard: 'Overview of everything happening across Criti Care.',
   tasks: 'Assign doctor visits and track completion with remarks.',
   enquiry: 'Live enquiries submitted through the website.',
@@ -1085,7 +1089,7 @@ const DASHBOARD_DONUTS: DonutTile[] = [
   { label: 'Delivery', page: 'so', icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
   { label: 'Service Calls', page: 'service-calls', dataKey: 'serviceCalls', icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
   { label: 'Workshop Calls', page: 'workshop-calls', dataKey: 'workshopCalls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
-  { label: 'Amc Status', page: 'equipment', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
+  { label: 'Amc Status', page: 'amc', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
   { label: 'Bill To Make',   icon: Receipt, page: 'billing', dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
 ];
 
@@ -2054,6 +2058,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'service-calls' && <CallsPage kind="service" />}
                 {page === 'workshop-calls' && <CallsPage kind="workshop" />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
+                {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
                 {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
@@ -2080,7 +2085,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                     note="No purchase-order collection is configured yet. Tell us which collection holds your POs and this page will list them."
                   />
                 )}
-                {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} />}
+                {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
               </div>
 

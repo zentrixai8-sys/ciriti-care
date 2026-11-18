@@ -1,3 +1,4 @@
+import { workflowAccess, saveWorkflowChange } from '../orderWorkflowPersistence.js';
 import trainingVideosRoutes from './trainingVideos.js';
 import storeManagementRoutes from './storeManagement.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
@@ -5,11 +6,21 @@ import { callRouter, callBreakdown } from './calls.js';
 import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
 import clientVisitHistoryRoutes from './clientVisitHistory.js';
 import expenseRoutes from './expenses.js';
-import { buildEmployeeOrder, targetActualPipeline } from '../salesOrders.js';
+import {
+  buildEmployeeOrder,
+  applyApproval,
+  applyDelivery,
+  applyInstallationDetails,
+  applyInstallationFinalize,
+  computeOrderWorkflow,
+  targetActualPipeline,
+} from '../salesOrders.js';
 import { isEmployee, leaveChanges, resolveLeaveChange, leaveDecisionNotice } from '../leaveChanges.js';
 import userManagementRoutes from './userManagement.js';
 import careerJobsRoutes from './careerJobs.js';
 import customerEquipmentRoutes from './customerEquipment.js';
+import amcManagementRoutes from './amcManagement.js';
+import visitGpsRoutes from './visitGps.js';
 import { Router } from 'express';
 import { departmentAccess } from '../access.js';
 import { ObjectId } from 'mongodb';
@@ -68,14 +79,17 @@ const MAX = 300;
 
 const router = Router();
 router.use(departmentAccess);
+
 router.use('/training-videos', trainingVideosRoutes);
 router.use('/store-management', storeManagementRoutes);
 router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
+router.use('/amc-management', amcManagementRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/service-calls', callRouter('service'));
 router.use('/workshop-calls', callRouter('workshop'));
+router.use('/visits/gps', visitGpsRoutes);
 router.use('/visits', clientVisitHistoryRoutes);
 
 // Small polling payloads: never send complete records or tracking histories.
@@ -1882,80 +1896,6 @@ router.get('/visits', async (req, res) => {
   }
 });
 
-// GPS points captured during visits (Check In + Check Out), in the GPS-log row shape used by the
-// GPS Tracking page. Filters: q, mobile, from, to (YYYY-MM-DD). Read-only.
-let visitGpsIndex;
-router.get('/visits/gps', async (req, res) => {
-  try {
-    const db = await getDb();
-    if (!(await collectionExists(db, COL.visits))) return res.json({ ok: true, rows: [], mobiles: [], total: 0 });
-    // Index the legacy checkout join once per process to avoid repeated collection scans.
-    if (!visitGpsIndex) visitGpsIndex = db.collection(COL.visits)
-      .createIndex({ visitId: 1 }, { sparse: true })
-      .catch((err) => { visitGpsIndex = undefined; throw err; });
-    await visitGpsIndex;
-    const requestedPage = Number(req.query.page);
-    const requestedLimit = Number(req.query.limit);
-    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
-    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 200) : 50;
-    const filter = {};
-    const mobile = String(req.query.mobile || '').trim();
-    if (mobile && mobile !== 'all') filter.mobileNumber = mobile;
-    const q = String(req.query.q || '').trim().toLowerCase();
-    if (q) filter.$expr = { $or: ['mobileNumber', 'name', 'customerName', 'address'].map((field) => ({
-      $gte: [{ $indexOfCP: [{ $toLower: { $ifNull: ['$' + field, ''] } }, q] }, 0],
-    })) };
-    const day = (value) => {
-      const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
-      const date = new Date(y, m - 1, d);
-      return Number.isNaN(date.getTime()) ? null : date;
-    };
-    const from = req.query.from ? day(req.query.from) : null;
-    const to = req.query.to ? day(req.query.to) : null;
-    if (from || to) filter.dateTime = { ...(from ? { $gte: from } : {}), ...(to ? { $lt: new Date(to.getTime() + 86400000) } : {}) };
-    const point = (kind, lat, lon, address, at) => ({
-      _id: { $concat: [{ $toString: '$_id' }, '-' + kind] },
-      visitId: { $toString: '$_id' },
-      mobileNumber: { $convert: { input: { $arrayElemAt: ['$_e.phone', 0] }, to: 'string', onNull: '', onError: '' } },
-      name: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, { $ifNull: ['$salesPersonName', ''] }] },
-      customerName: '$customerName',
-      latitude: { $convert: { input: { $cond: [{ $eq: [lat, ''] }, null, lat] }, to: 'double', onNull: null, onError: null } },
-      longitude: { $convert: { input: { $cond: [{ $eq: [lon, ''] }, null, lon] }, to: 'double', onNull: null, onError: null } },
-      address: { $ifNull: [address, ''] },
-      dateTime: { $convert: { input: at, to: 'date', onNull: null, onError: null } },
-      source: kind === 'in' ? 'Check In' : 'Check Out',
-    });
-    const checkout = (current, legacy) => ({ $cond: ['$outDateTime', current, legacy] });
-    const [result] = await db.collection(COL.visits).aggregate([
-      { $match: { customerName: { $exists: true, $nin: ['', null] } } },
-      { $project: { employeeId: 1, customerName: 1, salesPersonName: 1, departLatitude: 1, departLongitude: 1, departAddress: 1, departDateTime: 1, outDateTime: 1, outLatitude: 1, outLongitude: 1, outAddress: 1 } },
-      { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1, phone: 1 } }], as: '_e' } },
-      { $set: { _legacyIds: ['$_id', { $toString: '$_id' }] } },
-      { $lookup: { from: COL.visits, localField: '_legacyIds', foreignField: 'visitId', pipeline: [
-        { $match: { customerName: { $in: [null, ''] } } },
-        { $project: { latitude: 1, longitude: 1, address: 1, checkoutDateTime: 1 } },
-        { $sort: { _id: -1 } }, { $limit: 1 },
-      ], as: '_legacy' } },
-      { $set: { _checkout: { $arrayElemAt: ['$_legacy', 0] } } },
-      { $project: { points: [
-        point('in', '$departLatitude', '$departLongitude', '$departAddress', '$departDateTime'),
-        point('out', checkout('$outLatitude', '$_checkout.latitude'), checkout('$outLongitude', '$_checkout.longitude'), checkout('$outAddress', '$_checkout.address'), checkout('$outDateTime', '$_checkout.checkoutDateTime')),
-      ] } },
-      { $unwind: '$points' }, { $replaceWith: '$points' },
-      { $match: { latitude: { $ne: null }, longitude: { $ne: null }, dateTime: { $ne: null } } },
-      { $facet: {
-        mobiles: [{ $match: { mobileNumber: { $ne: '' } } }, { $group: { _id: '$mobileNumber' } }, { $sort: { _id: 1 } }],
-        rows: [{ $match: filter }, { $sort: { dateTime: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
-        total: [{ $match: filter }, { $count: 'count' }],
-      } },
-    ]).toArray();
-    res.json({ ok: true, rows: (result?.rows || []).map((row) => ({ ...row, mapLink: mapLinkOf(row.latitude, row.longitude) })), mobiles: (result?.mobiles || []).map((row) => row._id), total: result?.total?.[0]?.count || 0, page, limit });
-  } catch (err) {
-    console.error('[erp visits gps] error:', err);
-    res.status(500).json({ ok: false, error: 'Failed to load visit GPS' });
-  }
-});
-
 // Mark visit as completed
 router.patch('/visits/:id/complete', async (req, res) => {
   const { id } = req.params;
@@ -2302,16 +2242,46 @@ router.patch('/quotations/:id/pdf', async (req, res) => {
   }
 });
 
+function withWorkflowStage(row) {
+  if (!row || typeof row !== 'object') return row;
+  const computed = computeOrderWorkflow(row);
+  return { ...row, workflowStage: computed.workflowStage };
+}
+
+async function resolveOrderActor(db, req) {
+  let actor = null;
+  if (ObjectId.isValid(req.accountUserId)) {
+    const id = new ObjectId(req.accountUserId);
+    for (const collection of [
+      COL.employees,
+      process.env.MONGODB_ADMINS_COLLECTION || 'admins',
+      process.env.MONGODB_USERS_COLLECTION || 'users',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      actor = await db.collection(collection).findOne({ _id: id }, { projection: { username: 1, name: 1, fullName: 1 } });
+      if (actor) break;
+    }
+  }
+  return {
+    id: String(req.accountUserId || ''),
+    name: actor?.username || actor?.name || actor?.fullName || (isEmployee(req.accountRole) ? 'Employee' : 'Admin'),
+  };
+}
+
+function canManageOrderFlow(req, existing) {
+  return workflowAccess(req.accountRole, req.accountUserId, existing, 'delivery');
+}
+
 listRoute('/purchase-orders', COL.purchaseOrders);
 router.get('/sales-orders', async (req, res) => {
   try {
     const db = await getDb();
     if (isEmployee(req.accountRole)) {
       const rows = await db.collection(COL.salesOrders).find({ salesPersonId: { $in: [req.accountUserId, new ObjectId(req.accountUserId)] } }).sort({ orderDate: -1 }).limit(MAX).toArray();
-      return res.json({ ok: true, exists: true, count: rows.length, rows: rows.map(clean) });
+      return res.json({ ok: true, exists: true, count: rows.length, rows: rows.map((r) => withWorkflowStage(clean(r))) });
     }
     const { exists, rows } = await listCollection(db, COL.salesOrders, { sort: { orderDate: -1 } });
-    res.json({ ok: true, exists, count: rows.length, rows });
+    res.json({ ok: true, exists, count: rows.length, rows: rows.map(withWorkflowStage) });
   } catch { res.status(500).json({ ok: false, error: 'Could not load sales orders' }); }
 });
 router.post('/sales-orders', async (req, res) => {
@@ -2373,10 +2343,138 @@ router.patch('/sales-orders/:id/salesperson', async (req, res) => {
       { _id: new ObjectId(id) },
       { $set: { salesPersonId: employeeId || null, salesPersonName: employeeId ? salesPersonName : '', updatedAt: new Date() } },
     );
-    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+    res.json({ ok: true, row: withWorkflowStage(clean(await coll.findOne({ _id: new ObjectId(id) }))) });
   } catch (err) {
     console.error('[erp assign salesperson] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to assign salesperson' });
+  }
+});
+
+// Stage 2: Admin approves or rejects a sales order before delivery.
+router.patch('/sales-orders/:id/approve', async (req, res) => {
+  if (!['admin', 'superadmin'].includes(req.accountRole)) {
+    return res.status(403).json({ ok: false, error: 'Only an administrator can approve or reject sales orders.' });
+  }
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid order id' });
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.salesOrders);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Sales order not found.' });
+    if (req.body?.expectedRevision != null && req.body.expectedRevision !== (existing.workflowRevision || 0)) return res.status(409).json({ok:false,error:'Order changed. Reload before saving.'});
+    const actor = await resolveOrderActor(db, req);
+    const patch = applyApproval(existing, req.body || {}, actor);
+    await saveWorkflowChange(coll, existing, patch, 'approval', actor);
+    res.json({ ok: true, row: withWorkflowStage(clean(await coll.findOne({ _id: new ObjectId(id) }))) });
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message || 'Could not update approval status.' });
+  }
+});
+
+// Stage 3: Record product-wise delivery with POD attachment & installation requirement toggle.
+router.patch('/sales-orders/:id/deliver', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid order id' });
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.salesOrders);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Sales order not found.' });
+    if (!canManageOrderFlow(req, existing)) {
+      return res.status(403).json({ ok: false, error: 'You do not have permission to record delivery for this order.' });
+    }
+    if (req.body?.expectedRevision != null && req.body.expectedRevision !== (existing.workflowRevision || 0)) return res.status(409).json({ok:false,error:'Order changed. Reload before saving.'});
+    const actor = await resolveOrderActor(db, req);
+    const patch = applyDelivery(existing, req.body || {}, actor);
+    await saveWorkflowChange(coll, existing, patch, 'delivery', actor);
+    res.json({ ok: true, row: withWorkflowStage(clean(await coll.findOne({ _id: new ObjectId(id) }))) });
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message || 'Could not record delivery.' });
+  }
+});
+
+// Stage 4a: Save installation details (Serial No, Installation Date, AMC 1-5yr auto-calculation) & generate report number.
+router.patch('/sales-orders/:id/installation', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid order id' });
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.salesOrders);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Sales order not found.' });
+    if (!canManageOrderFlow(req, existing)) {
+      return res.status(403).json({ ok: false, error: 'You do not have permission to update installation for this order.' });
+    }
+    if (req.body?.expectedRevision != null && req.body.expectedRevision !== (existing.workflowRevision || 0)) return res.status(409).json({ok:false,error:'Order changed. Reload before saving.'});
+    const actor = await resolveOrderActor(db, req);
+    const patch = applyInstallationDetails(existing, req.body || {}, actor);
+    await saveWorkflowChange(coll, existing, patch, 'installation', actor);
+    res.json({ ok: true, row: withWorkflowStage(clean(await coll.findOne({ _id: new ObjectId(id) }))) });
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message || 'Could not save installation details.' });
+  }
+});
+
+// Stage 4b (Final): Attach signed installation report, finalize installation, and optionally sync to Customer Equipment register.
+router.patch('/sales-orders/:id/installation/finalize', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid order id' });
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.salesOrders);
+    const existing = await coll.findOne({ _id: new ObjectId(id) });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Sales order not found.' });
+    if (!canManageOrderFlow(req, existing)) {
+      return res.status(403).json({ ok: false, error: 'You do not have permission to finalize installation for this order.' });
+    }
+    if (req.body?.expectedRevision != null && req.body.expectedRevision !== (existing.workflowRevision || 0)) return res.status(409).json({ok:false,error:'Order changed. Reload before saving.'});
+    const actor = await resolveOrderActor(db, req);
+    const { finalizedItems, ...patch } = applyInstallationFinalize(existing, req.body || {}, actor);
+    await saveWorkflowChange(coll, existing, patch, 'finalize', actor);
+
+    // Optionally auto-register installed equipment in Customer Equipment / AMC register
+    if (req.body?.syncToEquipment !== false && finalizedItems.length) {
+      const eqColl = db.collection('customerequipments');
+      const now = new Date();
+      for (const item of finalizedItems) {
+        if (!item.serialNumber) continue;
+        const startStr = item.amcEnabled ? item.amcStartDate : item.installationDate;
+        const endStr = item.amcEnabled
+          ? item.amcEndDate
+          : (() => {
+              const d = new Date(`${item.installationDate}T00:00:00.000Z`);
+              d.setUTCFullYear(d.getUTCFullYear() + 1);
+              d.setUTCDate(d.getUTCDate() - 1);
+              return d.toISOString().slice(0, 10);
+            })();
+        // eslint-disable-next-line no-await-in-loop
+        await eqColl.updateOne(
+          { salesOrderId: existing._id, serialNumber: item.serialNumber },
+          {
+            $setOnInsert: {
+              salesOrderId: existing._id,
+              orderNumber: existing.orderNumber || '',
+              hospitalName: existing.shippingAddress?.name || 'Customer',
+              contactPerson: item.customerSignatory || existing.shippingAddress?.phone || '',
+              equipment: item.productName,
+              make: '',
+              serialNumber: item.serialNumber,
+              contractType: item.amcEnabled ? 'AMC' : 'Warranty',
+              startDate: startStr ? new Date(startStr) : now,
+              endDate: endStr ? new Date(endStr) : now,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          { upsert: true },
+        );
+      }
+    }
+
+    res.json({ ok: true, row: withWorkflowStage(clean(await coll.findOne({ _id: new ObjectId(id) }))) });
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message || 'Could not finalize installation.' });
   }
 });
 

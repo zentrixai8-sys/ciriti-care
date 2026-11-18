@@ -4,6 +4,7 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'attendance', label: 'Attendance' }, { key: 'leaves', label: 'Leave' },
   { key: 'so', label: 'Sales Orders (SO)' }, { key: 'quotation', label: 'Quotation' },
   { key: 'tasks', label: 'One-Time Tasks' }, { key: 'equipment', label: 'Customer Equipment' },
+  { key: 'amc', label: 'AMC Management' },
   { key: 'targets', label: 'Targets' }, { key: 'followup', label: 'Follow-up' },
   { key: 'dashboard', label: 'Dashboard' }, { key: 'enquiry', label: 'Enquiry' },
   { key: 'customers', label: 'Customers' }, { key: 'gps', label: 'GPS Tracking' },
@@ -11,4 +12,4 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'billing', label: 'Billing' }, { key: 'payments', label: 'Payment Follow-up' },
   { key: 'notices', label: 'Notifications' },
 ] as const;
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'targets', 'followup', 'expenses'] as const;
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses'] as const;

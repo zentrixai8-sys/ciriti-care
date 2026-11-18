@@ -1,4 +1,8 @@
 import { reportExpiredSession } from '../../utils/erpSession';
+import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput } from './amcTypes';
+export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
+export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
+export interface VisitGpsResponse { ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number; page: number; limit: number; summary: GpsDistanceSummary; employeeDistances: GpsEmployeeDistance[] }
 export interface TrainingVideo { _id?: string; title: string; module: string; description: string; url: string; }
 export interface StoreItem { _id?: string; requestId?: string; name: string; sku: string; category: string; unit: string; location: string; minStock: number; quantity: number; }
 export interface StockMovement { requestId: string; type: string; quantity: number; reference: string; recipient: string; notes: string; createdAt?: string; createdBy?: string; createdByName?: string; delta?: number; }
@@ -497,6 +501,10 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 }
 
 export const erpApi = {
+  amcRecords: (params: Record<string, string>) => getJson<AmcList>('/amc-management?' + new URLSearchParams(params)),
+  amcHistory: (id: string, page: number) => getJson<AmcHistory>(`/amc-management/${id}/history?page=${page}`),
+  saveAmcActivity: (id: string, data: AmcActivityInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/activity`, data),
+  renewAmc: (id: string, data: AmcRenewalInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/renew`, data),
   trainingVideos: () => getJson<{ ok: boolean; rows: TrainingVideo[] }>('/training-videos'),
   saveTrainingVideo: (data: TrainingVideo) => data._id ? patchJson('/training-videos/' + data._id, data) : postJson('/training-videos', data),
   deleteTrainingVideo: (id: string) => deleteJson('/training-videos/' + id),
@@ -706,13 +714,14 @@ export const erpApi = {
     return postJson<{ ok: boolean; type: string; time: string }>('/attendance/mark', { type, latitude, longitude, address, accuracy }, token);
   },
   // GPS points captured by visits (Check In / Check Out) in GPS-log row shape
-  visitGps: (params: { mobile?: string; from?: string; to?: string; q?: string; page?: number; limit?: number } = {}) => {
+  visitGps: (params: { mobile?: string; month?: string; from?: string; to?: string; q?: string; page?: number; limit?: number } = {}) => {
     const qs = new URLSearchParams({ page: String(params.page || 1), limit: String(params.limit || 50) });
     if (params.mobile && params.mobile !== 'all') qs.set('mobile', params.mobile);
+    if (params.month) qs.set('month', params.month);
     if (params.from) qs.set('from', params.from);
     if (params.to) qs.set('to', params.to);
     if (params.q) qs.set('q', params.q);
-    return getJson<{ ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number }>(`/visits/gps${qs.toString() ? `?${qs}` : ''}`);
+    return getJson<VisitGpsResponse>(`/visits/gps${qs.toString() ? `?${qs}` : ''}`);
   },
   clientVisitHistory: (id: string, page = 1) => getJson<{ ok: boolean; clientName: string; total: number; page: number; limit: number; rows: ClientVisitHistoryRow[] }>(`/visits/${encodeURIComponent(id)}/history?page=${page}`),
   visitSuggestions: (kind: 'company' | 'doctor', q: string, company = '') => getJson<{ ok: boolean; rows: { name: string; doctorName: string; address: string }[] }>(`/visits/suggestions?${new URLSearchParams({ kind, q, company })}`),
@@ -750,6 +759,48 @@ export const erpApi = {
   // Tag a sales order with the responsible salesperson (drives per-employee targets).
   assignOrderSalesperson: (id: string, employeeId: string | null, employeeName?: string) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/sales-orders/${id}/salesperson`, { employeeId, employeeName }),
+  approveSalesOrder: (id: string, data: { expectedRevision?: number; decision: 'approved' | 'rejected'; note?: string }) =>
+    patchJson<{ ok: boolean; row: Record<string, unknown> }>(`/sales-orders/${id}/approve`, data),
+  deliverSalesOrder: (
+    id: string,
+    data: { expectedRevision?: number;
+      items: { index: number; installationRequired: boolean }[];
+      podUrl: string;
+      podName?: string;
+      deliveredDate?: string;
+      challanNo?: string;
+      remarks?: string;
+    },
+  ) => patchJson<{ ok: boolean; row: Record<string, unknown> }>(`/sales-orders/${id}/deliver`, data),
+  saveSalesOrderInstallation: (
+    id: string,
+    data: { expectedRevision?: number;
+      items: {
+        index: number;
+        serialNumber: string;
+        serialNumbers?: string[];
+        installationDate: string;
+        installedBy?: string;
+        siteLocation?: string;
+        installationNotes?: string;
+        amcEnabled: boolean;
+        amcYears?: number | null;
+        amcStartDate?: string;
+        amcAnnualRate?: number;
+      }[];
+    },
+  ) => patchJson<{ ok: boolean; row: Record<string, unknown> }>(`/sales-orders/${id}/installation`, data),
+  finalizeSalesOrderInstallation: (
+    id: string,
+    data: { expectedRevision?: number;
+      itemIndexes: number[];
+      signedReportUrl: string;
+      signedReportName?: string;
+      customerSignatory?: string;
+      finalizeRemarks?: string;
+      syncToEquipment?: boolean;
+    },
+  ) => patchJson<{ ok: boolean; row: Record<string, unknown> }>(`/sales-orders/${id}/installation/finalize`, data),
   products: () => getJson<ListResponse>('/products'),
   parts: () => getJson<ListResponse>('/parts'),
   createPart: (data: { partName: string; productId?: string; companyId?: string; price?: number; gst?: number; totalPrice?: number; description?: string; imageUrl?: string; status?: string }) =>
