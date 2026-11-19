@@ -7,12 +7,12 @@ import { canAccess } from './access.js';
 const movement = (extra={}) => validateStockMovement({requestId:'12345678-1234-1234-1234-123456789012',type:'inward',quantity:5,reference:'Invoice 123',recipient:'',notes:'',...extra});
 function stock(initial=0) {
   const row={_id:new ObjectId(),quantity:initial,movements:[]}; let writes=0;
-  return {row,writes:()=>writes,col:{findOneAndUpdate:async(filter,update)=>{
-    if(row.movements.some(m=>m.requestId===filter['movements.requestId'].$ne))return null;
-    if(filter.quantity.$gte!==undefined && row.quantity<filter.quantity.$gte)return null;
-    if(filter.quantity.$lte!==undefined && row.quantity>filter.quantity.$lte)return null;
-    row.quantity+=update.$inc.quantity;row.movements.push(update.$push.movements);writes++;
-    return {_id:row._id,quantity:row.quantity};
+  return {row,writes:()=>writes,col:{updateOne:async(filter,update)=>{
+    if(row.movements.some(m=>m.requestId===filter['movements.requestId'].$ne))return {matchedCount:0};
+    if(typeof filter.stockRevision==='object'?Object.hasOwn(row,'stockRevision'):row.stockRevision!==filter.stockRevision)return {matchedCount:0};
+    if(row.quantity!==filter.quantity)return {matchedCount:0};
+    Object.assign(row,structuredClone(update.$set));row.movements.push(structuredClone(update.$push.movements));writes++;
+    return {matchedCount:1};
   },findOne:async(filter,options)=>({...row,movements:row.movements.filter(m=>m.requestId===options.projection.movements.$elemMatch.requestId)})}};
 }
 test('store item validation normalizes SKU and rejects invalid minimum stock',()=>{

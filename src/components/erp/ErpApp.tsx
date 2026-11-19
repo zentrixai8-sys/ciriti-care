@@ -1,4 +1,5 @@
 import { TrainingVideosPage } from './TrainingVideosPage';
+import { StoreManagementPage } from './StoreManagementPage';
 import { CallsPage } from './CallsPage';
 import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
@@ -2050,7 +2051,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
                 {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
-                {page === 'store' && <ComingSoonPage title="Store Management" icon={Warehouse} />}
+                {page === 'store' && <StoreManagementPage user={profile} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}

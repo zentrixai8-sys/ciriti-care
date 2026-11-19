@@ -198,22 +198,8 @@ export function SalesOrdersPage({
 
   return (
     <div className="min-w-0 space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-amber-300 shadow-sm">
-            <Truck className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-slate-900">
-              {employee ? 'My Orders — Order to Delivery' : 'Order to Delivery Pipeline'}
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-slate-600">
-              Create SO → Admin Approval → Product Delivery &amp; POD → Installation, Serial &amp; AMC → Signed Report Finalization
-            </p>
-          </div>
-        </div>
-
+      {/* Order actions */}
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"

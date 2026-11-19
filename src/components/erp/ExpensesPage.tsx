@@ -47,7 +47,7 @@ export function ExpensesPage({ user, admin }: { user: ErpUser; admin: boolean })
     setSelected(row);
   };
   return <div className="min-w-0 space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="rounded-lg bg-white p-2 ring-1 ring-slate-200"><Wallet className="h-6 w-6 text-slate-800" /></span><div><h2 className="text-base font-bold text-slate-900 sm:text-lg">{admin ? 'Expense directory' : 'My expenses'}</h2><p className="mt-1 text-xs font-medium text-slate-600">{admin ? 'Review employee claims and track payment status.' : 'Your expense claims and payment history.'}</p></div></div>{!admin && <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white hover:bg-black sm:px-5"><Plus className="h-4 w-4" />Add Expense</button>}</div>
+    {!admin && <div className="flex justify-end"><button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white hover:bg-black sm:px-5"><Plus className="h-4 w-4" />Add Expense</button></div>}
     <div className="erp-summary-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
       <DirectoryStat loading={loading} label="Total expenses" value={loading || !data ? '—' : fmtMoney(data.summary.amount)} icon={Wallet} description="Total value matching your filters" />
       <DirectoryStat loading={loading} label="Awaiting payment" value={loading || !data ? '—' : fmtMoney(data.summary.pending)} icon={Clock} tone="from-amber-600 to-amber-700" description="Claims awaiting review or payment" />
