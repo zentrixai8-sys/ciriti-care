@@ -180,6 +180,7 @@ export interface NewQuotation {
   products: { productId?: string; productName: string; hsnCode?: string; quantity: number; price: number }[];
   otherCharges?: { title: string; amount: number }[];
   termsAndConditions?: string;
+  signature?: import('../../utils/quotationSignature').QuotationSignatureInput | null;
 }
 
 export type BillPaymentStatus = 'unpaid' | 'partial' | 'paid';
@@ -554,6 +555,8 @@ export const erpApi = {
     return getJson<PaginatedResponse>(`/quotations${suffix}`);
   },
   createQuotation: (data: NewQuotation) => postJson<UpdateResponse>('/quotations', data),
+  saveQuotationSignature: (id: string, signature: import('../../utils/quotationSignature').QuotationSignatureInput | null, employeeId?: string) =>
+    patchJson<{ ok: boolean; signature: import('../../utils/quotationSignature').QuotationSignature | null; employeeId?: string; salesPerson?: string }>(`/quotations/${id}/signature`, { signature, employeeId }),
   saveQuotationPdf: (id: string, quotationPdf: string) =>
     patchJson<{ ok: boolean; quotationPdf?: string }>(`/quotations/${id}/pdf`, { quotationPdf }),
   customersList: (params: { page?: number; limit?: number; q?: string; city?: string; status?: string } = {}) => {
@@ -640,6 +643,7 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/products/${id}`, data),
   deleteProduct: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/products/${id}`),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
+  searchQuotationProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?source=quotation&q=${encodeURIComponent(q)}`),
 
   billings: (params: { page?: number; limit?: number; q?: string; status?: string } = {}) => {
     const qs = new URLSearchParams();

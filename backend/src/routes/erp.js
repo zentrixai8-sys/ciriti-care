@@ -1,4 +1,6 @@
 import { workflowAccess, saveWorkflowChange } from '../orderWorkflowPersistence.js';
+import { validateQuotationSignature, quotationSignatureSnapshot, canSignQuotation, resolveQuotationSalesperson } from '../quotationSignature.js';
+import { findQuotationProducts } from '../quotationProducts.js';
 import trainingVideosRoutes from './trainingVideos.js';
 import storeManagementRoutes from './storeManagement.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
@@ -280,7 +282,7 @@ router.get('/quotations', async (req, res) => {
         { $skip: (page - 1) * limit },
         { $limit: limit },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', as: '_emp' } },
-        { $addFields: { salesPerson: { $ifNull: [{ $arrayElemAt: ['$_emp.username', 0] }, ''] } } },
+        { $addFields: { salesPerson: { $ifNull: [{ $arrayElemAt: ['$_emp.username', 0] }, { $ifNull: [{ $arrayElemAt: ['$_emp.name', 0] }, { $ifNull: [{ $arrayElemAt: ['$_emp.fullName', 0] }, ''] }] }] } } },
         { $project: { _emp: 0 } },
       ]).toArray(),
       coll.aggregate([
@@ -2096,7 +2098,7 @@ router.get('/employees', async (_req, res) => {
     if (!(await collectionExists(db, COL.employees))) return res.json({ ok: true, rows: [] });
     const rows = await db.collection(COL.employees).find({}).limit(100).toArray();
     res.json({ ok: true, rows: rows.map((e) => ({
-      _id: e._id, name: e.username || e.empCode || 'Employee', empCode: e.empCode || '', email: e.email || '',
+      _id: e._id, name: e.username || e.name || e.fullName || e.empCode || 'Employee', empCode: e.empCode || '', email: e.email || '',
       weekOff: e.weekOff || '', shiftStart: e.shiftStart || '', shiftEnd: e.shiftEnd || '',
     })) });
   } catch (err) {
@@ -2109,6 +2111,10 @@ router.get('/employees', async (_req, res) => {
 router.get('/products-list', async (req, res) => {
   try {
     const db = await getDb();
+    if (req.query.source === 'quotation') {
+      const rows = await findQuotationProducts(db, [COL.catalogProducts, COL.products], req.query.q, req.query.limit);
+      return res.json({ ok: true, rows });
+    }
     const q = String(req.query.q || '').trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const filter = q
       ? { $or: [
@@ -2150,6 +2156,9 @@ async function nextQuotationNo(coll) {
 // existing document shape exactly — no existing data or fields are changed.
 router.post('/quotations', async (req, res) => {
   const b = req.body || {};
+  let signatureInput;
+  try { signatureInput = validateQuotationSignature(b.signature); }
+  catch (err) { return res.status(400).json({ ok: false, error: err.message }); }
   const customerName = String(b.customer?.customerName || '').trim();
   const items = Array.isArray(b.products) ? b.products : [];
 
@@ -2187,7 +2196,7 @@ router.post('/quotations', async (req, res) => {
   const expiryDate = new Date(now.getTime() + validityDays * 86400000);
 
   const doc = {
-    employeeId: asObjectId(b.employeeId),
+    employeeId: asObjectId(b.employeeId || (isEmployee(req.accountRole) ? req.accountUserId : undefined)),
     quotationDate: now,
     customer: {
       customerId: asObjectId(b.customer?.customerId),
@@ -2211,13 +2220,54 @@ router.post('/quotations', async (req, res) => {
   try {
     const db = await getDb();
     const coll = db.collection(COL.quotations);
+    const actor = await resolveOrderActor(db, req);
+    doc.createdBy = actor;
+    if (signatureInput) {
+      const salesperson = await resolveQuotationSalesperson(db, COL.employees, doc.employeeId, actor, req.accountRole);
+      doc.signature = quotationSignatureSnapshot(signatureInput, salesperson, now, actor);
+    }
     doc.quotationNo = await nextQuotationNo(coll);
     const result = await coll.insertOne(doc);
     const row = clean(await coll.findOne({ _id: result.insertedId }));
     res.status(201).json({ ok: true, row });
   } catch (err) {
     console.error('[erp create quotation] error:', err);
-    res.status(500).json({ ok: false, error: 'Failed to create quotation' });
+    res.status(err.status || 500).json({ ok: false, error: err.status ? err.message : 'Failed to create quotation' });
+  }
+});
+
+// An admin may add a signature on behalf of the assigned salesperson.
+// The signature is an immutable image snapshot until explicitly replaced/removed.
+router.patch('/quotations/:id/signature', async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid quotation id' });
+  if (!Object.hasOwn(req.body || {}, 'signature')) return res.status(400).json({ ok: false, error: 'A signature or an explicit removal is required.' });
+  let input;
+  try { input = validateQuotationSignature(req.body?.signature); }
+  catch (err) { return res.status(400).json({ ok: false, error: err.message }); }
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.quotations);
+    const _id = new ObjectId(req.params.id);
+    const row = await coll.findOne({ _id });
+    if (!row) return res.status(404).json({ ok: false, error: 'Quotation not found' });
+    if (!canSignQuotation(row, req.accountRole, req.accountUserId)) {
+      return res.status(403).json({ ok: false, error: 'You can only sign your own quotations.' });
+    }
+    const actor = await resolveOrderActor(db, req);
+    const salesperson = input ? await resolveQuotationSalesperson(db, COL.employees, row.employeeId || req.body.employeeId, actor, req.accountRole) : null;
+    const signature = quotationSignatureSnapshot(input, salesperson, new Date(), actor);
+    // Invalidate the old uploaded PDF so it cannot retain an outdated signature.
+    const update = { $set: { updatedAt: new Date() }, $unset: { quotationPdf: '' } };
+    if (signature) {
+      update.$set.signature = signature;
+      if (!row.employeeId) update.$set.employeeId = new ObjectId(salesperson.id);
+    }
+    else update.$unset.signature = '';
+    await coll.updateOne({ _id }, update);
+    res.json({ ok: true, signature, ...(salesperson ? { employeeId: salesperson.id, salesPerson: salesperson.name } : {}) });
+  } catch (err) {
+    console.error('[erp quotation signature] error:', err);
+    res.status(err.status || 500).json({ ok: false, error: err.status ? err.message : 'Could not save the quotation signature' });
   }
 });
 

@@ -3,7 +3,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Loader2, Package, Search } from 'lucide-react';
 import { erpApi, fmtMoney, type ProductOption } from './erpApi';
 
-export function OrderProductPicker({ value, selectedId, onSelect, disabled }: { value: string; selectedId: string; onSelect: (product: ProductOption) => void; disabled: boolean }) {
+export function OrderProductPicker({ value, selectedId, onSelect, disabled, source = 'catalog' }: { value: string; selectedId: string; onSelect: (product: ProductOption) => void; disabled: boolean; source?: 'catalog' | 'quotation' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<ProductOption[]>([]);
@@ -17,10 +17,11 @@ export function OrderProductPicker({ value, selectedId, onSelect, disabled }: { 
     if (!open) return;
     let alive = true; setLoading(true); setError(''); setActive(-1);
     const timer = window.setTimeout(() => {
-      erpApi.searchOrderProducts(query).then((result) => { if (alive) setRows(result.rows); }).catch(() => { if (alive) { setRows([]); setError('Could not load products.'); } }).finally(() => { if (alive) setLoading(false); });
+      const search = source === 'quotation' ? erpApi.searchQuotationProducts : erpApi.searchOrderProducts;
+      search(query).then((result) => { if (alive) setRows(result.rows); }).catch(() => { if (alive) { setRows([]); setError('Could not load products.'); } }).finally(() => { if (alive) setLoading(false); });
     }, 200);
     return () => { alive = false; clearTimeout(timer); };
-  }, [open, query, retry]);
+  }, [open, query, retry, source]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };

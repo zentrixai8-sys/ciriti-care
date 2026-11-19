@@ -6,6 +6,9 @@ import {
 import { erpApi, fmtMoney, type CustomerOption, type EmployeeOption, type ProductOption, type ErpUser } from './erpApi';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { generateQuotationPdf } from '../../utils/quotationPdf';
+import { QuotationSignatureField } from './QuotationSignatureField';
+import type { QuotationSignatureInput } from '../../utils/quotationSignature';
+import { OrderProductPicker } from './OrderProductPicker';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -17,7 +20,7 @@ const num = (v: string) => (v === '' ? 0 : Number(v) || 0);
 const empInitials = (s = '') => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
 // Premium searchable sales-person picker.
-const SalesPersonSelect: React.FC<{ employees: EmployeeOption[]; value: string; onChange: (id: string) => void }> = ({ employees, value, onChange }) => {
+export const SalesPersonSelect: React.FC<{ employees: EmployeeOption[]; value: string; onChange: (id: string) => void; disabled?: boolean }> = ({ employees, value, onChange, disabled }) => {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -42,6 +45,7 @@ const SalesPersonSelect: React.FC<{ employees: EmployeeOption[]; value: string; 
     <div ref={ref} className="relative">
       <button
         type="button"
+        disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={`flex w-full items-center gap-2 rounded-lg border bg-slate-50 px-2.5 py-2 text-left text-sm transition-all ${open ? 'border-violet-400 bg-white ring-2 ring-violet-100' : 'border-slate-200 hover:border-violet-300'}`}
       >
@@ -134,15 +138,12 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
   const [gst, setGst] = useState('18');
   const [validity, setValidity] = useState('30');
   const [terms, setTerms] = useState('');
+  const [signature, setSignature] = useState<QuotationSignatureInput | null>(null);
+  const [signatureBusy, setSignatureBusy] = useState(false);
 
   // items + charges
   const [items, setItems] = useState<LineItem[]>([{ productName: '', hsnCode: '', quantity: 1, price: 0 }]);
   const [charges, setCharges] = useState<Charge[]>([]);
-
-  // product search
-  const [prodQuery, setProdQuery] = useState('');
-  const [prodResults, setProdResults] = useState<ProductOption[]>([]);
-  const [prodOpen, setProdOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState('');
@@ -176,22 +177,6 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
     return () => window.clearTimeout(custTimer.current);
   }, [customerName]);
 
-  // debounced product search
-  const prodTimer = useRef<number | undefined>(undefined);
-  const prodReq = useRef(0);
-  useEffect(() => {
-    window.clearTimeout(prodTimer.current);
-    const q = prodQuery.trim();
-    if (q.length < 2) { setProdResults([]); return; }
-    prodTimer.current = window.setTimeout(() => {
-      const id = ++prodReq.current;
-      erpApi.searchProducts(q).then((r) => {
-        if (id === prodReq.current) { setProdResults(r.rows); setProdOpen(true); }
-      }).catch(() => {});
-    }, 300);
-    return () => window.clearTimeout(prodTimer.current);
-  }, [prodQuery]);
-
   const pickCustomer = (c: CustomerOption) => {
     setCustomerName(c.name); setCity(c.city || ''); setCustomerId(c._id); setCustOpen(false); setAddingCust(false);
   };
@@ -213,9 +198,8 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
   };
   const addProduct = (p: ProductOption) => {
     setItems((prev) => [...prev.filter((i) => i.productName || i.price), {
-      productId: p._id, productName: p.productName, hsnCode: p.hsnCode || '', quantity: 1, price: p.unitPrice || 0,
+      productId: p._id, productName: p.productName, hsnCode: String(p.hsnCode ?? ''), quantity: 1, price: p.unitPrice || 0,
     }]);
-    setProdQuery(''); setProdResults([]); setProdOpen(false);
   };
 
   const setItem = (idx: number, patch: Partial<LineItem>) =>
@@ -249,6 +233,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         products: validItems.map((i) => ({ productId: i.productId, productName: i.productName.trim(), hsnCode: i.hsnCode.trim(), quantity: i.quantity, price: i.price })),
         otherCharges: charges.filter((c) => c.title.trim()).map((c) => ({ title: c.title.trim(), amount: c.amount || 0 })),
         termsAndConditions: terms.trim(),
+        signature,
       });
       let row = res.row || {};
       // Generate a PDF, store it on Cloudinary and save its URL on the quotation.
@@ -366,7 +351,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Sales person</label>
-              <SalesPersonSelect employees={employees} value={employeeId} onChange={setEmployeeId} />
+              <SalesPersonSelect employees={employees} value={employeeId} onChange={(id) => { setEmployeeId(id); setSignature(null); }} disabled={saving || signatureBusy} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500"><Percent className="mr-1 inline h-3 w-3" />GST %</label>
@@ -379,28 +364,9 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           </div>
 
           {/* product search */}
-          <div className="relative">
+          <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Add product</label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={prodQuery}
-                onChange={(e) => setProdQuery(e.target.value)}
-                onFocus={() => prodResults.length && setProdOpen(true)}
-                placeholder="Search catalogue, or add a blank row below…"
-                className={field + ' pl-9'}
-              />
-            </div>
-            {prodOpen && prodResults.length > 0 && (
-              <div data-lenis-prevent className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-                {prodResults.map((p) => (
-                  <button key={p._id} onClick={() => addProduct(p)} className="flex w-full items-center justify-between gap-2 border-b border-slate-50 px-3 py-2 text-left last:border-0 hover:bg-violet-50">
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{p.productName}</span><span className="block truncate text-xs text-slate-400">{p.hsnCode ? `HSN ${p.hsnCode}` : ''}</span></span>
-                    <span className="shrink-0 text-xs font-semibold text-slate-600">{fmtMoney(p.unitPrice)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+            <OrderProductPicker source="quotation" value="" selectedId="" onSelect={addProduct} disabled={saving} />
           </div>
 
           {/* line items */}
@@ -449,6 +415,8 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           </div>
 
           {/* totals */}
+          <QuotationSignatureField key={employeeId} value={signature} onChange={setSignature} signerName={employees.find((employee) => employee._id === employeeId)?.name} disabled={saving || !employeeId} onBusyChange={setSignatureBusy} />
+
           <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd className="font-medium text-slate-800">{fmtMoney(subTotal)}</dd></div>
@@ -464,7 +432,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         {/* footer */}
         <div className="flex shrink-0 gap-3 border-t border-slate-100 p-4">
           <button onClick={onClose} className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={saving} className="erp-form-primary flex flex-[1.5] items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition-colors hover:bg-violet-500 disabled:opacity-60">
+          <button onClick={save} disabled={saving || signatureBusy} className="erp-form-primary flex flex-[1.5] items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition-colors hover:bg-violet-500 disabled:opacity-60">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? (step || 'Creating…') : 'Create Quotation'}
           </button>
