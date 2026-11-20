@@ -225,7 +225,7 @@ export function applyStockMovement(record, raw, actorId, actorName = '', now = n
     delta: after.quantity - before.quantity, beforeQuantity: before.quantity, afterQuantity: after.quantity, afterAvailable: after.availableQuantity,
     fingerprint: fingerprint(raw), createdAt: now, createdBy: actorId, createdByName: actorName,
   };
-  return { state: { ...state, quantity: after.quantity, reservedQuantity: after.reservedQuantity, engineerQuantity: after.engineerQuantity, damagedQuantity: after.damagedQuantity, hasStockActivity: !!record.hasStockActivity || !['purchase_order', 'purchase_cancel'].includes(type), stockRevision: (record.stockRevision || 0) + 1, updatedAt: now }, event };
+  return { state: { ...state, ...(type === 'adjust' ? { importWarning: '', importReconciledAt: now } : {}), quantity: after.quantity, reservedQuantity: after.reservedQuantity, engineerQuantity: after.engineerQuantity, damagedQuantity: after.damagedQuantity, hasStockActivity: !!record.hasStockActivity || !['purchase_order', 'purchase_cancel'].includes(type), stockRevision: (record.stockRevision || 0) + 1, updatedAt: now }, event };
 }
 
 export async function recordStockMovement(col, id, movement, actor, actorName = '') {

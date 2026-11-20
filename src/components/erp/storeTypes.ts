@@ -4,6 +4,7 @@ export interface StoreBucket { location: string; quantity: number; reserved: num
 export interface StorePurchase { id: string; supplier: string; reference: string; quantity: number; received: number; expectedDate: string; status: 'ordered' | 'part_received' | 'received' | 'cancelled'; createdAt: string; createdByName?: string }
 export interface StoreHolder { name: string; engineerId: string; buckets: Record<string, StoreBucket> }
 export interface StoreItem {
+  importWarning?: string;
   _id?: string; requestId?: string; name: string; sku: string; category: string; unit: string; location: string; minStock: number; quantity: number;
   targetStock?: number; brand?: string; purchasePrice?: number; supplierName?: string; supplierPhone?: string; imageUrl?: string; productId?: string; tracking?: 'quantity' | 'serial' | 'batch'; stockRevision?: number; hasStockActivity?: boolean;
   availableQuantity?: number; reservedQuantity?: number; engineerQuantity?: number; damagedQuantity?: number; expiredQuantity?: number; pendingQuantity?: number; stockStatus?: StockLevel; reorderQuantity?: number; stockValue?: number;

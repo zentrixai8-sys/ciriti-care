@@ -10,6 +10,7 @@
     "dev": "node --watch --env-file=.env server.js",
     "seed": "node --env-file=.env scripts/seed-user.mjs",
     "seed:master": "node --env-file=.env scripts/import-master.mjs",
+    "seed:store": "node --env-file=.env scripts/import-store.mjs",
     "seed:catalog": "node --env-file=.env scripts/seed-catalog.mjs",
     "seed:catalog:full": "node --env-file=.env scripts/seed-catalog-full.mjs",
     "seed:parts:images": "node --env-file=.env scripts/seed-parts-images.mjs"
