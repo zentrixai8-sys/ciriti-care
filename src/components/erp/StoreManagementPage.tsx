@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Download, Eye, History, Loader2, Package, Pencil, Plus, Printer, Search, ShoppingCart, Users, Warehouse } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Download, Eye, History, Loader2, Package, Pencil, Plus, Printer, Search, ShoppingCart, Warehouse } from 'lucide-react';
 import { erpApi, fmtMoney, type ErpUser } from './erpApi';
 import type { StockMovement, StoreHolderRow, StoreItem, StoreListResponse, StoreLookups, StorePurchaseRow } from './storeTypes';
 import { CustomSelect } from './CustomSelect';
 import { DirectoryStat } from './DirectoryStat';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { exportSheets } from './xlsxExport';
 import { StoreDetailsDialog, StoreHistoryDialog, StoreItemDialog, StoreMovementDialog, type StoreMovePreset } from './StoreForms';
 import { StockBadge, StockItemName, StockLedgerEntry, StockProgress, movementLabels, storeButton, storeDate, storeError, storePrimary, storeToday } from './storeUi';
 
@@ -13,7 +14,7 @@ type Modal = { kind: 'edit'; item?: StoreItem } | { kind: 'move'; itemId: string
 type SecondaryList = { kind: 'history'; rows: StockMovement[] } | { kind: 'purchases'; rows: StorePurchaseRow[] } | { kind: 'engineers'; rows: StoreHolderRow[] };
 const emptyLookups: StoreLookups = { ok: true, employees: [], products: [], categories: [], locations: ['Main Store'] };
 const escaped = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-function exportStock(rows: StoreItem[], print: boolean) {
+async function exportStock(rows: StoreItem[], print: boolean) {
   const headings = ['Item', 'SKU', 'Brand', 'Category', 'Location', 'Unit', 'On hand', 'Available', 'Reserved', 'Engineer stock', 'Damaged', 'Expired', 'Minimum', 'Target', 'Level', 'Pending purchase', 'Reorder qty', 'Supplier', 'Purchase cost', 'Stock value'];
   const cells = rows.map(row => [row.name, row.sku, row.brand, row.category, row.location, row.unit, row.quantity, row.availableQuantity, row.reservedQuantity, row.engineerQuantity, row.damagedQuantity, row.expiredQuantity, row.minStock, row.targetStock, row.stockStatus, row.pendingQuantity, row.reorderQuantity, row.supplierName, row.purchasePrice, row.stockValue]);
   if (print) {
@@ -23,14 +24,12 @@ function exportStock(rows: StoreItem[], print: boolean) {
     frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); window.setTimeout(() => frame.remove(), 60000); };
     document.body.appendChild(frame); return;
   }
-  const csv = (value: unknown) => { const text = String(value ?? ''); return '"' + (/^\s*[=+@-]/.test(text) ? "'" + text : text).replace(/"/g, '""') + '"'; };
-  const blob = new Blob(['\uFEFF', [headings, ...cells].map(row => row.map(csv).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `stock-report-${storeToday()}.csv`; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await exportSheets(`stock-report-${storeToday()}.xlsx`, [{ name: 'Stock Report', rows: [headings, ...cells.map(row => row.map(value => value ?? ''))] }]);
 }
 
 export function StoreManagementPage({ user }: { user: ErpUser }) {
   const canAdjust = ['admin', 'superadmin'].includes(user.role);
-  const [tab, setTab] = useState<StoreTab>('inventory'), [q, setQ] = useState(''), [category, setCategory] = useState(''), [level, setLevel] = useState('all'), [month, setMonth] = useState(() => storeToday().slice(0, 7)), [page, setPage] = useState(1), [subFilter, setSubFilter] = useState('');
+  const [tab, setTab] = useState<StoreTab>('inventory'), [q, setQ] = useState(''), [category, setCategory] = useState(''), [supplier, setSupplier] = useState(''), [level, setLevel] = useState('all'), [month, setMonth] = useState(() => storeToday().slice(0, 7)), [page, setPage] = useState(1), [subFilter, setSubFilter] = useState('');
   const [data, setData] = useState<StoreListResponse | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0);
   const [list, setList] = useState<SecondaryList | null>(null), [listTotal, setListTotal] = useState(0), [listLoading, setListLoading] = useState(false), [listError, setListError] = useState('');
   const [lookups, setLookups] = useState<StoreLookups>(emptyLookups), [lookupError, setLookupError] = useState(''), [lookupRevision, setLookupRevision] = useState(0);
@@ -40,9 +39,9 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
   const effectiveLevel = tab === 'reorder' ? 'reorder' : tab === 'inventory' ? level : 'all';
   useEffect(() => {
     const id = ++request.current; setLoading(true); setError('');
-    const timer = window.setTimeout(() => { erpApi.storeItems({ q, category, level: effectiveLevel, month, page: String(stockPage) }).then(result => { if (id !== request.current) return; setData(result); if (stockPage > 1 && !result.rows.length) setPage(Math.max(1, Math.ceil(result.total / 25))); }).catch(error => { if (id === request.current) setError(storeError(error)); }).finally(() => { if (id === request.current) setLoading(false); }); }, q.trim() ? 250 : 0);
+    const timer = window.setTimeout(() => { erpApi.storeItems({ q, category, supplier, level: effectiveLevel, month, page: String(stockPage) }).then(result => { if (id !== request.current) return; setData(result); if (stockPage > 1 && !result.rows.length) setPage(Math.max(1, Math.ceil(result.total / 25))); }).catch(error => { if (id === request.current) setError(storeError(error)); }).finally(() => { if (id === request.current) setLoading(false); }); }, q.trim() ? 250 : 0);
     return () => { clearTimeout(timer); ++request.current; };
-  }, [q, category, effectiveLevel, month, stockPage, revision]);
+  }, [q, category, supplier, effectiveLevel, month, stockPage, revision]);
   useEffect(() => {
     let active = true; setLookupError(''); erpApi.storeLookups().then(result => { if (active) setLookups(result); }).catch(error => { if (active) setLookupError(storeError(error)); }); return () => { active = false; };
   }, [lookupRevision, revision]);
@@ -50,7 +49,7 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
     if (tab === 'inventory' || tab === 'reorder') return;
     let active = true; setListLoading(true); setListError('');
     const timer = setTimeout(() => {
-      const params = { q, category, month, page: String(page), type: tab === 'history' ? subFilter : '', status: tab === 'purchases' ? subFilter || 'pending' : '' };
+      const params = { q, category, supplier, month, page: String(page), type: tab === 'history' ? subFilter : '', status: tab === 'purchases' ? subFilter || 'pending' : '' };
       const fetch = async () => {
         if (tab === 'history') { const result = await erpApi.storeMovements(params); return { kind: 'history' as const, rows: result.rows, total: result.total }; }
         if (tab === 'purchases') { const result = await erpApi.storePurchases(params); return { kind: 'purchases' as const, rows: result.rows, total: result.total }; }
@@ -59,12 +58,12 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
       fetch().then(result => { if (!active) return; setList(result); setListTotal(result.total); if (page > 1 && !result.rows.length) setPage(Math.max(1, Math.ceil(result.total / 25))); }).catch(error => { if (active) setListError(storeError(error)); }).finally(() => { if (active) setListLoading(false); });
     }, q.trim() ? 250 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [tab, q, category, month, page, subFilter, revision]);
+  }, [tab, q, category, supplier, month, page, subFilter, revision]);
   const changeTab = (value: StoreTab) => { setTab(value); setPage(1); setSubFilter(''); };
   const chooseLevel = (value: string) => { changeTab('inventory'); setLevel(value); };
   const move = (itemId: string, preset: StoreMovePreset) => { setSuccess(''); setModal({ kind: 'move', itemId, preset }); };
   const saved = () => { setModal(null); setSuccess('Saved. Stock balances, reorder suggestions and activity history are updated.'); setRevision(value => value + 1); };
-  const report = async (print = false) => { if (exporting) return; setExporting(true); setError(''); try { const result = await erpApi.storeExport({ q, category, level: effectiveLevel }); exportStock(result.rows, print); } catch (error) { setError(storeError(error)); } finally { setExporting(false); } };
+  const report = async (print = false) => { if (exporting) return; setExporting(true); setError(''); try { const result = await erpApi.storeExport({ q, category, supplier, level: effectiveLevel }); await exportStock(result.rows, print); } catch (error) { setError(storeError(error)); } finally { setExporting(false); } };
   const number = (value?: number) => error || value === undefined ? '—' : value.toLocaleString('en-IN');
   const stockView = tab === 'inventory' || tab === 'reorder';
   const visibleTotal = stockView ? data?.total || 0 : listTotal;
@@ -73,22 +72,21 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
   const totals = data?.stats;
   return <section className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><p className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700"><span className="h-2 w-2 rounded-full bg-emerald-600" />Stock, purchases and engineer inventory in one place.</p><div className="flex flex-wrap gap-2"><button className={storeButton} disabled={exporting} onClick={() => report(false)}>{exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Export stock</button><button className={storeButton} disabled={exporting} onClick={() => report(true)}><Printer className="h-4 w-4" />Print stock</button><button className={storePrimary} onClick={() => setModal({ kind: 'edit' })}><Plus className="h-4 w-4" />Add item</button></div></div>
-    <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+    <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4 [&_.erp-directory-stat>p]:hidden">
       <button className="min-w-0 text-left" onClick={() => chooseLevel('all')}><DirectoryStat loading={loading} label="Store items" value={number(totals?.items)} icon={Warehouse} description="All items in this search/category" /></button>
-      <DirectoryStat loading={loading} label="Stock IN" value={number(data?.flow?.inward)} icon={ArrowDownLeft} tone="from-emerald-500 to-green-700" description={month ? `Received in ${month}` : 'Received across all dates'} />
-      <DirectoryStat loading={loading} label="Stock OUT" value={number(data?.flow?.outward)} icon={ArrowUpRight} tone="from-blue-500 to-blue-700" description={month ? `Issued / dispatched in ${month}` : 'Issued / dispatched across all dates'} />
       <button className="min-w-0 text-left" onClick={() => chooseLevel('low')}><DirectoryStat loading={loading} label="Low / out" value={number(totals?.low)} icon={AlertTriangle} tone="from-red-500 to-rose-700" description="At or below minimum stock" /></button>
       <button className="min-w-0 text-left" onClick={() => chooseLevel('high')}><DirectoryStat loading={loading} label="High / sufficient" value={number(totals?.high)} icon={CheckCircle2} tone="from-emerald-500 to-green-700" description="At or above target stock" /></button>
       <button className="min-w-0 text-left" onClick={() => changeTab('reorder')}><DirectoryStat loading={loading} label="Need to order" value={number(totals?.reorder)} icon={ShoppingCart} tone="from-amber-500 to-orange-700" description="Low items after pending purchases" /></button>
     </div>
     {!loading && !error && totals && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-300 bg-white/80 px-4 py-3 text-xs font-medium text-slate-700"><span>Store on hand: <strong className="text-slate-950">{number(totals.units)}</strong></span><span>Available: <strong className="text-emerald-900">{number(totals.available)}</strong></span><span>Reserved: <strong className="text-blue-900">{number(totals.reserved)}</strong></span><button className="font-semibold underline decoration-dotted" onClick={() => changeTab('engineers')}>With engineers: {number(totals.engineer)}</button><span className={totals.damaged ? 'font-semibold text-red-800' : ''}>Damaged: {number(totals.damaged)}</span><span className={totals.expired ? 'font-semibold text-red-800' : ''}>Expired: {number(totals.expired)}</span><span>Stock value: <strong className="text-slate-950">{fmtMoney(totals.value)}</strong></span></div>}
-    <div className="space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm"><div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_200px_180px_190px]">
+    <div className="space-y-4 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm"><div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))_190px]">
       <div className="relative min-w-0"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search store items" maxLength={200} value={q} onChange={event => { setQ(event.target.value); setPage(1); }} placeholder="Search or scan SKU, item, brand, supplier..." className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2 pl-10 pr-3 text-base text-slate-950 outline-none placeholder:text-slate-600 focus:border-amber-600 sm:text-sm" /></div>
       <CustomSelect ariaLabel="Store category" value={category} onChange={value => { setCategory(value); setPage(1); }} options={[{ value: '', label: 'All categories' }, ...Array.from(new Set([...lookups.categories, ...(category ? [category] : [])])).map(value => ({ value, label: value }))]} />
+      <CustomSelect ariaLabel="Store supplier" value={supplier} onChange={value => { setSupplier(value); setPage(1); }} options={[{ value: '', label: 'All suppliers' }, ...Array.from(new Set([...(lookups.suppliers || []), ...(supplier ? [supplier] : [])])).map(value => ({ value, label: value }))]} />
       <CustomSelect ariaLabel="Stock level" disabled={!stockView || tab === 'reorder'} value={effectiveLevel} onChange={value => { setLevel(value); setPage(1); }} options={[{ value: 'all', label: 'All stock levels' }, { value: 'low', label: '🔴 Low / out of stock' }, { value: 'medium', label: '🟡 Medium stock' }, { value: 'high', label: '🟢 High / sufficient' }, { value: 'reorder', label: 'Needs reordering' }]} />
       <div className="flex min-w-0 items-center gap-2"><input aria-label="Stock report month" type="month" min="1900-01" max="9998-12" value={month} onChange={event => { setMonth(event.target.value); setPage(1); }} className="min-h-11 min-w-0 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-amber-600" />{month && <button aria-label="All months" className="shrink-0 text-xs font-semibold text-slate-700 underline" onClick={() => { setMonth(''); setPage(1); }}>All</button>}</div>
-    </div><p className="text-[11px] font-medium leading-relaxed text-slate-600">Stock levels show current available quantity. Month filters the IN/OUT totals and movement history. Expired, damaged and reserved quantities are excluded from available stock.</p></div>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Store sections">{([{ key: 'inventory', label: 'Inventory', icon: Package }, { key: 'reorder', label: 'Reorder list', icon: ShoppingCart }, { key: 'engineers', label: 'Engineer stock', icon: Users }, { key: 'purchases', label: 'Supplier orders', icon: ClipboardList }, { key: 'history', label: 'IN / OUT history', icon: History }] as const).map(({ key, label, icon: Icon }) => <button key={key} aria-pressed={tab === key} onClick={() => changeTab(key)} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold shadow-sm ${tab === key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}><Icon className="h-4 w-4" />{label}{key === 'reorder' && !loading && totals ? <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{totals.reorder}</span> : null}</button>)}</div>
+    </div><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 flex-1 text-[11px] font-medium leading-relaxed text-slate-600">Stock levels show current available quantity. Month filters the IN/OUT totals and movement history. Expired, damaged and reserved quantities are excluded from available stock.</p><button type="button" className={storeButton + ' shrink-0'} onClick={() => { setQ(''); setCategory(''); setSupplier(''); setLevel('all'); setMonth(''); changeTab('inventory'); }}>Reset filters</button></div></div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Store sections">{([{ key: 'inventory', label: 'Inventory', icon: Package }, { key: 'reorder', label: 'Reorder list', icon: ShoppingCart }] as const).map(({ key, label, icon: Icon }) => <button key={key} aria-pressed={tab === key} onClick={() => changeTab(key)} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold shadow-sm ${tab === key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}><Icon className="h-4 w-4" />{label}{key === 'reorder' && !loading && totals ? <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{totals.reorder}</span> : null}</button>)}</div>
     {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">{success}</p>}
     {lookupError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Engineer/product choices could not load. <button onClick={() => setLookupRevision(value => value + 1)} className="font-bold underline">Retry</button></p>}
     {tab === 'reorder' && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium leading-relaxed text-amber-950">Suggested order = target − available − pending purchase quantity. Record the supplier order here, then receive stock against it when it arrives.</p>}

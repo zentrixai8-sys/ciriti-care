@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Navigation, FileDown, Upload, XCircle, FileSpreadsheet, Map as MapIcon,
-  Filter, Search, Smartphone, Calendar, Loader2, Inbox, MapPin, ExternalLink, Route,
+  Filter, Search, Smartphone, Calendar, Loader2, Inbox, MapPin, ExternalLink, Route, ChevronDown,
 } from 'lucide-react';
 import { erpApi, type ErpUser, type GpsDistanceSummary, type GpsEmployeeDistance } from './erpApi';
 import { TrackMap, type MapPoint } from './TrackMap';
@@ -82,15 +82,19 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
   const [mobiles, setMobiles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'table' | 'map'>('table');
+  const [showLogs, setShowLogs] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState('');
 
   // filters
+  const today = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), []);
   const [q, setQ] = useState('');
   const [mobile, setMobile] = useState('all');
   const [month, setMonth] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const activeFilters = Number(mobile !== 'all') + Number(!!month) + Number(!!from) + Number(!!to);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -208,17 +212,11 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
             <p className="text-sm text-slate-500">Upload Excel files or capture live pings to record system location data</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button onClick={syncGps} disabled={!!busy} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-700`}>
-              {busy === 'sync' ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Sync GPS
+            <button type="button" onClick={() => setTab('map')} aria-pressed={tab === 'map'} className={`${btn} border ${tab === 'map' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+              <MapIcon className="h-4 w-4" /> Road Map
             </button>
-            <button onClick={sampleExcel} disabled={!!busy} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:border-slate-300`}>
-              {busy === 'sample' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Sample Excel
-            </button>
-            <button onClick={() => fileRef.current?.click()} disabled={!!busy} className={`${btn} bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-emerald-600/25 hover:from-emerald-500 hover:to-teal-500`}>
-              {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload GPS Excel
-            </button>
-            <button onClick={clearExcel} disabled={!!busy} className={`${btn} border border-red-200 bg-white text-red-600 hover:bg-red-50`}>
-              {busy === 'clear' ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Clear Excel
+            <button type="button" onClick={() => setTab('table')} aria-pressed={tab === 'table'} className={`${btn} border ${tab === 'table' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+              <FileSpreadsheet className="h-4 w-4" /> Visit GPS ({loading ? '…' : error ? '—' : total})
             </button>
           </div>
         </div>
@@ -227,27 +225,16 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
 
       {toast && <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">{toast}</motion.p>}
 
-      {/* Tabs */}
-      <div className="flex gap-2">
-        <button onClick={() => setTab('table')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'table' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-          <FileSpreadsheet className="h-4 w-4" /> Visit GPS ({loading ? '…' : error ? '—' : total})
-        </button>
-        <button onClick={() => setTab('map')} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${tab === 'map' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-          <MapIcon className="h-4 w-4" /> Road Map
-        </button>
-      </div>
-
       {/* Filters */}
       <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600"><Filter className="h-4 w-4" /></span>
-          <span className="text-sm font-bold text-slate-700">Filters</span>
-          <div className="relative min-w-0 basis-full sm:ml-2 sm:min-w-[180px] sm:flex-1 sm:basis-auto sm:max-w-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 basis-full sm:min-w-[180px] sm:flex-1 sm:basis-auto sm:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input aria-label="Search GPS records" maxLength={250} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search records…" className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-400 focus:bg-white" />
           </div>
+          <button type="button" aria-label="Advanced GPS filters" aria-expanded={filtersOpen} aria-controls="gps-advanced-filters" onClick={() => setFiltersOpen(value => !value)} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition-colors sm:ml-auto ${filtersOpen || activeFilters ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}><Filter className="h-4 w-4" />Advanced filters{activeFilters > 0 && <span className="rounded-md bg-emerald-700 px-1.5 py-0.5 text-[10px] text-white">{activeFilters}</span>}<ChevronDown className={`h-4 w-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} /></button>
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div id="gps-advanced-filters" hidden={!filtersOpen} className={`${filtersOpen ? 'grid' : 'hidden'} mt-4 min-w-0 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 xl:grid-cols-4`}>
           <div>
             <label className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500"><Smartphone className="h-3 w-3" /> Mobile Number</label>
             <CustomSelect ariaLabel="Mobile number" value={mobile} onChange={(value) => { setMobile(value); setPage(1); }} options={[{ value: 'all', label: 'All Mobile Numbers' }, ...Array.from(new Set([...mobiles, ...(mobile === 'all' ? [] : [mobile])])).map((m) => ({ value: m, label: m }))]} />
@@ -277,16 +264,17 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
         <p className="mt-1">Totals cover the complete selected mobile/date period, across all pages.{q.trim() ? ' Search only filters the stop list; route totals stay complete.' : ''}</p>
         {!!summary?.skippedPoints && !loading && !error && <p className="mt-1 font-semibold">{summary.skippedPoints} location fix(es) could not be used. Distance across GPS gaps is excluded.</p>}
       </div>
-      {!loading && !error && mobile === 'all' && employeeDistances.length > 1 && <details className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-slate-900">Employee-wise running{(summary?.employees || 0) > 100 ? ' · Top 100' : ''}</summary><div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">{employeeDistances.map(employee => <button type="button" key={employee._id} disabled={!employee.mobileNumber} onClick={() => { setMobile(employee.mobileNumber); setPage(1); }} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left enabled:hover:border-emerald-400"><span className="min-w-0"><span className="block break-words text-xs font-bold text-slate-900">{employee.name || 'Employee'}</span><span className="mt-1 block text-[11px] text-slate-700">{employee.mobileNumber || 'Phone not recorded'}</span></span><span className="shrink-0 text-sm font-bold text-emerald-900">{fmtKm(employee.distanceKm)} km</span></button>)}</div></details>}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700">
+      <section aria-label="Employee-wise running" className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm"><h3 className="text-sm font-bold text-slate-900">Employee-wise running{(summary?.employees || 0) > 100 ? ' · Top 100' : ''}</h3><div className="mt-3">{loading ? <LoadingSkeleton layout="cards" rows={2} label="Loading employee running" /> : error ? <p className="text-xs font-medium text-slate-700">Employee running details could not load.</p> : employeeDistances.length ? <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">{employeeDistances.map(employee => <button type="button" key={employee._id} disabled={!employee.mobileNumber} onClick={() => { setMobile(employee.mobileNumber); setPage(1); }} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left enabled:hover:border-emerald-400"><span className="min-w-0"><span className="block break-words text-xs font-bold text-slate-900">{employee.name || 'Employee'}</span><span className="mt-1 block text-[11px] text-slate-700">{employee.mobileNumber || 'Phone not recorded'}</span></span><span className="shrink-0 text-sm font-bold text-emerald-900">{fmtKm(employee.distanceKm)} km</span></button>)}</div> : <p className="text-xs font-medium text-slate-700">No employee GPS records for the selected day or filters.</p>}</div></section>
+      {tab === 'table' && <div className="flex justify-end"><button type="button" aria-expanded={showLogs} onClick={() => setShowLogs(value => !value)} className={`${btn} border ${showLogs ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}><FileSpreadsheet className="h-4 w-4" />{showLogs ? 'Hide logs' : 'Logs'}</button></div>}
+      {(tab === 'map' || showLogs) && <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700">
         <span>{loading ? 'Loading GPS points…' : error ? 'GPS records unavailable' : `${total} GPS points · Page ${page} of ${Math.max(1, Math.ceil(total / 50))}${tab === 'map' ? ' · Map shows this page' : ''}`}</span>
         <div className="flex gap-2">
           <button className={btn} disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
           <button className={btn} disabled={loading || page * 50 >= total} onClick={() => setPage((p) => p + 1)}>Next</button>
         </div>
-      </div>
+      </div>}
       {/* Body */}
-      {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}<button type="button" onClick={load} className="ml-3 font-bold underline">Retry</button></div> : loading ? <LoadingSkeleton label="Loading GPS records" /> : tab === 'map' ? (
+      {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}<button type="button" onClick={load} className="ml-3 font-bold underline">Retry</button></div> : tab === 'table' && !showLogs ? null : loading ? <LoadingSkeleton label="Loading GPS records" /> : tab === 'map' ? (
         mapData.markers.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm"><Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-400">No GPS points to map.</p></div>
         ) : (

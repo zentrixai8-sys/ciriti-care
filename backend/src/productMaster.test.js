@@ -1,11 +1,12 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { ObjectId } from 'mongodb';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { parseMasterWorkbook } from './masterWorkbook.js';
-import { validateMasterProduct, masterProductFilter } from './productMaster.js';
+import { validateMasterProduct, masterProductFilter, masterCompany, masterCompanyExpression, masterAdminRow } from './productMaster.js';
+import { getDb, getClient } from './db.js';
 import { masterRouter } from './routes/master.js';
 import { quotationMasterSnapshots } from './quotationMaster.js';
 import { findQuotationProducts } from './quotationProducts.js';
@@ -17,6 +18,39 @@ function workbook(rows) {
   return zipSync({ 'xl/workbook.xml':strToU8('<workbook><sheets><sheet name="Sheet1" r:id="rId1"/></sheets></workbook>'), 'xl/_rels/workbook.xml.rels':strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'), 'xl/worksheets/sheet1.xml':strToU8(sheet) });
 }
 const headings = { A:'S NO', B:'PRODUCT NAME', C:'SPECIFICATION', D:'HSN NO', E:'GST %', F:'PURCHASE PRICE', G:'SALE PRICE' };
+
+test('company fields are editable and canonical while legacy company grouping only uses explicit known names', () => {
+  assert.equal(validateMasterProduct({ ...valid, companyName: '  north   medical  ' }).companyName, 'NORTH MEDICAL');
+  assert.equal(Object.hasOwn(validateMasterProduct(valid), 'companyName'), false);
+  assert.throws(() => validateMasterProduct({ ...valid, companyName: 'x'.repeat(161) }));
+  for (const [productName, expected] of [['FISHER & PAYKEL MR810', 'FISHER & PAYKEL'], ['CONTEC MEDICAL 12 CHANNEL', 'CONTEC MEDICAL'], ['refurbished maquet servo i', 'MAQUET'], ['MEDICAL GRADE AIR COMPRESSOR', ''], ['MAQUETTE GENERIC DEVICE', '']]) assert.equal(masterCompany({ productName }), expected);
+  assert.equal(masterCompany({ productName: 'FISHER & PAYKEL MR850', companyName: 'Other vendor' }), 'OTHER VENDOR');
+  assert.equal(masterCompany({ productName: 'FISHER & PAYKEL MR850', companyName: '' }), '');
+  assert.equal(masterAdminRow({ ...valid, productName: 'YONKER MAKE MONITOR', _id: new ObjectId() }).companyName, 'YONKER');
+});
+
+const integration = !!process.env.MONGODB_URI;
+after(async () => { if (integration) await (await getClient()).close(); });
+test('MongoDB company filtering combines search/status, respects overrides and returns page-independent company groups', { skip: !integration }, async () => {
+  const docs = [
+    { ...valid, _id: new ObjectId(), productName: 'FISHER & PAYKEL MR810' },
+    { ...valid, _id: new ObjectId(), productName: 'CONTEC MEDICAL 12 CHANNEL', status: 'inactive' },
+    { ...valid, _id: new ObjectId(), productName: 'FISHER & PAYKEL MR850', companyName: 'North [A].* supplier' },
+    { ...valid, _id: new ObjectId(), productName: 'Generic air compressor' },
+    { ...valid, _id: new ObjectId(), productName: 'FISHER & PAYKEL MR850', companyName: '', status: 'inactive' },
+    { ...valid, _id: new ObjectId(), productName: 'MAQUETTE DEVICE' },
+    { ...valid, _id: new ObjectId(), productName: 'Generic device', companyName: '  north   medical  ' },
+  ];
+  const db = await getDb(), run = async pipeline => (await db.command({ aggregate: 1, pipeline: [{ $documents: docs }, ...pipeline], cursor: {} })).cursor.firstBatch;
+  const fisher = await run([{ $match: masterProductFilter({ company: 'FISHER & PAYKEL', status: 'active', q: 'MR810' }) }]); assert.equal(fisher.length, 1);
+  assert.equal((await run([{ $match: masterProductFilter({ company: '__unassigned__' }) }])).length, 3);
+  assert.equal((await run([{ $match: masterProductFilter({ company: 'North [A].* supplier' }) }])).length, 1);
+  assert.equal((await run([{ $match: masterProductFilter({ company: 'NORTH MEDICAL' }) }])).length, 1);
+  assert.equal((await run([{ $match: masterProductFilter({ company: 'FISHER & PAYKEL', status: 'inactive' }) }])).length, 0);
+  const companies = await run([{ $group: { _id: masterCompanyExpression(), count: { $sum: 1 } } }]);
+  assert.equal(companies.reduce((n, row) => n + row.count, 0), docs.length); assert.equal(companies.find(row => row._id === '').count, 3);
+  assert.equal(companies.find(row => row._id === 'NORTH MEDICAL').count, 1);
+});
 test('workbook import joins continuation specifications and retains every original source cell', () => {
   const zip = workbook([headings,{A:'1',B:'DEVICE A & accessories',C:'Main specification',D:'9018',E:'5',F:'100000',G:'125000'},{C:'1. Cable & probe'},{C:'2. Stand',D:' '},{A:'2',B:'DEVICE B',D:'9033',E:'18',F:'5,000',G:'6,500'}]);
   const parsed = parseMasterWorkbook(zip);
@@ -76,6 +110,9 @@ test('only admins can manage purchase prices; master edits retain source data an
   const response={code:200,status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
   await patch({params:{id:String(stored._id)},body:{...valid,salePrice:130000,source:{fileName:'Forged'},purchasePrice:105000,createdBy:'Forged'},accountUserId:'admin-1'},response);
   assert.equal(response.code,200); assert.equal(stored.source.fileName,'PRODUCTS DETAILS.xlsx');assert.equal(stored.importKey,'original');assert.equal(write.$push.priceHistory.$each[0].salePrice,125000);assert.equal(write.$push.priceHistory.$each[0].newSalePrice,130000);assert.equal(response.body.row.sourceFile,'PRODUCTS DETAILS.xlsx');
+  await patch({params:{id:String(stored._id)},body:{...valid,salePrice:130000,purchasePrice:105000,companyName:'  new   supplier  '},accountUserId:'admin-1'},response);
+  assert.equal(stored.companyName,'NEW SUPPLIER');assert.equal(response.body.row.companyName,'NEW SUPPLIER');assert.equal(write.$push,undefined);assert.equal(stored.source.fileName,'PRODUCTS DETAILS.xlsx');
+  await patch({params:{id:String(stored._id)},body:{...valid,salePrice:130000,purchasePrice:105000},accountUserId:'admin-1'},response);assert.equal(stored.companyName,'NEW SUPPLIER');
 });
 
 test('quotation create route persists the master product snapshot and calculates its GST rather than the form default', async () => {

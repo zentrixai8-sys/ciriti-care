@@ -8,6 +8,7 @@ export function storeMatch(query) {
   const q = literalStoreSearch(query.q), match = {};
   if (q) match.$or = ['name', 'sku', 'brand', 'category', 'location', 'supplierName'].map(field => ({ [field]: { $regex: q, $options: 'i' } }));
   if (query.category) match.category = String(query.category).slice(0, 250);
+  if (query.supplier) match.supplierName = String(query.supplier).slice(0, 250);
   return match;
 }
 export function storePeriod(month) {

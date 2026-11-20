@@ -10,6 +10,7 @@ const endpoints = {
   inventory: ['products', 'parts', 'store-management'],
 };
 export function canAccess(role, path, method = 'GET', pages) {
+  if (path.split('/')[1] === 'reports') return method === 'GET' && ['admin', 'superadmin', 'employee', 'user', 'sales'].includes(role);
   if (path.split('/')[1] === 'training-videos' && method === 'GET' && ['admin','superadmin','employee','user','sales','hr','accounts','inventory'].includes(role)) return true;
   const permission = employeePageAccess(role, path, method, pages);
   if (permission !== null) return permission;

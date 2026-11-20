@@ -22,7 +22,7 @@ export interface StockMovement {
 export interface StoreStats { items: number; units: number; available: number; reserved: number; engineer: number; damaged: number; expired: number; value: number; low: number; high: number; reorder: number }
 export interface StoreFlow { inward: number; outward: number; consumed: number; issued: number; returned: number }
 export interface StoreListResponse { ok: boolean; rows: StoreItem[]; total: number; page: number; limit: number; stats: StoreStats; flow: StoreFlow }
-export interface StoreLookups { ok: boolean; employees: Array<{ _id: string; name: string; empCode?: string }>; products: Array<{ _id: string; productName: string; productCode?: string }>; categories: string[]; locations: string[] }
+export interface StoreLookups { ok: boolean; employees: Array<{ _id: string; name: string; empCode?: string }>; products: Array<{ _id: string; productName: string; productCode?: string }>; categories: string[]; locations: string[]; suppliers?: string[] }
 export interface StoreReference { _id: string; label: string; status: string }
 export interface StoreHolderRow { _id: string; itemId: string; itemName: string; sku: string; unit: string; heldQuantity: number; engineerId: string; engineerName: string }
 export interface StorePurchaseRow extends StorePurchase { itemId: string; itemName: string; sku: string; unit: string }

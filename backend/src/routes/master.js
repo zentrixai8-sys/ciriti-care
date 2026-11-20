@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
-import { MASTER_COLLECTION, validateMasterProduct, masterProductFilter, masterAdminRow } from '../productMaster.js';
+import { MASTER_COLLECTION, validateMasterProduct, masterProductFilter, masterAdminRow, masterCompanyExpression } from '../productMaster.js';
 
 export function masterRouter({ database = getDb } = {}) {
   const router = Router();
@@ -10,8 +10,9 @@ export function masterRouter({ database = getDb } = {}) {
     const page = Math.min(10000, Math.max(1, parseInt(req.query.page, 10) || 1)), limit = 25;
     try {
       const collection = (await database()).collection(MASTER_COLLECTION), filter = masterProductFilter(req.query);
-      const [rows, total, active, all] = await Promise.all([collection.find(filter).sort({ productCode: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).toArray(), collection.countDocuments(filter), collection.countDocuments({ status: 'active' }), collection.countDocuments({})]);
-      res.json({ ok: true, rows: rows.map(masterAdminRow), total, page, limit, stats: { total: all, active, inactive: all - active } });
+      const companyFilter = masterProductFilter({ company: req.query.company });
+      const [rows, total, active, all, companies] = await Promise.all([collection.find(filter).sort({ productCode: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).toArray(), collection.countDocuments(filter), collection.countDocuments({ ...companyFilter, status: 'active' }), collection.countDocuments(companyFilter), collection.aggregate([{ $group: { _id: masterCompanyExpression(), count: { $sum: 1 } } }, { $sort: { _id: 1 } }]).toArray()]);
+      res.json({ ok: true, rows: rows.map(masterAdminRow), total, page, limit, stats: { total: all, active, inactive: all - active }, companies: companies.map(row => ({ name: row._id, count: row.count })) });
     } catch { res.status(500).json({ ok: false, error: 'Could not load product master. Please try again.' }); }
   });
   for (const method of ['post', 'patch']) router[method](method === 'post' ? '/' : '/:id', async (req, res) => {

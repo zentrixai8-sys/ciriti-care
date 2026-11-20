@@ -61,7 +61,7 @@ export default function PartsPage() {
       (p.description || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [rows, searchQuery]);
-  const pageSize = 6;
+  const pageSize = 12;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);

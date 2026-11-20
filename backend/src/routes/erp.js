@@ -6,6 +6,7 @@ import { MASTER_COLLECTION } from '../productMaster.js';
 import { quotationMasterSnapshots } from '../quotationMaster.js';
 import trainingVideosRoutes from './trainingVideos.js';
 import storeManagementRoutes from './storeManagement.js';
+import reportsRoutes from './reports.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
 import { callRouter, callBreakdown } from './calls.js';
 import { meetingDate, nextMeetingPlan } from '../nextMeeting.js';
@@ -87,6 +88,7 @@ router.use(departmentAccess);
 
 router.use('/training-videos', trainingVideosRoutes);
 router.use('/store-management', storeManagementRoutes);
+router.use('/reports', reportsRoutes);
 router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);

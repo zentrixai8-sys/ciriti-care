@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { ObjectId } from 'mongodb';
 import { getClient, getDb } from './db.js';
 import { applyStockMovement, recordStockMovement, summarizeStoreItem, validateStockMovement, validateStoreItem } from './storeInventory.js';
-import { stockSummaryStages, storeItemsPipeline, storeMovementsPipeline, storePeriod } from './storeQueries.js';
+import { stockSummaryStages, storeItemsPipeline, storeMatch, storeMovementsPipeline, storePeriod } from './storeQueries.js';
 
 const now = new Date('2026-11-19T06:00:00Z');
 let sequence = 0;
@@ -142,6 +142,20 @@ test('non-admin stock-count requests are rejected before accessing the database'
 
 const integration = !!process.env.MONGODB_URI;
 after(async () => { if (integration) await (await getClient()).close(); });
+test('supplier filtering uses complete exact names and scopes lists, totals, history and exports', { skip: !integration }, async () => {
+  const supplier = 'A. [Medical]+', a = item({ supplierName: supplier, category: 'Devices' }), b = item({ supplierName: supplier + ' Branch', category: 'Devices' }), c = item({ supplierName: 'Other supplier', category: 'Devices' });
+  apply(a, move('inward', 10)); apply(a, move('outward', 2)); apply(b, move('inward', 20)); apply(c, move('inward', 30));
+  const db = await getDb(), docs = [a, b, c];
+  const run = async pipeline => (await db.command({ aggregate: 1, pipeline: [{ $documents: docs }, ...pipeline], cursor: {} })).cursor.firstBatch;
+  const query = { supplier, category: 'Devices', q: 'SENSOR' };
+  const [listing] = await run(storeItemsPipeline(query));
+  assert.equal(listing.total[0].n, 1); assert.equal(listing.rows[0].supplierName, supplier); assert.equal(listing.stats[0].units, 8);
+  const [flow] = await run(storeMovementsPipeline(query, true)); assert.equal(flow.inward, 10); assert.equal(flow.outward, 2);
+  const [history] = await run(storeMovementsPipeline(query)); assert.equal(history.total[0].n, 2);
+  assert.equal((await run([{ $match: storeMatch(query) }])).length, 1);
+  const [all] = await run(storeItemsPipeline({ supplier: '' })); assert.equal(all.total[0].n, 3);
+  const [empty] = await run(storeItemsPipeline({ supplier: 'Unknown supplier' })); assert.equal(empty.rows.length, 0);
+});
 test('MongoDB inventory projection matches domain balances including engineers, expired and reserved stock', { skip: !integration }, async () => {
   const r = item({ tracking: 'batch', purchasePrice: 100 });
   apply(r, move('inward', 5, { batchNumber: 'A', expiryDate: '2026-11-20' })); apply(r, move('inward', 8, { batchNumber: 'B', expiryDate: '2027-01-01' }));

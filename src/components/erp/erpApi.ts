@@ -2,6 +2,7 @@ import { reportExpiredSession } from '../../utils/erpSession';
 import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
+import type { ReportKind, ReportData, ReportChoices } from './reportTypes';
 export type { StoreItem, StockMovement } from './storeTypes';
 export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
 export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
@@ -172,7 +173,7 @@ export interface QuotationQuery {
 export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
 export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string }
 export interface ProductOption { _id: string; productCode?: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number; productSource?: 'master'; specifications?: string[]; masterUpdatedAt?: string }
-export interface MasterProduct { _id?: string; productCode: string; productName: string; hsnCode: string; purchasePrice: number; salePrice: number; gstRate: number; specifications: string[]; status: 'active' | 'inactive'; sourceFile?: string; sourceRow?: number; updatedAt?: string }
+export interface MasterProduct { _id?: string; productCode: string; productName: string; companyName?: string; hsnCode: string; purchasePrice: number; salePrice: number; gstRate: number; specifications: string[]; status: 'active' | 'inactive'; sourceFile?: string; sourceRow?: number; updatedAt?: string }
 
 export interface NewQuotation {
   customer: { customerId?: string; customerName: string; city?: string };
@@ -504,6 +505,8 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 }
 
 export const erpApi = {
+  reportOptions: () => getJson<ReportChoices>('/reports/options'),
+  report: (kind: ReportKind, params: Record<string, string>) => getJson<ReportData>(`/reports/${kind}?${new URLSearchParams(params)}`),
   amcRecords: (params: Record<string, string>) => getJson<AmcList>('/amc-management?' + new URLSearchParams(params)),
   amcHistory: (id: string, page: number) => getJson<AmcHistory>(`/amc-management/${id}/history?page=${page}`),
   saveAmcActivity: (id: string, data: AmcActivityInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/activity`, data),
@@ -652,7 +655,7 @@ export const erpApi = {
   deleteProduct: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/products/${id}`),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
   searchQuotationProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?source=quotation&q=${encodeURIComponent(q)}`),
-  masterProducts: (params: Record<string, string>) => getJson<{ ok: boolean; rows: MasterProduct[]; total: number; page: number; limit: number; stats: { total: number; active: number; inactive: number } }>(`/master?${new URLSearchParams(params)}`),
+  masterProducts: (params: Record<string, string>) => getJson<{ ok: boolean; rows: MasterProduct[]; total: number; page: number; limit: number; stats: { total: number; active: number; inactive: number }; companies?: { name: string; count: number }[] }>(`/master?${new URLSearchParams(params)}`),
   saveMasterProduct: (product: MasterProduct) => product._id ? patchJson<{ ok: boolean; row: MasterProduct }>(`/master/${product._id}`, product) : postJson<{ ok: boolean; row: MasterProduct }>('/master', product),
 
   billings: (params: { page?: number; limit?: number; q?: string; status?: string } = {}) => {

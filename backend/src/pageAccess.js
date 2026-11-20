@@ -1,6 +1,7 @@
 export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls'];
 const resources = { training: ['training-videos'], store: ['store-management'], expenses: ['expenses'], dashboard: ['dashboard', 'kpi-breakdowns'], enquiry: ['enquiries'], customers: ['customers', 'customers-list'], gps: ['gps-logs', 'visits'], catalog: ['products', 'products-list'], parts: ['parts'], billing: ['billings'], payments: ['payment-followups'], notices: ['notices', 'notification-summary'], attendance: ['attendance'], leaves: ['leaves'], so: ['sales-orders'], quotation: ['quotations'], tasks: ['tasks'], equipment: ['customer-equipment'], targets: ['targets'], followup: ['sales-visits', 'follow-ups', 'visits', 'broadcasts'] };
 resources.amc = ['amc-management'];
+resources.reports = ['reports'];
 resources['service-calls'] = ['service-calls'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {

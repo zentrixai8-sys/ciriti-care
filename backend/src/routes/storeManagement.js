@@ -37,12 +37,12 @@ router.get('/', async (req, res) => {
 router.get('/lookups', async (_req, res) => {
   try {
     const db = await getDb();
-    const [staff, products, categories, locations] = await Promise.all([
+    const [staff, products, categories, locations, suppliers] = await Promise.all([
       db.collection(employees).find({ status: { $nin: ['inactive', 'disabled'] } }, { projection: { username: 1, name: 1, empCode: 1 } }).sort({ username: 1, _id: 1 }).limit(5000).toArray(),
       db.collection(catalog).find({}, { projection: { productName: 1, productCode: 1 } }).sort({ productName: 1 }).limit(5000).toArray(),
-      db.collection(collection).distinct('category'), db.collection(collection).distinct('location'),
+      db.collection(collection).distinct('category'), db.collection(collection).distinct('location'), db.collection(collection).distinct('supplierName'),
     ]);
-    res.json({ ok: true, employees: staff.map(row => ({ _id: String(row._id), name: row.username || row.name || 'Employee', empCode: row.empCode || '' })), products, categories: categories.filter(Boolean).sort(), locations: [...new Set(['Main Store', ...locations.filter(Boolean)])].sort() });
+    res.json({ ok: true, employees: staff.map(row => ({ _id: String(row._id), name: row.username || row.name || 'Employee', empCode: row.empCode || '' })), products, categories: categories.filter(Boolean).sort(), locations: [...new Set(['Main Store', ...locations.filter(Boolean)])].sort(), suppliers: suppliers.filter(value => typeof value === 'string' && value.trim()).sort() });
   } catch (error) { errorResponse(res, error); }
 });
 router.get('/references', async (req, res) => {

@@ -1,5 +1,6 @@
 import { TrainingVideosPage } from './TrainingVideosPage';
 import { StoreManagementPage } from './StoreManagementPage';
+import { ReportsPage } from './ReportsPage';
 import { CallsPage } from './CallsPage';
 import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
@@ -15,7 +16,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
-  Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
+  BarChart3, Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
   ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2,
@@ -48,7 +49,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -104,7 +105,7 @@ const ADMIN_NAV: NavSection[] = [
   },
   {
     title: 'Support',
-    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }],
+    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }],
   },
   {
     title: 'Inventory',
@@ -118,6 +119,7 @@ const ADMIN_NAV: NavSection[] = [
   {
     title: 'System',
     items: [
+      { key: 'reports', label: 'Reports', icon: BarChart3 },
       { key: 'training', label: 'Training Videos', icon: Video },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
     ],
@@ -145,6 +147,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
+  reports: 'Reports',
   master: 'Product Master',
   amc: 'AMC Management',
   training: 'Training Videos', store: 'Store Management',
@@ -172,12 +175,12 @@ const PAGE_TITLE: Record<PageKey, string> = {
   targets: 'Sales Targets',
   notices: 'Notifications',
   'service-calls': 'Service Calls',
-  'workshop-calls': 'Workshop Calls',
   settings: 'Settings',
   profile: 'My Profile',
 };
 
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
+  reports: 'Monthly travel, expenses, sales, performance and target achievement.',
   master: 'Product specifications, purchase costs and quotation sale rates.',
   amc: 'Track contract expiry, client calls, renewals and follow-ups.',
   dashboard: 'Overview of everything happening across Criti Care.',
@@ -1093,7 +1096,6 @@ const DASHBOARD_DONUTS: DonutTile[] = [
   { label: 'Sale Order',     icon: FileText, page: 'so', dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
   { label: 'Delivery', page: 'so', icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
   { label: 'Service Calls', page: 'service-calls', dataKey: 'serviceCalls', icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
-  { label: 'Workshop Calls', page: 'workshop-calls', dataKey: 'workshopCalls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
   { label: 'Amc Status', page: 'amc', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
   { label: 'Bill To Make',   icon: Receipt, page: 'billing', dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
 ];
@@ -1684,7 +1686,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     accounts: ['billing', 'payments', 'expenses', 'training'],
     inventory: ['catalog', 'parts', 'store', 'training'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
       { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -2055,6 +2057,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
                 {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
+                {page === 'reports' && <ReportsPage user={profile} />}
                 {page === 'store' && <StoreManagementPage user={profile} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
@@ -2062,7 +2065,6 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'master' && ['admin', 'superadmin'].includes(profile.role) && <ProductMasterPage />}
                 {page === 'service-calls' && <CallsPage kind="service" user={profile} />}
-                {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
