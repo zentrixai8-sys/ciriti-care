@@ -1,6 +1,7 @@
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses'];
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls'];
 const resources = { training: ['training-videos'], store: ['store-management'], expenses: ['expenses'], dashboard: ['dashboard', 'kpi-breakdowns'], enquiry: ['enquiries'], customers: ['customers', 'customers-list'], gps: ['gps-logs', 'visits'], catalog: ['products', 'products-list'], parts: ['parts'], billing: ['billings'], payments: ['payment-followups'], notices: ['notices', 'notification-summary'], attendance: ['attendance'], leaves: ['leaves'], so: ['sales-orders'], quotation: ['quotations'], tasks: ['tasks'], equipment: ['customer-equipment'], targets: ['targets'], followup: ['sales-visits', 'follow-ups', 'visits', 'broadcasts'] };
 resources.amc = ['amc-management'];
+resources['service-calls'] = ['service-calls'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {
   if (!['user', 'employee', 'sales'].includes(role)) return null;
@@ -8,6 +9,7 @@ export function employeePageAccess(role, path, method, saved) {
   if (method === 'GET' && ['/dashboard', '/products', '/products-list', '/notification-summary'].includes(path)) return true;
   if (method === 'POST' && path === '/notification-summary/dismiss') return true;
   const resource = path.split('/').filter(Boolean)[0];
+  if (resource === 'service-calls' && ['GET', 'POST', 'PATCH'].includes(method)) return true;
   if (resource === 'expenses' && ['GET', 'POST'].includes(method)) return true;
   if (resource === 'push' || (path === '/settings/ui' && method === 'GET')) return true;
   if (Object.entries(resources).some(([page, names]) => pages.includes(page) && names.includes(resource))) return true;

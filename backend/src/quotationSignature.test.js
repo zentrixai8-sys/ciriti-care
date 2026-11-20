@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { ObjectId } from 'mongodb';
+import { quotationMasterSnapshots } from './quotationMaster.js';
 import { validateQuotationSignature, quotationSignatureSnapshot, canSignQuotation, resolveQuotationSalesperson } from './quotationSignature.js';
 
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZ0AAAAASUVORK5CYII=';
@@ -122,7 +123,7 @@ test('creating a quotation stores an optional signature and the creator, preserv
   let handler, inserted;
   vm.runInNewContext(source.slice(start, end), {
     router: { post: (_path, callback) => { handler = callback; } }, ObjectId,
-    validateQuotationSignature, quotationSignatureSnapshot, resolveQuotationSalesperson, Date, console,
+    validateQuotationSignature, quotationSignatureSnapshot, resolveQuotationSalesperson, quotationMasterSnapshots, Date, console,
     isEmployee: role => ['employee', 'user', 'sales'].includes(role),
     asObjectId: value => ObjectId.isValid(value) ? new ObjectId(value) : null,
     getDb: async () => ({ collection: name => name === 'employees' ? { findOne: async () => ({ _id: new ObjectId(actor.id), username: actor.name }) } : ({

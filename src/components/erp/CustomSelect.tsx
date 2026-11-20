@@ -5,12 +5,14 @@ interface Option { value: string; label: string; disabled?: boolean }
 interface CustomSelectProps {
   value: string; onChange: (value: string) => void; options: Option[];
   placeholder?: string; className?: string; disabled?: boolean; ariaLabel?: string; triggerClassName?: string;
+  constrainMenu?: boolean;
 }
-export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, options, placeholder = 'Select an option', className = 'w-full', disabled = false, ariaLabel, triggerClassName }) => {
+export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, options, placeholder = 'Select an option', className = 'w-full', disabled = false, ariaLabel, triggerClassName, constrainMenu = false }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1);
   const [position, setPosition] = useState<'bottom' | 'top'>('bottom');
+  const [menuHeight, setMenuHeight] = useState(208);
   const containerRef = useRef<HTMLDivElement>(null), buttonRef = useRef<HTMLButtonElement>(null), inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -21,11 +23,48 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, opt
     if (!isOpen) return;
     const outside = (event: MouseEvent) => { if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false); };
     document.addEventListener('mousedown', outside);
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (rect) setPosition(window.innerHeight - rect.bottom < 300 && rect.top > window.innerHeight - rect.bottom ? 'top' : 'bottom');
-    inputRef.current?.focus();
-    return () => document.removeEventListener('mousedown', outside);
-  }, [isOpen]);
+    let canAlign = true;
+    const place = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      if (!constrainMenu) { setPosition(window.innerHeight - rect.bottom < 300 && rect.top > window.innerHeight - rect.bottom ? 'top' : 'bottom'); return; }
+      // A dialog's scrolling body can clip a menu even when the viewport has room.
+      let top = window.visualViewport?.offsetTop || 0;
+      let bottom = top + (window.visualViewport?.height || window.innerHeight);
+      for (let parent = containerRef.current?.parentElement; parent; parent = parent.parentElement) {
+        if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(parent).overflowY)) {
+          const bounds = parent.getBoundingClientRect();
+          top = Math.max(top, bounds.top + parent.clientTop);
+          bottom = Math.min(bottom, bounds.top + parent.clientTop + parent.clientHeight);
+        }
+      }
+      const above = Math.max(0, rect.top - top - 8), below = Math.max(0, bottom - rect.bottom - 8);
+      if (canAlign && Math.max(above, below) < 144) {
+        canAlign = false;
+        buttonRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        place();
+        return;
+      }
+      const upwards = below < 272 && above > below;
+      setPosition(upwards ? 'top' : 'bottom');
+      setMenuHeight(Math.min(208, Math.max(0, (upwards ? above : below) - 64)));
+    };
+    place();
+    inputRef.current?.focus({ preventScroll: constrainMenu });
+    if (constrainMenu) {
+      window.addEventListener('scroll', place, true);
+      window.addEventListener('resize', place);
+      window.visualViewport?.addEventListener('resize', place);
+      window.visualViewport?.addEventListener('scroll', place);
+    }
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
+    };
+  }, [isOpen, constrainMenu]);
   useEffect(() => { if (disabled) setIsOpen(false); }, [disabled]);
   useEffect(() => { setActive(-1); }, [query]);
   useEffect(() => { if (active >= 0) document.getElementById(id + '-' + active)?.scrollIntoView({ block: 'nearest' }); }, [active, id]);
@@ -45,7 +84,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, opt
           let next = active; for (let step = 0; step < filtered.length; step++) { next = (next + direction + filtered.length) % filtered.length; if (!filtered[next].disabled) { setActive(next); break; } }
         } else if (event.key === 'Enter') { event.preventDefault(); const option = filtered[active] || filtered.find(option => !option.disabled); if (option) choose(option); }
       }} /></div>
-      <div id={id} role="listbox" aria-label={ariaLabel || placeholder} data-lenis-prevent className="erp-slim-scroll max-h-52 overflow-y-auto overscroll-contain">
+      <div id={id} role="listbox" aria-label={ariaLabel || placeholder} data-lenis-prevent style={constrainMenu ? { maxHeight: menuHeight } : undefined} className="erp-slim-scroll max-h-52 overflow-y-auto overscroll-contain">
         {filtered.map((option, index) => <button key={option.value} id={id + '-' + index} type="button" role="option" tabIndex={-1} disabled={option.disabled} aria-selected={value === option.value} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} className={`w-full px-3 py-2.5 text-left text-sm font-medium disabled:opacity-50 ${value === option.value ? 'bg-[#2b2b2b] text-white' : active === index ? 'bg-amber-100 text-slate-900' : 'text-slate-800 hover:bg-slate-100'}`}>{option.label}</button>)}
         {!filtered.length && <p role="status" className="px-3 py-4 text-sm font-normal text-slate-600">No options found.</p>}
       </div>

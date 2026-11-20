@@ -12,8 +12,15 @@ function loadXlsx(): Promise<any> {
       const s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
       s.async = true;
-      s.onload = () => resolve((window as unknown as { XLSX: unknown }).XLSX);
-      s.onerror = () => reject(new Error('Could not load the spreadsheet library. Check your connection.'));
+      const fail = () => { clearTimeout(timeout); xlsxPromise = null; s.remove(); reject(new Error('Could not load the spreadsheet library. Check your connection and try again.')); };
+      const timeout = window.setTimeout(fail, 15000);
+      s.onload = () => {
+        clearTimeout(timeout);
+        const library = (window as unknown as { XLSX?: any }).XLSX;
+        if (!library?.utils?.book_new || !library?.writeFile) { fail(); return; }
+        resolve(library);
+      };
+      s.onerror = fail;
       document.body.appendChild(s);
     });
   }

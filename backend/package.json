@@ -9,6 +9,7 @@
     "start": "node server.js",
     "dev": "node --watch --env-file=.env server.js",
     "seed": "node --env-file=.env scripts/seed-user.mjs",
+    "seed:master": "node --env-file=.env scripts/import-master.mjs",
     "seed:catalog": "node --env-file=.env scripts/seed-catalog.mjs",
     "seed:catalog:full": "node --env-file=.env scripts/seed-catalog-full.mjs",
     "seed:parts:images": "node --env-file=.env scripts/seed-parts-images.mjs"
@@ -20,6 +21,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.1",
+    "fflate": "0.8.3",
     "form-data": "^4.0.0",
     "helmet": "^8.3.0",
     "mongodb": "^6.12.0",

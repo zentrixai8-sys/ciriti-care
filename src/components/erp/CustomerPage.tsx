@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { erpApi, fmtDate, notifyActivity, type Customer } from './erpApi';
 import { CustomSelect } from './CustomSelect';
+import { exportSheets } from './xlsxExport';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -282,6 +283,8 @@ export const CustomerPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('all');
   const [status, setStatus] = useState('all');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const [viewing, setViewing] = useState<Customer | null>(null);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -310,17 +313,18 @@ export const CustomerPage: React.FC = () => {
   // Any filter change invalidates the current page number.
   useEffect(() => { setPage(1); }, [query, city, status]);
 
-  const exportCsv = () => {
-    const head = ['Name', 'Contact', 'Mobile', 'Email', 'Address', 'City', 'District', 'State', 'Pincode', 'GSTIN', 'Status'];
-    const body = rows.map((c) => [c.name, c.contactPerson, c.mobile, c.email, c.address, c.city, c.district, c.state, c.pincode, c.gstin, c.status]
-      .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
-    const blob = new Blob([[head.join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `customers-page-${page}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportExcel = async () => {
+    if (exporting) return;
+    setExporting(true); setExportError('');
+    try {
+      const result = await erpApi.exportCustomers({ q: query.trim(), city, status });
+      const header = ['Name', 'Contact person', 'Mobile', 'Email', 'Address', 'City', 'District', 'State', 'Pincode', 'GSTIN', 'Status'];
+      const body = result.rows.map(normalizeCustomer).map(customer => [customer.name, customer.contactPerson, customer.mobile, customer.email, customer.address, customer.city, customer.district, customer.state, customer.pincode, customer.gstin, customer.status].map(toText));
+      const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      await exportSheets(`customers-${stamp}.xlsx`, [{ name: 'Customers', rows: [header, ...body] }]);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Could not download the customer Excel file. Please try again.');
+    } finally { setExporting(false); }
   };
 
   return (
@@ -334,9 +338,9 @@ export const CustomerPage: React.FC = () => {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <button onClick={exportCsv} title="Export this page as CSV"
-            className="rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b]">
-            <Download className="h-5 w-5" />
+          <button type="button" onClick={exportExcel} disabled={exporting || loading || !!error} aria-label="Download customers as Excel" aria-busy={exporting} title="Download all matching customers as Excel (.xlsx)"
+            className="rounded-full bg-white/60 p-2.5 text-slate-600 ring-1 ring-white/80 transition-colors hover:text-[#2b2b2b] disabled:opacity-50">
+            {exporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
           </button>
 
           <button onClick={() => setAdding(true)}
@@ -364,6 +368,8 @@ export const CustomerPage: React.FC = () => {
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-8 text-center text-sm text-red-600">{error}</div>}
+      {exportError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{exportError}</p>}
+      {exporting && <p role="status" className="text-xs font-medium text-slate-600">Preparing Excel download...</p>}
 
       {!error && (
         <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">

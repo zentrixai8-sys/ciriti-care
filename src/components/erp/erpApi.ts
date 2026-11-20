@@ -1,6 +1,7 @@
 import { reportExpiredSession } from '../../utils/erpSession';
 import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
+import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
 export type { StoreItem, StockMovement } from './storeTypes';
 export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
 export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
@@ -170,14 +171,15 @@ export interface QuotationQuery {
 
 export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
 export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string }
-export interface ProductOption { _id: string; productCode?: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number }
+export interface ProductOption { _id: string; productCode?: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number; productSource?: 'master'; specifications?: string[]; masterUpdatedAt?: string }
+export interface MasterProduct { _id?: string; productCode: string; productName: string; hsnCode: string; purchasePrice: number; salePrice: number; gstRate: number; specifications: string[]; status: 'active' | 'inactive'; sourceFile?: string; sourceRow?: number; updatedAt?: string }
 
 export interface NewQuotation {
   customer: { customerId?: string; customerName: string; city?: string };
   employeeId?: string;
   gstPercentage?: number;
   validityDays?: number;
-  products: { productId?: string; productName: string; hsnCode?: string; quantity: number; price: number }[];
+  products: { productId?: string; productName: string; hsnCode?: string; quantity: number; price: number; gstRate?: number; productSource?: 'master' }[];
   otherCharges?: { title: string; amount: number }[];
   termsAndConditions?: string;
   signature?: import('../../utils/quotationSignature').QuotationSignatureInput | null;
@@ -526,7 +528,11 @@ export const erpApi = {
     ? patchJson<{ ok: boolean }>(`/customer-equipment/${data._id}`, data)
     : postJson<{ ok: boolean }>('/customer-equipment', data),
   deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
-  calls: (kind: 'service' | 'workshop', params: Record<string, string>) => getJson<{ ok: boolean; rows: CallRecord[]; total: number; page: number; limit: number; breakdown: { parts: string[]; segments: number[] } }>(`/${kind}-calls?${new URLSearchParams(params)}`),
+  calls: (kind: 'service' | 'workshop', params: Record<string, string>) => getJson<{ ok: boolean; rows: CallRecord[]; total: number; page: number; limit: number; unassigned?: number; breakdown: { parts: string[]; segments: number[] } }>(`/${kind}-calls?${new URLSearchParams(params)}`),
+  callAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/service-calls/assignees?${new URLSearchParams({ q })}`),
+  updateCallProgress: (id: string, data: { status: string; notes: string }) => patchJson<{ ok: boolean }>(`/service-calls/${id}/progress`, data),
+  callCustomers: (kind: CallKind, q: string) => getJson<{ ok: boolean; rows: CallCustomerOption[] }>(`/${kind}-calls/customers?${new URLSearchParams({ q })}`),
+  callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
   careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[]; stats: CareerStats }>('/career-jobs'),
   careerApplications: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CareerApplication[]; total: number; page: number; limit: number }>(`/career-jobs/applications?${new URLSearchParams(params)}`),
@@ -569,6 +575,8 @@ export const erpApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return getJson<CustomerListResponse>(`/customers-list${suffix}`);
   },
+  exportCustomers: (params: { q: string; city: string; status: string }) =>
+    getJson<{ ok: boolean; rows: Customer[] }>(`/customers-list/export?${new URLSearchParams(params)}`),
   updateCustomer: (id: string, data: Partial<Omit<Customer, '_id'>>) =>
     patchJson<{ ok: boolean; row?: Customer }>(`/customers/${id}`, data),
   // Resolves on 409 so the caller can show what the customer is still linked to.
@@ -644,6 +652,8 @@ export const erpApi = {
   deleteProduct: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/products/${id}`),
   searchProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?q=${encodeURIComponent(q)}`),
   searchQuotationProducts: (q: string) => getJson<{ rows: ProductOption[] }>(`/products-list?source=quotation&q=${encodeURIComponent(q)}`),
+  masterProducts: (params: Record<string, string>) => getJson<{ ok: boolean; rows: MasterProduct[]; total: number; page: number; limit: number; stats: { total: number; active: number; inactive: number } }>(`/master?${new URLSearchParams(params)}`),
+  saveMasterProduct: (product: MasterProduct) => product._id ? patchJson<{ ok: boolean; row: MasterProduct }>(`/master/${product._id}`, product) : postJson<{ ok: boolean; row: MasterProduct }>('/master', product),
 
   billings: (params: { page?: number; limit?: number; q?: string; status?: string } = {}) => {
     const qs = new URLSearchParams();
@@ -991,4 +1001,4 @@ export interface ClientVisitHistoryRow {
 export interface CareerStats { totalJobs: number; published: number; applications: number; shortlisted: number; general: number }
 export interface CareerApplication { _id: string; jobId?: string; jobTitle: string; name: string; email: string; phone: string; city: string; experience: string; message?: string; resumeUrl?: string; resumeName?: string; status: string; reviewNote?: string; createdAt?: string }
 
-export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string }
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean }

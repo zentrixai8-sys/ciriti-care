@@ -5,6 +5,7 @@ import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
 import { ExpensesPage } from './ExpensesPage';
 import { SalesOrdersPage } from './SalesOrdersPage';
+import { ProductMasterPage } from './ProductMasterPage';
 import { usePullToRefresh } from './usePullToRefresh';
 import { DashboardToday, DashboardCatalog } from './DashboardHighlights';
 import { DEFAULT_PAGE_ACCESS, PAGE_ACCESS_OPTIONS } from './pageAccess';
@@ -47,7 +48,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -109,6 +110,7 @@ const ADMIN_NAV: NavSection[] = [
     title: 'Inventory',
     items: [
       { key: 'catalog', label: 'Catalog', icon: Package },
+      { key: 'master', label: 'Product Master', icon: Layers },
       { key: 'parts', label: 'Parts', icon: Layers },
       { key: 'store', label: 'Store Management', icon: Warehouse },
     ],
@@ -143,6 +145,7 @@ const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
+  master: 'Product Master',
   amc: 'AMC Management',
   training: 'Training Videos', store: 'Store Management',
   expenses: 'Expenses',
@@ -175,6 +178,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
 };
 
 const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
+  master: 'Product specifications, purchase costs and quotation sale rates.',
   amc: 'Track contract expiry, client calls, renewals and follow-ups.',
   dashboard: 'Overview of everything happening across Criti Care.',
   tasks: 'Assign doctor visits and track completion with remarks.',
@@ -1680,7 +1684,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     accounts: ['billing', 'payments', 'expenses', 'training'],
     inventory: ['catalog', 'parts', 'store', 'training'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses'].includes(key)), 'catalog', 'expenses', 'training'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
       { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -1691,7 +1695,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     ].filter((item) => allowedPages?.includes(item.key as PageKey)) as NavItem[] },
   ] : allowedPages
     ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => allowedPages.includes(item.key)) })).filter((section) => section.items.length)
-    : ADMIN_NAV;
+    : ADMIN_NAV.map(section => ({ ...section, items: section.items.filter(item => item.key !== 'master' || ['admin', 'superadmin'].includes(user.role)) }));
   const nav = navSections.flatMap((s) => s.items);
   const quickActionPriority = ['quotation', 'so', 'equipment', 'tasks'];
   const quickActions = [...nav.filter((item) => !['dashboard', 'mark-attendance', 'attendance', 'leaves'].includes(item.key)), { key: 'profile' as PageKey, label: 'My Profile', icon: CircleUser }]
@@ -2056,8 +2060,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
-                {page === 'service-calls' && <CallsPage kind="service" />}
-                {page === 'workshop-calls' && <CallsPage kind="workshop" />}
+                {page === 'master' && ['admin', 'superadmin'].includes(profile.role) && <ProductMasterPage />}
+                {page === 'service-calls' && <CallsPage kind="service" user={profile} />}
+                {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}

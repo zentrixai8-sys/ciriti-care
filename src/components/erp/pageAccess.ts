@@ -1,6 +1,7 @@
 export const PAGE_ACCESS_OPTIONS = [
   { key: 'training', label: 'Training Videos' }, { key: 'store', label: 'Store Management' },
   { key: 'expenses', label: 'Expenses' },
+  { key: 'service-calls', label: 'Service Calls' },
   { key: 'attendance', label: 'Attendance' }, { key: 'leaves', label: 'Leave' },
   { key: 'so', label: 'Sales Orders (SO)' }, { key: 'quotation', label: 'Quotation' },
   { key: 'tasks', label: 'One-Time Tasks' }, { key: 'equipment', label: 'Customer Equipment' },
@@ -12,4 +13,4 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'billing', label: 'Billing' }, { key: 'payments', label: 'Payment Follow-up' },
   { key: 'notices', label: 'Notifications' },
 ] as const;
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses'] as const;
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls'] as const;

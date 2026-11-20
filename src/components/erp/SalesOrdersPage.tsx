@@ -1,4 +1,4 @@
-import { CustomSelect } from './CustomSelect';
+import { SalesOrderCard } from './SalesOrderCard';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Truck,
@@ -9,21 +9,14 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Wrench,
-  Eye,
-  FileText,
-  ShieldCheck,
   XCircle,
   RefreshCw,
   Package,
-  MapPin,
-  User,
 } from 'lucide-react';
 import { type Column } from './DataTable';
 import { erpApi, fmtDate, fmtMoney } from './erpApi';
 import { SalesOrderForm } from './SalesOrderForm';
 import {
-  STAGE_META,
-  formatShortDate,
   getOrderCounts,
   getWorkflowStage,
   type SalesOrderRow,
@@ -197,7 +190,7 @@ export function SalesOrdersPage({
   ];
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-4">
       {/* Order actions */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2">
@@ -311,20 +304,8 @@ export function SalesOrdersPage({
 
       {/* Order Pipeline Cards */}
       {loading ? (
-        <div className="grid gap-4">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="animate-pulse rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex items-center justify-between gap-4">
-                <div className="h-5 w-48 rounded bg-slate-200" />
-                <div className="h-6 w-28 rounded-full bg-slate-200" />
-              </div>
-              <div className="mt-4 h-12 w-full rounded-xl bg-slate-100" />
-              <div className="mt-4 flex justify-between">
-                <div className="h-4 w-40 rounded bg-slate-100" />
-                <div className="h-9 w-36 rounded-xl bg-slate-200" />
-              </div>
-            </div>
-          ))}
+        <div role="status" aria-label="Loading sales orders" aria-busy="true" className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map(n => <div key={n} aria-hidden="true" className="animate-pulse space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm"><div className="flex justify-between gap-3"><div className="h-3 w-32 rounded bg-slate-200" /><div className="h-4 w-20 rounded-full bg-amber-100" /></div><div className="h-5 w-4/5 rounded bg-slate-200" /><div className="h-3 w-2/3 rounded bg-slate-100" /><div className="h-16 rounded-xl bg-slate-100" /><div className="h-8 rounded-lg bg-slate-100" /><div className="grid grid-cols-2 gap-2"><div className="h-10 rounded-xl bg-slate-200" /><div className="h-10 rounded-xl bg-amber-100" /></div></div>)}
         </div>
       ) : !filtered.length ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white/80 p-10 text-center">
@@ -349,202 +330,14 @@ export function SalesOrdersPage({
           )}
         </div>
       ) : (
-        <div className="grid gap-4">
-          {filtered.map((row) => {
-            const stage = getWorkflowStage(row);
-            const meta = STAGE_META[stage];
-            const counts = getOrderCounts(row);
-            const items = Array.isArray(row.orderItems) ? row.orderItems : [];
-            const needsDelivery = isNeedsDelivery(row);
-            const needsInstall = isNeedsInstallation(row);
-
-            return (
-              <article
-                key={String(row._id)}
-                className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_4px_18px_-8px_rgba(15,23,42,0.12)] transition hover:border-slate-300 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.18)]"
-              >
-                {/* Top Strip */}
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-extrabold text-slate-900">
-                        {row.orderNumber || String(row._id)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                        {meta.label}
-                      </span>
-                      {counts.pendingInstallCount > 0 && stage !== 'pending_installation' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold text-violet-700">
-                          <Wrench className="h-3 w-3" />
-                          {counts.pendingInstallCount} Install Pending
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <span className="font-bold text-slate-900">{row.shippingAddress?.name || 'Customer'}</span>
-                      {row.shippingAddress?.city && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-slate-400" />
-                          {row.shippingAddress.city}
-                        </span>
-                      )}
-                      <span>Order Date: {fmtDate(row.orderDate || row.createdAt)}</span>
-                      {row.paymentMethod && <span className="capitalize">Payment: {row.paymentMethod}</span>}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    {salesPersonCol?.render ? (
-                      <div className="hidden sm:block" onClick={(e) => e.stopPropagation()}>
-                        <p className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Salesperson</p>
-                        {salesPersonCol.render(row.salesPersonId, row)}
-                      </div>
-                    ) : (
-                      <div className="hidden text-right sm:block">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Created By</p>
-                        <p className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
-                          <User className="h-3 w-3 text-slate-400" />
-                          {row.salesPersonName || row.createdByName || 'Admin'}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="text-right">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Order Value</p>
-                      <p className="text-lg font-extrabold tabular-nums text-slate-950">{fmtMoney(row.totalPrice)}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Product Fulfillment Breakdown */}
-                <div className="space-y-3 px-5 py-4">
-                  <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                    {items.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-slate-900 line-clamp-1" title={item.productName}>
-                            {item.productName}
-                          </p>
-                          <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
-                            ×{item.quantity}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {item.delivered ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800 ring-1 ring-sky-200">
-                              <Truck className="h-2.5 w-2.5" />
-                              Delivered
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                              Not Delivered
-                            </span>
-                          )}
-
-                          {item.delivered && item.installationRequired && (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                item.installationStatus === 'completed'
-                                  ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
-                                  : item.installationStatus === 'report_generated'
-                                  ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-                                  : 'bg-violet-50 text-violet-800 ring-1 ring-violet-200'
-                              }`}
-                            >
-                              <Wrench className="h-2.5 w-2.5" />
-                              {item.installationStatus === 'completed'
-                                ? 'Installed & Signed'
-                                : item.installationStatus === 'report_generated'
-                                ? 'Report Ready'
-                                : 'Install Pending'}
-                            </span>
-                          )}
-
-                          {item.serialNumber && (
-                            <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
-                              SN: {item.serialNumber}
-                            </span>
-                          )}
-
-                          {item.amcEnabled && item.amcYears && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                              <ShieldCheck className="h-2.5 w-2.5" />
-                              AMC {item.amcYears}Y (till {formatShortDate(item.amcEndDate)})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Direct Stage Actions */}
-                  <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-3">
-                    {/* Contextual Stage Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDetailOrder(row)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Details &amp; Docs
-                      </button>
-
-                      {stage === 'pending_approval' && isApprover && (
-                        <button
-                          type="button"
-                          onClick={() => setApproveOrder(row)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 text-xs font-bold text-white shadow-xs hover:from-amber-600 hover:to-orange-700"
-                        >
-                          <ClipboardCheck className="h-3.5 w-3.5" />
-                          Review &amp; Approve
-                        </button>
-                      )}
-
-                      {needsDelivery && (
-                        <button
-                          type="button"
-                          onClick={() => setDeliverOrder(row)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 px-3.5 text-xs font-bold text-white shadow-xs hover:from-sky-700 hover:to-indigo-700"
-                        >
-                          <Truck className="h-3.5 w-3.5" />
-                          Deliver &amp; Attach POD
-                        </button>
-                      )}
-
-                      {needsInstall && (
-                        <button
-                          type="button"
-                          onClick={() => setInstallOrder(row)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 px-3.5 text-xs font-bold text-white shadow-xs hover:from-violet-700 hover:to-purple-800"
-                        >
-                          {counts.reportReadyCount > 0 ? (
-                            <>
-                              <FileText className="h-3.5 w-3.5" />
-                              Print / Upload Signed Report
-                            </>
-                          ) : (
-                            <>
-                              <Wrench className="h-3.5 w-3.5" />
-                              Installation &amp; AMC
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div aria-label="Sales orders" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          {filtered.map(row => <SalesOrderCard
+            key={String(row._id)} row={row}
+            salesperson={salesPersonCol?.render?.(row.salesPersonId, row)}
+            canApprove={isApprover} needsDelivery={isNeedsDelivery(row)} needsInstallation={isNeedsInstallation(row)}
+            onDetails={() => setDetailOrder(row)} onApprove={() => setApproveOrder(row)}
+            onDelivery={() => setDeliverOrder(row)} onInstallation={() => setInstallOrder(row)}
+          />)}
         </div>
       )}
 

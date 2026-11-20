@@ -46,6 +46,7 @@ test('quotation product lookup uses its combined source while sales orders and b
   vm.runInNewContext(source.slice(start, end), {
     router: { get: (_path, callback) => { handler = callback; } },
     COL: { catalogProducts: 'catalog', products: 'legacy' },
+    MASTER_COLLECTION: 'master',
     getDb: async () => ({ collection: name => { collectionRead = name; return { find: () => ({ sort() { return this; }, limit() { return this; }, toArray: async () => [] }) }; } }),
     findQuotationProducts: async (_db, collections, q, limit) => { quotationCall = { collections: [...collections], q, limit }; return [{ _id: 'qa', productName: 'Monitor' }]; },
     console,

@@ -12,7 +12,7 @@ import { OrderProductPicker } from './OrderProductPicker';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
-interface LineItem { productId?: string; productName: string; hsnCode: string; quantity: number; price: number }
+interface LineItem { productId?: string; productName: string; hsnCode: string; quantity: number; price: number; gstRate?: number; productSource?: 'master'; specifications?: string[]; masterPrice?: number }
 interface Charge { title: string; amount: number }
 
 const num = (v: string) => (v === '' ? 0 : Number(v) || 0);
@@ -197,8 +197,10 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
     }
   };
   const addProduct = (p: ProductOption) => {
+    if (p.productSource === 'master' && !items.some(item => item.productName.trim())) setGst(String(p.gstRate ?? 0));
     setItems((prev) => [...prev.filter((i) => i.productName || i.price), {
       productId: p._id, productName: p.productName, hsnCode: String(p.hsnCode ?? ''), quantity: 1, price: p.unitPrice || 0,
+      gstRate: p.productSource === 'master' ? p.gstRate ?? 0 : num(gst), productSource: p.productSource, specifications: p.specifications, masterPrice: p.productSource === 'master' ? p.unitPrice : undefined,
     }]);
   };
 
@@ -215,7 +217,8 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
   // live totals
   const subTotal = items.reduce((s, i) => s + i.quantity * i.price, 0);
   const otherTotal = charges.reduce((s, c) => s + (c.amount || 0), 0);
-  const taxAmount = (subTotal * num(gst)) / 100;
+  const rates = [...new Set(items.filter(item => item.productName.trim()).map(item => item.gstRate ?? num(gst)))];
+  const taxAmount = rates.length > 1 ? +items.reduce((sum, item) => sum + +(item.quantity * item.price * (item.gstRate ?? num(gst)) / 100).toFixed(2), 0).toFixed(2) : +(subTotal * (rates[0] ?? num(gst)) / 100).toFixed(2);
   const grandTotal = subTotal + taxAmount + otherTotal;
 
   const save = async () => {
@@ -230,7 +233,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         employeeId: employeeId || undefined,
         gstPercentage: num(gst),
         validityDays: num(validity) || 30,
-        products: validItems.map((i) => ({ productId: i.productId, productName: i.productName.trim(), hsnCode: i.hsnCode.trim(), quantity: i.quantity, price: i.price })),
+        products: validItems.map((i) => ({ productId: i.productId, productName: i.productName.trim(), hsnCode: i.hsnCode.trim(), quantity: i.quantity, price: i.price, gstRate: i.gstRate ?? num(gst), productSource: i.productSource })),
         otherCharges: charges.filter((c) => c.title.trim()).map((c) => ({ title: c.title.trim(), amount: c.amount || 0 })),
         termsAndConditions: terms.trim(),
         signature,
@@ -355,7 +358,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500"><Percent className="mr-1 inline h-3 w-3" />GST %</label>
-              <input type="number" min="0" value={gst} onChange={(e) => setGst(e.target.value)} className={field} />
+              <input type="number" aria-label="Default GST percentage" min="0" max="100" value={gst} onChange={(e) => { setGst(e.target.value); setItems(previous => previous.map(item => ({ ...item, gstRate: num(e.target.value) }))); }} className={field} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500"><CalendarClock className="mr-1 inline h-3 w-3" />Validity (days)</label>
@@ -378,12 +381,14 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
             <div className="space-y-2">
               {items.map((it, idx) => (
                 <div key={idx} className="grid grid-cols-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2">
-                  <input value={it.productName} onChange={(e) => setItem(idx, { productName: e.target.value })} placeholder="Product name" className="col-span-12 sm:col-span-4 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" />
-                  <input value={it.hsnCode} onChange={(e) => setItem(idx, { hsnCode: e.target.value })} placeholder="HSN" className="col-span-4 sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" />
-                  <input type="number" min="0" value={it.quantity} onChange={(e) => setItem(idx, { quantity: num(e.target.value) })} placeholder="Qty" className="col-span-3 sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" />
-                  <input type="number" min="0" value={it.price} onChange={(e) => setItem(idx, { price: num(e.target.value) })} placeholder="Price" className="col-span-3 sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" />
-                  <span className="col-span-1 text-right text-xs font-semibold text-slate-700 sm:col-span-1">{fmtMoney(it.quantity * it.price)}</span>
-                  <button onClick={() => removeItem(idx)} className="col-span-1 flex justify-center text-slate-400 hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                  <input aria-label={`Product name ${idx+1}`} value={it.productName} readOnly={it.productSource === 'master'} onChange={(e) => setItem(idx, { productName: e.target.value })} placeholder="Product name" className="col-span-12 min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-semibold outline-none focus:border-violet-400" />
+                  <label className="col-span-4 min-w-0 text-[10px] font-semibold text-slate-600 sm:col-span-2">HSN<input aria-label={`HSN ${idx+1}`} value={it.hsnCode} readOnly={it.productSource === 'master'} onChange={(e) => setItem(idx, { hsnCode: e.target.value })} placeholder="HSN" className="mt-1 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" /></label>
+                  <label className="col-span-3 min-w-0 text-[10px] font-semibold text-slate-600 sm:col-span-2">Qty<input aria-label={`Quantity ${idx+1}`} type="number" min="0" value={it.quantity} onChange={(e) => setItem(idx, { quantity: num(e.target.value) })} placeholder="Qty" className="mt-1 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" /></label>
+                  <label className="col-span-5 min-w-0 text-[10px] font-semibold text-slate-600 sm:col-span-3">Unit price<input aria-label={`Unit price ${idx+1}`} type="number" min="0" step="0.01" value={it.price} onChange={(e) => setItem(idx, { price: num(e.target.value) })} placeholder="Price" className="mt-1 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" /></label>
+                  <label className="col-span-3 min-w-0 text-[10px] font-semibold text-slate-600 sm:col-span-2">GST %<input aria-label={`GST percentage ${idx+1}`} type="number" min="0" max="100" step="0.01" value={it.gstRate ?? gst} onChange={e => setItem(idx, { gstRate: num(e.target.value) })} placeholder="GST %" className="mt-1 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-violet-400" /></label>
+                  <span className="col-span-8 min-w-0 text-right text-xs font-semibold text-slate-700 sm:col-span-2"><span className="mb-1 block text-[10px] text-slate-600">Line total</span><span className="break-all">{fmtMoney(it.quantity * it.price)}</span></span>
+                  <button type="button" aria-label={`Remove product ${idx+1}`} onClick={() => removeItem(idx)} className="col-span-1 flex min-h-11 items-center justify-center text-slate-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                  {it.productSource === 'master' && <div className="col-span-12 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-700"><span>Master sale rate: {fmtMoney(it.masterPrice)} · GST {it.gstRate ?? num(gst)}%</span>{!!it.specifications?.length && <details className="w-full"><summary className="cursor-pointer py-1 text-xs font-semibold text-slate-700">Specifications ({it.specifications.length})</summary><p className="whitespace-pre-line rounded-lg bg-white p-2 text-xs font-normal leading-5 text-slate-700">{it.specifications.join('\n')}</p></details>}</div>}
                 </div>
               ))}
             </div>
@@ -420,7 +425,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd className="font-medium text-slate-800">{fmtMoney(subTotal)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">GST ({num(gst)}%)</dt><dd className="font-medium text-slate-800">{fmtMoney(taxAmount)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">{rates.length > 1 ? 'GST (mixed rates)' : `GST (${rates[0] ?? num(gst)}%)`}</dt><dd className="font-medium text-slate-800">{fmtMoney(taxAmount)}</dd></div>
               {otherTotal > 0 && <div className="flex justify-between"><dt className="text-slate-500">Other charges</dt><dd className="font-medium text-slate-800">{fmtMoney(otherTotal)}</dd></div>}
               <div className="mt-1 flex justify-between border-t border-violet-200 pt-2 text-base"><dt className="font-bold text-slate-900">Grand Total</dt><dd className="font-black text-violet-700">{fmtMoney(grandTotal)}</dd></div>
             </dl>

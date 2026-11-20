@@ -2,9 +2,9 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { lockScroll } from '../../utils/smoothScroll';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Building2, Tag, Plus, Pencil, Trash2, RotateCcw, X, Loader2, Package, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ModuleDialog, moduleField } from './ModuleDialog';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Building2, Tag, Plus, Pencil, Trash2, RotateCcw, Check, Loader2, Package, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { erpApi, type CustomerEquipment } from './erpApi';
 
 const TYPES = ['AMC', 'CMC', 'Value CMC', 'Warranty', 'Extended Warranty'];
@@ -28,8 +28,7 @@ export function CustomerEquipmentPage() {
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
+  const formId = useId();
   const modalOpen = !!form || !!deleting;
   useEffect(() => {
     const id = ++request.current;
@@ -44,22 +43,10 @@ export function CustomerEquipmentPage() {
   }, [filters, page, revision]);
   useEffect(() => {
     if (!modalOpen) return;
-    const releaseScroll = lockScroll();
-    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select') || []);
-    focusable()[0]?.focus();
-    const handle = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) { setForm(null); setDeleting(null); }
-      if (e.key === 'Tab') {
-        const elements = focusable(), first = elements[0], last = elements[elements.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
-      }
-    };
-    document.addEventListener('keydown', handle);
-    return () => { releaseScroll(); document.removeEventListener('keydown', handle); opener.current?.focus(); };
-  }, [modalOpen, saving]);
-  const open = (e: React.MouseEvent<HTMLButtonElement>, row?: CustomerEquipment, remove = false) => {
-    opener.current = e.currentTarget; setFormError('');
+    return lockScroll();
+  }, [modalOpen]);
+  const open = (_event: React.MouseEvent<HTMLButtonElement>, row?: CustomerEquipment, remove = false) => {
+    setFormError('');
     if (remove && row) setDeleting(row); else setForm(row ? { ...row } : { ...empty });
   };
   const save = async (event: React.FormEvent) => {
@@ -104,11 +91,29 @@ export function CustomerEquipmentPage() {
       </table></div></>}
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-300 pt-4 text-xs text-slate-700"><span>{total} equipment · Page {page} of {Math.max(1, Math.ceil(total / 25))}</span><div className="flex gap-2"><button aria-label="Previous page" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border border-slate-300 bg-white/70 p-2 hover:border-amber-300 hover:text-[#8a6b18] disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button><button aria-label="Next page" disabled={loading || page * 25 >= total} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-slate-300 bg-white/70 p-2 hover:border-amber-300 hover:text-[#8a6b18] disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button></div></div>
     </div>
-    {modalOpen && createPortal(<div className="erp-shell fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"><div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="equipment-dialog-title" className="erp-form-theme max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-      <div className="erp-form-header flex items-center justify-between border-b border-amber-900/5 bg-gradient-to-r from-[#fffdf6] to-[#f7efcf] px-6 py-4"><h3 id="equipment-dialog-title" className="text-lg font-bold text-slate-800">{deleting ? 'Delete Equipment' : form?._id ? 'Edit Equipment' : 'Add Equipment'}</h3><button disabled={saving} aria-label="Close" onClick={() => { setForm(null); setDeleting(null); }} className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
-      {deleting ? <div className="space-y-5 p-6"><p className="text-sm text-slate-600">Delete {deleting.equipmentName} ({deleting.serialNumber}) at {deleting.hospitalName}? This cannot be undone.</p>{formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}<div className="flex justify-end gap-3"><button disabled={saving} onClick={() => setDeleting(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button disabled={saving} onClick={remove} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white">{saving ? 'Deleting…' : 'Delete Equipment'}</button></div></div> : form && <form onSubmit={save} className="erp-form-theme space-y-5 p-6"><div className="grid gap-4 sm:grid-cols-2">
-        {(['hospitalName', 'contactPerson', 'equipmentName', 'brand', 'serialNumber', 'contractType', 'startDate', 'endDate'] as const).map((key, i) => <label key={key} className="space-y-1.5 text-xs font-semibold text-slate-600"><span>{['Hospital Name *', 'Contact Person', 'Equipment Name *', 'Make / Brand', 'Serial Number *', 'Contract Type *', 'Start Date *', 'End Date *'][i]}</span>{key === 'contractType' ? <CustomSelect ariaLabel="Contract type" disabled={saving} value={form[key]} onChange={(value) => setForm({ ...form, [key]: value })} options={TYPES.map((type) => ({ value: type, label: type }))} /> : <input className={field} disabled={saving} required={!['contactPerson', 'brand'].includes(key)} maxLength={250} type={key.endsWith('Date') ? 'date' : 'text'} min={key === 'endDate' ? form.startDate : undefined} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />}</label>)}
-      </div>{formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}<div className="flex justify-end gap-3 border-t pt-4"><button type="button" disabled={saving} onClick={() => setForm(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button><button disabled={saving} className="rounded-xl bg-[#2b2b2b] px-5 py-2 text-sm font-semibold text-[#f6d55c] hover:bg-[#3d3d35]">{saving ? 'Saving…' : 'Save Equipment'}</button></div></form>}
-    </div></div>, document.body)}
+    {modalOpen && <ModuleDialog title={deleting ? 'Delete Equipment' : form?._id ? 'Edit Equipment' : 'Add Equipment'} busy={saving} onClose={() => { setForm(null); setDeleting(null); }} compact={!!deleting} footer={<>
+      {formError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
+      <div className="flex items-center justify-between gap-3">
+        <p className="hidden text-xs font-medium text-slate-600 sm:block">{deleting ? 'Equipment record' : '* Required fields'}</p>
+        <div className="ml-auto flex gap-2">
+          <button type="button" disabled={saving} onClick={() => { setForm(null); setDeleting(null); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50">Cancel</button>
+          {deleting ? <button type="button" disabled={saving} onClick={remove} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}{saving ? 'Deleting...' : 'Delete Equipment'}</button> : <button type="submit" form={formId} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{saving ? 'Saving...' : 'Save Equipment'}</button>}
+        </div>
+      </div>
+    </>}>
+      {deleting ? <p className="text-sm leading-6 text-slate-800">Delete <strong>{deleting.equipmentName}</strong> ({deleting.serialNumber}) at {deleting.hospitalName}? This cannot be undone.</p> : form && <form id={formId} onSubmit={save} className="space-y-5">
+        <fieldset disabled={saving} className="min-w-0 space-y-5">
+          {([
+            { title: 'Hospital & contact', fields: [['hospitalName', 'Hospital Name', 'Hospital / customer name'], ['contactPerson', 'Contact Person', 'Name of contact person']] },
+            { title: 'Equipment details', fields: [['equipmentName', 'Equipment Name', 'Product / equipment name'], ['brand', 'Make / Brand', 'Equipment make or brand'], ['serialNumber', 'Serial Number', 'Equipment serial number']] },
+          ] as const).map(group => <section key={group.title} className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-sm font-bold text-slate-900">{group.title}</h3><div className="grid min-w-0 gap-4 sm:grid-cols-2">{group.fields.map(([key, label, placeholder]) => <label key={key} className={'block min-w-0 text-xs font-semibold text-slate-800' + (key === 'serialNumber' ? ' sm:col-span-2' : '')}>{label}{key !== 'contactPerson' && key !== 'brand' && ' *'}<input className={moduleField} required={key !== 'contactPerson' && key !== 'brand'} maxLength={250} value={form[key]} placeholder={placeholder} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}</div></section>)}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4">
+            <h3 className="mb-3 text-sm font-bold text-slate-900">Coverage & validity</h3>
+            <div className="min-w-0"><p className="mb-1 text-xs font-semibold text-slate-800">Contract Type *</p><CustomSelect ariaLabel="Equipment contract type" constrainMenu disabled={saving} value={form.contractType} placeholder="Select contract type" onChange={value => setForm({ ...form, contractType: value })} options={TYPES.map(type => ({ value: type, label: type }))} /></div>
+            <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">{(['startDate', 'endDate'] as const).map(key => <label key={key} className="block min-w-0 text-xs font-semibold text-slate-800">{key === 'startDate' ? 'Start Date *' : 'End Date *'}<input className={moduleField + ' min-w-0'} required type="date" min={key === 'endDate' ? form.startDate : undefined} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} /></label>)}</div>
+          </section>
+        </fieldset>
+      </form>}
+    </ModuleDialog>}
   </section>;
 }

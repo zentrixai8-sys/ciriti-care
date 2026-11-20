@@ -15,7 +15,7 @@ import type { QuotationSignature, QuotationSignatureInput } from '../../utils/qu
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
-interface LineItem { productName?: string; hsnCode?: string; quantity?: number; price?: number; total?: number }
+interface LineItem { productName?: string; hsnCode?: string; quantity?: number; price?: number; total?: number; specifications?: string[]; gstRate?: number }
 interface Charge { title?: string; amount?: number }
 interface Quotation {
   _id?: string;
@@ -26,7 +26,7 @@ interface Quotation {
   otherCharges?: Charge[];
   termsAndConditions?: string | { term?: string }[];
   validity?: { days?: number; expiryDate?: string };
-  taxSummary?: { gstPercentage?: number; taxAmount?: number; subTotal?: number; otherChargeTotal?: number; grandTotal?: number };
+  taxSummary?: { gstPercentage?: number | null; mixedGstRates?: boolean; taxAmount?: number; subTotal?: number; otherChargeTotal?: number; grandTotal?: number };
   status?: string;
   createdAt?: string;
   salesPerson?: string;
@@ -248,6 +248,7 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
                       <td className="px-3 py-2">
                         <div className="font-medium text-slate-800">{p.productName || '—'}</div>
                         {p.hsnCode && <div className="text-[11px] text-slate-600">HSN: {p.hsnCode}</div>}
+                        {!!p.specifications?.length && <p className="mt-2 whitespace-pre-line text-xs leading-5 text-slate-600">{p.specifications.join('\n')}</p>}
                       </td>
                       <td className="px-3 py-2 text-center text-slate-600">{p.quantity ?? '—'}</td>
                       <td className="px-3 py-2 text-right text-slate-600">{fmtMoney(p.price)}</td>
@@ -270,7 +271,7 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
               {(q.otherCharges ?? []).map((c, i) => (
                 <div key={i} className="flex justify-between"><dt className="text-slate-700">{c.title || 'Charge'}</dt><dd className="font-medium text-slate-800">{fmtMoney(c.amount)}</dd></div>
               ))}
-              {t.taxAmount != null && <div className="flex justify-between"><dt className="text-slate-700">GST ({t.gstPercentage ?? 0}%)</dt><dd className="font-medium text-slate-800">{fmtMoney(t.taxAmount)}</dd></div>}
+              {t.taxAmount != null && <div className="flex justify-between"><dt className="text-slate-700">{t.mixedGstRates ? 'GST (mixed rates)' : `GST (${t.gstPercentage ?? 0}%)`}</dt><dd className="font-medium text-slate-800">{fmtMoney(t.taxAmount)}</dd></div>}
               <div className="mt-1 flex justify-between border-t border-slate-300 pt-2 text-base"><dt className="font-bold text-slate-900">Grand Total</dt><dd className="font-black text-violet-700">{fmtMoney(t.grandTotal)}</dd></div>
             </dl>
           </div>

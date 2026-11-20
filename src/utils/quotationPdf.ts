@@ -7,9 +7,9 @@ export interface QuotationPdfData {
   quotationDate?: string | Date;
   customer?: { customerName?: string; city?: string };
   salesPerson?: string;
-  products?: { productName?: string; hsnCode?: string; quantity?: number; price?: number; total?: number }[];
+  products?: { productName?: string; hsnCode?: string; quantity?: number; price?: number; total?: number; specifications?: string[]; gstRate?: number }[];
   otherCharges?: { title?: string; amount?: number }[];
-  taxSummary?: { subTotal?: number; gstPercentage?: number; taxAmount?: number; otherChargeTotal?: number; grandTotal?: number };
+  taxSummary?: { subTotal?: number; gstPercentage?: number | null; mixedGstRates?: boolean; taxAmount?: number; otherChargeTotal?: number; grandTotal?: number };
   validity?: { days?: number; expiryDate?: string | Date };
   termsAndConditions?: string | { term?: string }[];
   signature?: QuotationSignature | null;
@@ -39,22 +39,22 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
   return promise;
 }
 
-const money = (value: unknown) => `Rs. ${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const amount = (value: unknown) => (Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: unknown) => `Rs. ${amount(value)}`;
 const dateStr = (value: unknown) => {
   if (!value) return '-';
   const date = new Date(value as string);
   return isNaN(date.getTime()) ? '-' : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
-function fadedLogo(image: HTMLImageElement): string {
+function partnerLogoPng(image: HTMLImageElement): string {
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 520 / image.naturalWidth, 180 / image.naturalHeight);
+  const scale = Math.min(1, 320 / image.naturalWidth, 100 / image.naturalHeight);
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not prepare partner logos for the PDF.');
   context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
-  context.globalAlpha = 0.28;
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/png');
 }
@@ -64,7 +64,7 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
     loadImage(logoUrl),
     Promise.all(partners.map(async ([file, name]) => {
       const image = await loadImage(`${import.meta.env.BASE_URL}logos/trimmed/${file}.webp`);
-      return { name, image, png: image ? fadedLogo(image) : null };
+      return { name, image, png: image ? partnerLogoPng(image) : null };
     })),
     data.signature?.imageData ? loadImage(data.signature.imageData) : Promise.resolve(null),
   ]);
@@ -72,151 +72,197 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
   if (data.signature?.imageData && !signatureImage) throw new Error('Could not load the saved signature. Please try generating the PDF again.');
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-  const M = 14, bottom = H - 47;
-  const NAVY: [number, number, number] = [10, 19, 36];
-  let y = 42;
-  const nextPage = () => {
-    doc.addPage(); y = 22;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...NAVY);
-    doc.text(`QUOTATION ${data.quotationNo || ''} - continued`, M, 13);
+  const M = 15, right = W - M, width = W - 2 * M, bottom = H - 35;
+  const NAVY: [number, number, number] = [18, 32, 51];
+  const INK: [number, number, number] = [40, 52, 68];
+  const MUTED: [number, number, number] = [103, 115, 131];
+  const RULE: [number, number, number] = [222, 228, 235];
+  let y = 0;
+  const font = (size: number, bold = false, color = INK) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color);
   };
-  const ensureSpace = (height: number) => { if (y + height > bottom) nextPage(); };
+  const rule = (top: number, x = M, end = right) => {
+    doc.setLineWidth(0.25); doc.setDrawColor(...RULE); doc.line(x, top, end, top);
+  };
   const fitImage = (image: HTMLImageElement, maxW: number, maxH: number) => {
     const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
     return [image.naturalWidth * scale, image.naturalHeight * scale];
   };
+  const drawHeader = (continued = false) => {
+    if (logo) {
+      const [w, h] = fitImage(logo, 72, 16);
+      doc.addImage(logo, 'JPEG', M, 11, w, h, 'company-logo');
+    } else {
+      font(11, true, NAVY); doc.text('CRITI CARE MEDICAL EQUIPMENTS', M, 20);
+    }
+    font(20, true, NAVY); doc.text('QUOTATION', right, 21, { align: 'right' });
+    font(7.5, false, MUTED);
+    doc.text(continued ? `${data.quotationNo || 'Quotation'} | Continued` : 'All amounts in INR', right, 27, { align: 'right' });
+    rule(32);
+    doc.setLineWidth(0.6); doc.setDrawColor(...NAVY); doc.line(M, 32, M + 18, 32);
+  };
+  const nextPage = () => { doc.addPage(); drawHeader(true); y = 44; };
+  const ensureSpace = (height: number) => { if (y + height > bottom) nextPage(); };
+  const numberAt = (value: string, x: number, top: number, maxWidth: number, size = 9, bold = false, color = INK) => {
+    font(size, bold, color);
+    const measured = doc.getTextWidth(value);
+    if (measured > maxWidth) doc.setFontSize(Math.max(6, size * maxWidth / measured));
+    doc.text(value, x, top, { align: 'right' });
+  };
+  drawHeader();
 
-  if (logo) {
-    const [w, h] = fitImage(logo, 78, 17); doc.addImage(logo, 'JPEG', M, 11, w, h);
-  } else {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY);
-    doc.text('CRITI CARE MEDICAL EQUIPMENTS', M, 20);
+  // Separate document references from the recipient with a compact metadata band.
+  const metadata = [
+    { label: 'QUOTATION NO.', value: data.quotationNo || '-' },
+    { label: 'ISSUED ON', value: dateStr(data.quotationDate) },
+    { label: 'VALID UNTIL', value: dateStr(data.validity?.expiryDate) },
+  ];
+  const metadataWidth = width / metadata.length;
+  font(9, true, NAVY);
+  const metadataLines: string[][] = metadata.map(item => doc.splitTextToSize(item.value, metadataWidth - 8));
+  const metadataHeight = Math.max(20, 12 + Math.max(...metadataLines.map(lines => lines.length)) * 4);
+  doc.setFillColor(247, 249, 252); doc.rect(M, 38, width, metadataHeight, 'F');
+  metadata.forEach((item, index) => {
+    const x = M + index * metadataWidth + 4;
+    font(7, true, MUTED); doc.text(item.label, x, 44);
+    font(9, true, NAVY); doc.text(metadataLines[index], x, 50);
+    if (index) { doc.setLineWidth(0.25); doc.setDrawColor(...RULE); doc.line(x - 4, 42, x - 4, 38 + metadataHeight - 4); }
+  });
+
+  y = 38 + metadataHeight + 10;
+  const salesX = M + width * 0.63;
+  font(7.5, true, MUTED); doc.text('PREPARED FOR', M, y); doc.text('SALES REPRESENTATIVE', salesX, y);
+  y += 6;
+  font(10.5, true, NAVY);
+  const customerLines: string[] = doc.splitTextToSize(data.customer?.customerName || '-', salesX - M - 10);
+  const salespersonLines: string[] = doc.splitTextToSize(data.salesPerson || '-', right - salesX);
+  for (let i = 0; i < Math.max(customerLines.length, salespersonLines.length); i++) {
+    ensureSpace(5); font(10.5, true, NAVY);
+    if (customerLines[i]) doc.text(customerLines[i], M, y);
+    if (salespersonLines[i]) doc.text(salespersonLines[i], salesX, y);
+    y += 4.8;
   }
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...NAVY);
-  doc.text('QUOTATION', W - M, 22, { align: 'right' });
-  doc.setFillColor(...NAVY); doc.rect(M, 31, W - 2 * M, 1.3, 'F');
-  doc.setFontSize(10); doc.text(`Quotation No: ${data.quotationNo || '-'}`, M, y);
-  doc.setFont('helvetica', 'normal'); doc.setTextColor(71, 85, 105);
-  doc.text(`Date: ${dateStr(data.quotationDate)}`, W - M, y, { align: 'right' });
-  if (data.validity?.expiryDate) { y += 5.5; doc.text(`Valid till: ${dateStr(data.validity.expiryDate)}`, W - M, y, { align: 'right' }); }
-
-  y += 9;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(100, 116, 139);
-  doc.text('BILL TO', M, y); doc.text('SALES PERSON', W / 2, y);
-  y += 5;
-  doc.setFontSize(11); doc.setTextColor(...NAVY);
-  const customerLines = doc.splitTextToSize(data.customer?.customerName || '-', W / 2 - M - 7);
-  const salespersonLines = doc.splitTextToSize(data.salesPerson || '-', W / 2 - M);
-  doc.text(customerLines, M, y); doc.text(salespersonLines, W / 2, y);
-  y += Math.max(customerLines.length, salespersonLines.length) * 4.5;
   if (data.customer?.city) {
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
-    const cityLines = doc.splitTextToSize(data.customer.city, W / 2 - M - 7);
-    doc.text(cityLines, M, y); y += cityLines.length * 4;
+    font(9, false, MUTED);
+    const cityLines: string[] = doc.splitTextToSize(data.customer.city, salesX - M - 10);
+    for (const line of cityLines) { ensureSpace(4.3); font(9, false, MUTED); doc.text(line, M, y); y += 4.3; }
   }
 
-  y += 7;
-  const idxX = M + 2, productX = M + 9, hsnX = M + 88;
-  const qtyR = M + 116, rateR = M + 150, amtR = W - M - 2;
+  y += 8; ensureSpace(14);
+  const idxX = M + 2, productX = M + 10, hsnX = M + 92;
+  const qtyR = right - 60, rateR = right - 30, amtR = right - 2;
   const tableHeader = () => {
-    doc.setFillColor(...NAVY); doc.rect(M, y - 5.5, W - 2 * M, 8, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
-    doc.text('#', idxX, y); doc.text('PRODUCT', productX, y); doc.text('HSN', hsnX, y);
-    doc.text('QTY', qtyR, y, { align: 'right' }); doc.text('RATE', rateR, y, { align: 'right' });
-    doc.text('AMOUNT', amtR, y, { align: 'right' }); y += 6.5;
+    doc.setFillColor(...NAVY); doc.rect(M, y - 5.5, width, 8, 'F');
+    font(7.5, true, [255, 255, 255]);
+    doc.text('#', idxX, y); doc.text('PRODUCT / DESCRIPTION', productX, y); doc.text('HSN / SAC', hsnX, y);
+    doc.text('QTY', qtyR, y, { align: 'right' }); doc.text('RATE (INR)', rateR, y, { align: 'right' });
+    doc.text('AMOUNT (INR)', amtR, y, { align: 'right' }); y += 8;
   };
   tableHeader();
   (data.products || []).forEach((product, index) => {
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-    const names: string[] = doc.splitTextToSize(String(product.productName || '-'), hsnX - productX - 3);
-    const codes: string[] = doc.splitTextToSize(String(product.hsnCode || '-'), 19);
+    font(9);
+    const description = [String(product.productName || '-'), ...(product.specifications || [])].join('\n');
+    const names: string[] = doc.splitTextToSize(description, hsnX - productX - 5);
+    const codes: string[] = doc.splitTextToSize(String(product.hsnCode || '-'), 17);
     let offset = 0;
     while (offset < Math.max(names.length, codes.length)) {
-      if (y + 7 > bottom) { nextPage(); tableHeader(); }
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
-      const count = Math.max(1, Math.floor((bottom - y - 2.5) / 4.4));
+      if (y + 9 > bottom) { nextPage(); tableHeader(); }
+      const count = Math.max(1, Math.floor((bottom - y - 3.5) / 4.3));
       const nameLines = names.slice(offset, offset + count), codeLines = codes.slice(offset, offset + count);
-      const rowH = Math.max(7, Math.max(nameLines.length, codeLines.length) * 4.4 + 2.5);
-      if (index % 2 === 1) { doc.setFillColor(248, 250, 252); doc.rect(M, y - 4.5, W - 2 * M, rowH, 'F'); }
+      const rowH = Math.max(9, Math.max(nameLines.length, codeLines.length) * 4.3 + 3.5);
+      if (index % 2 === 1) { doc.setFillColor(249, 250, 252); doc.rect(M, y - 4.5, width, rowH, 'F'); }
       if (!offset) {
-        const amount = product.total ?? (Number(product.quantity) || 0) * (Number(product.price) || 0);
-        doc.text(String(index + 1), idxX, y); doc.text(String(product.quantity ?? '-'), qtyR, y, { align: 'right' });
-        doc.text(money(product.price), rateR, y, { align: 'right' }); doc.text(money(amount), amtR, y, { align: 'right' });
+        const value = product.total ?? (Number(product.quantity) || 0) * (Number(product.price) || 0);
+        font(8, false, MUTED); doc.text(String(index + 1), idxX, y);
+        numberAt(String(product.quantity ?? '-'), qtyR, y, 9);
+        numberAt(amount(product.price), rateR, y, 27);
+        numberAt(amount(value), amtR, y, 26, 9, true);
       }
-      if (nameLines.length) doc.text(nameLines, productX, y);
-      if (codeLines.length) doc.text(codeLines, hsnX, y);
-      offset += count; y += rowH;
+      font(9); if (nameLines.length) doc.text(nameLines, productX, y);
+      font(8.5, false, MUTED); if (codeLines.length) doc.text(codeLines, hsnX, y);
+      offset += count; y += rowH; rule(y - 4.5);
     }
   });
-  doc.setDrawColor(203, 213, 225); doc.line(M, y - 2, W - M, y - 2);
 
+  // Keep ordinary summaries together and align all amounts to the table's right edge.
   y += 6;
-  const t = data.taxSummary || {}, labelX = W - M - 62;
-  const totalLine = (label: string, value: string, bold = false) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(bold ? 11 : 9.5);
-    const lines: string[] = doc.splitTextToSize(label, 28);
-    const height = Math.max(bold ? 9 : 6, lines.length * 4.2 + 2);
-    ensureSpace(height);
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(bold ? 11 : 9.5);
-    if (bold) { doc.setFillColor(238, 242, 255); doc.rect(labelX - 3, y - 5.5, amtR - labelX + 5, height, 'F'); }
-    doc.setTextColor(...(bold ? NAVY : [71, 85, 105] as [number, number, number]));
-    doc.text(lines, labelX, y); doc.text(value, amtR, y, { align: 'right' }); y += height;
+  const t = data.taxSummary || {}, summaryX = right - 73, labelX = summaryX + 4;
+  const totals = [
+    { label: 'Subtotal', value: money(t.subTotal) },
+    ...(data.otherCharges || []).map(charge => ({ label: charge.title || 'Charge', value: money(charge.amount) })),
+    ...(t.taxAmount != null ? [{ label: t.mixedGstRates ? 'GST (mixed rates)' : `GST (${t.gstPercentage ?? 0}%)`, value: money(t.taxAmount) }] : []),
+  ];
+  font(9);
+  const totalHeight = totals.reduce((sum, entry) => sum + Math.max(6.5, doc.splitTextToSize(entry.label, 30).length * 4.3 + 2), 0) + 14;
+  if (totalHeight < bottom - 44) ensureSpace(totalHeight);
+  const totalLine = (label: string, value: string) => {
+    font(9); const lines: string[] = doc.splitTextToSize(label, 30);
+    let offset = 0;
+    while (offset < lines.length) {
+      ensureSpace(7);
+      const count = Math.max(1, Math.floor((bottom - y - 2) / 4.3));
+      const chunk = lines.slice(offset, offset + count), height = Math.max(6.5, chunk.length * 4.3 + 2);
+      font(9, false, MUTED); doc.text(chunk, labelX, y);
+      if (!offset) numberAt(value, amtR, y, 32, 9);
+      y += height; offset += count;
+    }
   };
-  ensureSpace(28);
-  totalLine('Subtotal', money(t.subTotal));
-  (data.otherCharges || []).forEach((charge) => totalLine(charge.title || 'Charge', money(charge.amount)));
-  if (t.taxAmount != null) totalLine(`GST (${t.gstPercentage ?? 0}%)`, money(t.taxAmount));
-  y += 2; totalLine('Grand Total', money(t.grandTotal), true);
+  totals.forEach(entry => totalLine(entry.label, entry.value));
+  ensureSpace(13); y += 1;
+  doc.setFillColor(...NAVY); doc.rect(summaryX, y - 4.8, right - summaryX, 11, 'F');
+  font(10, true, [255, 255, 255]); doc.text('Grand total', labelX, y + 1.4);
+  numberAt(money(t.grandTotal), amtR, y + 1.4, 40, 11, true, [255, 255, 255]);
+  y += 15;
 
   const terms = Array.isArray(data.termsAndConditions)
-    ? data.termsAndConditions.map((term) => typeof term === 'string' ? term : term?.term || '').filter(Boolean).join('\n')
+    ? data.termsAndConditions.map(term => typeof term === 'string' ? term : term?.term || '').filter(Boolean).join('\n')
     : data.termsAndConditions || '';
   if (terms) {
-    y += 8; ensureSpace(12);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(100, 116, 139);
-    doc.text('TERMS & CONDITIONS', M, y); y += 5;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-    const lines: string[] = doc.splitTextToSize(terms, W - 2 * M);
+    const termsHeading = (continued = false) => {
+      font(7.5, true, MUTED); doc.text(continued ? 'TERMS & CONDITIONS - CONTINUED' : 'TERMS & CONDITIONS', M, y);
+      rule(y + 2.5); y += 8;
+    };
+    y += 3; ensureSpace(14); termsHeading();
+    font(9); const lines: string[] = doc.splitTextToSize(terms, width);
     for (const line of lines) {
-      ensureSpace(4.4); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
-      doc.text(line, M, y); y += 4.4;
+      if (y + 4.3 > bottom) { nextPage(); termsHeading(true); }
+      font(9, false, MUTED); doc.text(line, M, y); y += 4.3;
     }
   }
 
   if (data.signature && signatureImage) {
-    // Reserve a separate block above the watermark band on the final page.
-    const signatureTop = bottom - 37;
+    const signatureWidth = 62, center = right - signatureWidth / 2;
+    font(9, true, NAVY);
+    const names: string[] = doc.splitTextToSize(data.signature.signedBy, signatureWidth);
+    const signatureTop = bottom - 36 - Math.max(0, names.length - 2) * 4;
     if (y + 6 > signatureTop) nextPage();
-    const x = W - M - 65, center = x + 32.5;
-    const [w, h] = fitImage(signatureImage, 58, 15);
-    doc.addImage(signatureImage, 'PNG', center - w / 2, signatureTop + 15 - h, w, h);
-    doc.setDrawColor(148, 163, 184); doc.line(x, signatureTop + 17, W - M, signatureTop + 17);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...NAVY);
-    const names: string[] = doc.splitTextToSize(data.signature.signedBy, 65);
-    doc.text(names.slice(0, 2), center, signatureTop + 22, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
-    doc.text('Salesperson signature', center, bottom - 6, { align: 'center' });
-    doc.text(`Signed: ${dateStr(data.signature.signedAt)}`, center, bottom - 1, { align: 'center' });
+    const [w, h] = fitImage(signatureImage, 46, 13);
+    doc.addImage(signatureImage, 'PNG', center - w / 2, signatureTop + 13 - h, w, h);
+    rule(signatureTop + 16, right - signatureWidth, right);
+    font(9, true, NAVY); doc.text(names, center, signatureTop + 21, { align: 'center' });
+    font(7, false, MUTED); doc.text('Salesperson signature', center, bottom - 6, { align: 'center' });
+    font(6.5, false, MUTED); doc.text(`Signed: ${dateStr(data.signature.signedAt)}`, center, bottom - 1, { align: 'center' });
   }
 
-  const pages = doc.getNumberOfPages();
+  // Show the original partner logo colours in a compact strip at the page bottom.
+  const pages = doc.getNumberOfPages(), cellW = width / partners.length;
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(165, 174, 185);
-    doc.text('OUR PARTNER BRANDS', W / 2, H - 39, { align: 'center' });
-    const cellW = (W - 2 * M) / 6;
+    font(6, true, MUTED); doc.text('OUR PARTNER BRANDS', W / 2, H - 24, { align: 'center' });
     partnerImages.forEach(({ name, image, png }, index) => {
-      const center = M + (index % 6 + 0.5) * cellW, top = H - 35 + Math.floor(index / 6) * 10;
+      const center = M + (index + 0.5) * cellW, top = H - 21;
       if (image && png) {
-        const [w, h] = fitImage(image, 25, 6.8);
-        doc.addImage(png, 'PNG', center - w / 2, top + (6.8 - h) / 2, w, h, `partner-${index}`);
-      } else doc.text(name, center, top + 4, { align: 'center' });
+        const [w, h] = fitImage(image, 12.5, 4.5);
+        doc.addImage(png, 'PNG', center - w / 2, top + (4.5 - h) / 2, w, h, `partner-${index}`);
+      } else {
+        font(4.6, false, MUTED);
+        doc.text(doc.splitTextToSize(name, cellW - 2), center, top + 1.5, { align: 'center' });
+      }
     });
-    doc.setDrawColor(226, 232, 240); doc.line(M, H - 12, W - M, H - 12);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(148, 163, 184);
-    doc.text('This is a system-generated quotation from Criti Care Medical Equipments.', M, H - 8);
-    doc.text('Thank you for your business!', W - M, H - 8, { align: 'right' });
-    if (pages > 1) doc.text(`${page} / ${pages}`, W - M, H - 4, { align: 'right' });
+    rule(H - 12);
+    font(6.5, true, MUTED); doc.text('Criti Care Medical Equipments', M, H - 8);
+    font(6.2, false, [139, 149, 162]); doc.text('System-generated quotation', W / 2, H - 8, { align: 'center' });
+    doc.text(`Page ${page} of ${pages}`, right, H - 8, { align: 'right' });
   }
   return doc.output('blob');
 }

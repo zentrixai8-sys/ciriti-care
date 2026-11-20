@@ -1,6 +1,9 @@
 import { workflowAccess, saveWorkflowChange } from '../orderWorkflowPersistence.js';
 import { validateQuotationSignature, quotationSignatureSnapshot, canSignQuotation, resolveQuotationSalesperson } from '../quotationSignature.js';
 import { findQuotationProducts } from '../quotationProducts.js';
+import masterRoutes from './master.js';
+import { MASTER_COLLECTION } from '../productMaster.js';
+import { quotationMasterSnapshots } from '../quotationMaster.js';
 import trainingVideosRoutes from './trainingVideos.js';
 import storeManagementRoutes from './storeManagement.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
@@ -87,6 +90,7 @@ router.use('/store-management', storeManagementRoutes);
 router.use('/user-management', userManagementRoutes);
 router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
+router.use('/master', masterRoutes);
 router.use('/amc-management', amcManagementRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/service-calls', callRouter('service'));
@@ -395,6 +399,30 @@ const shapeCustomer = (c) => ({
   createdAt: c.createdAt || null,
 });
 
+function customerDirectoryFilter(query) {
+  const q = String(query.q || '').trim(), city = String(query.city || '').trim(), status = String(query.status || '').trim();
+  const filter = {};
+  if (status && status !== 'all') filter.status = status;
+  if (city && city !== 'all') filter.city = city;
+  if (q) {
+    const rx = { $regex: q, $options: 'i' };
+    filter.$or = ['hospitalName', 'fullName', 'city', 'mobile', 'email', 'district'].map(field => ({ [field]: rx }));
+  }
+  return filter;
+}
+
+// The export uses the directory's filters and permissions, across all pages.
+router.get('/customers-list/export', async (req, res) => {
+  try {
+    const coll = (await getDb()).collection(COL.customers);
+    const rows = await coll.find(customerDirectoryFilter(req.query)).sort({ createdAt: -1, _id: -1 }).limit(10001).toArray();
+    if (rows.length > 10000) return res.status(400).json({ ok: false, error: 'Select a city, status or search term to export up to 10,000 customers at a time.' });
+    res.json({ ok: true, rows: rows.map(shapeCustomer) });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Could not export customers. Please try again.' });
+  }
+});
+
 router.get('/customers-list', async (req, res) => {
   try {
     const db = await getDb();
@@ -402,20 +430,7 @@ router.get('/customers-list', async (req, res) => {
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const q = String(req.query.q || '').trim();
-    const city = String(req.query.city || '').trim();
-    const status = String(req.query.status || '').trim();
-
-    const filter = {};
-    if (status && status !== 'all') filter.status = status;
-    if (city && city !== 'all') filter.city = city;
-    if (q) {
-      const rx = { $regex: q, $options: 'i' };
-      filter.$or = [
-        { hospitalName: rx }, { fullName: rx }, { city: rx },
-        { mobile: rx }, { email: rx }, { district: rx },
-      ];
-    }
+    const filter = customerDirectoryFilter(req.query);
 
     const [rows, total, cities] = await Promise.all([
       coll.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
@@ -2112,7 +2127,7 @@ router.get('/products-list', async (req, res) => {
   try {
     const db = await getDb();
     if (req.query.source === 'quotation') {
-      const rows = await findQuotationProducts(db, [COL.catalogProducts, COL.products], req.query.q, req.query.limit);
+      const rows = await findQuotationProducts(db, [COL.catalogProducts, COL.products], req.query.q, req.query.limit, { masterCollection: MASTER_COLLECTION });
       return res.json({ ok: true, rows });
     }
     const q = String(req.query.q || '').trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2168,8 +2183,11 @@ router.post('/quotations', async (req, res) => {
       productName: String(p.productName || '').trim(),
       hsnCode: String(p.hsnCode || '').trim(),
       quantity: Number(p.quantity) || 0,
-      price: Number(p.price) || 0,
+      price: p.price == null || p.price === '' ? 0 : Number(p.price),
       productId: asObjectId(p.productId),
+      productSource: p.productSource === 'master' ? 'master' : undefined,
+      priceProvided: p.price != null && p.price !== '',
+      gstRate: p.gstRate,
     }))
     .filter((p) => p.productName && p.quantity > 0);
   if (cleanItems.length === 0) return res.status(400).json({ ok: false, error: 'Add at least one product line item' });
@@ -2220,6 +2238,9 @@ router.post('/quotations', async (req, res) => {
   try {
     const db = await getDb();
     const coll = db.collection(COL.quotations);
+    const masterResult = await quotationMasterSnapshots(db, cleanItems, products, gstPercentage);
+    doc.products = masterResult.products;
+    doc.taxSummary = { gstPercentage: masterResult.gstPercentage, subTotal: masterResult.subTotal, taxAmount: masterResult.taxAmount, otherChargeTotal, grandTotal: +(masterResult.subTotal + masterResult.taxAmount + otherChargeTotal).toFixed(2), ...(masterResult.mixedGstRates ? { mixedGstRates: true, gstRates: masterResult.gstRates } : {}) };
     const actor = await resolveOrderActor(db, req);
     doc.createdBy = actor;
     if (signatureInput) {
