@@ -1,6 +1,6 @@
 ﻿import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
-import { Bell, Package, Plus, Search, CheckCircle2, Clock, Pencil, UserRound } from 'lucide-react';
+import { Bell, Package, Plus, Search, CheckCircle2, Clock, Pencil, UserRound, XCircle, Loader2 } from 'lucide-react';
 import { erpApi, fmtDate, type CallRecord, type ErpUser } from './erpApi';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
@@ -34,6 +34,14 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
   const all = Object.values(counts).reduce((a, b) => a + b, 0), completed = counts[config.done] || 0;
   const add = () => setForm({ requestId: crypto.randomUUID(), customerName: '', contactPerson: '', phone: '', equipmentName: '', serialNumber: '', assignedTo: '', assignedToId: null, scheduledDate: '', description: '', notes: '', status: config.statuses[0], priority: 'Normal' });
   const saved = () => { setForm(null); setRevision(v => v + 1); };
+  const [deciding, setDeciding] = useState('');
+  const decide = async (id: string, decision: 'approved' | 'rejected') => {
+    if (deciding) return;
+    setDeciding(id);
+    try { await erpApi.decideServiceAssignment(id, decision); setRevision(v => v + 1); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not update the request.'); }
+    finally { setDeciding(''); }
+  };
   return <section className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="rounded-lg bg-white p-2 ring-1 ring-slate-200"><Icon className="h-6 w-6 text-slate-800" /></span><div><h2 className="text-lg font-bold text-slate-900">{service ? 'Service requests' : config.title + ' directory'}</h2><p className="mt-1 text-xs font-medium text-slate-600">{service ? manage ? 'Review incoming requests, assign your team and track progress.' : 'Raise a request or manage the calls assigned to you.' : 'Track customer equipment, assignments and progress.'}</p></div></div><button type="button" onClick={add} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white"><Plus className="h-4 w-4" />{service ? 'Raise request' : 'Add call'}</button></div>
     <div className={'erp-summary-grid grid grid-cols-2 gap-3 ' + (service ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
@@ -48,7 +56,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
       <td data-label="Customer" className="p-3"><p className="font-semibold">{row.customerName}</p><p className="mt-1 text-xs text-slate-600">{row.contactPerson} {row.phone}</p></td>
       <td data-label="Equipment" className="p-3">{row.equipmentName}<p className="mt-1 break-all text-xs text-slate-600">{row.serialNumber}</p>{row.equipmentDetails?.brand && <p className="mt-1 text-xs text-slate-600">{row.equipmentDetails.brand}</p>}<div className="mt-2"><CallCoverageBadge equipment={row.equipmentDetails} /></div></td>
       {service && <td data-label="Raised by" className="p-3"><p className="font-semibold">{row.createdByName || 'User'}</p><p className="mt-1 text-xs text-slate-600">{fmtDate(row.createdAt)}</p></td>}
-      <td data-label="Assigned to" className="p-3"><p className={!row.assignedToId && service ? 'text-xs font-semibold text-amber-800' : 'font-semibold'}>{row.assignedTo || (service ? 'Awaiting admin assignment' : '—')}</p>{service && row.assignedTo && !row.assignedToId && <p className="mt-1 text-xs text-amber-800">Link an employee account</p>}{row.assignedAt && <p className="mt-1 text-xs text-slate-600">Assigned {fmtDate(row.assignedAt)}</p>}</td>
+      <td data-label="Assigned to" className="p-3">{service && row.assignmentStatus === 'requested' ? <div className="space-y-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Self-assign requested</span><p className="text-xs font-semibold text-slate-800">{row.requestedAssigneeName || 'Employee'}</p>{manage && <div className="flex flex-wrap gap-1.5 pt-0.5"><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'approved')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60">{deciding === row._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}Approve</button><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'rejected')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-60"><XCircle className="h-3 w-3" />Reject</button></div>}</div> : <><p className={!row.assignedToId && service ? 'text-xs font-semibold text-amber-800' : 'font-semibold'}>{row.assignedTo || (service ? 'Awaiting admin assignment' : '—')}</p>{service && row.assignmentStatus === 'rejected' && !row.assignedToId && <p className="mt-1 text-[11px] font-semibold text-rose-700">Self-assign rejected</p>}{service && row.assignedTo && !row.assignedToId && <p className="mt-1 text-xs text-amber-800">Link an employee account</p>}{row.assignedAt && <p className="mt-1 text-xs text-slate-600">Assigned {fmtDate(row.assignedAt)}</p>}</>}</td>
       <td data-label="Scheduled" className="p-3">{row.scheduledDate ? fmtDate(row.scheduledDate) : '—'}{!service && <p className="mt-1 text-xs text-slate-600">Created {fmtDate(row.createdAt)}</p>}</td>
       <td data-label="Priority / status" className="p-3"><span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (row.status === config.done ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900')}>{row.status}</span><p className="mt-2 text-xs font-semibold">{row.priority}</p></td>
       <td data-label="Issue / notes" className="max-w-xs whitespace-pre-wrap break-words p-3 text-xs leading-5">{row.description}{row.notes && <p className="mt-2 text-slate-600">Notes: {row.notes}</p>}</td>

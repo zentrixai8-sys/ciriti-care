@@ -11,6 +11,34 @@ import { movementLabels, StockBadge, StockItemName, StockLedgerEntry, storeButto
 export interface StoreMovePreset { type: StockMovementType; quantity?: number; engineerId?: string; recipient?: string; purchaseOrderId?: string; reference?: string }
 const blankItem = (): StoreItem => ({ requestId: crypto.randomUUID(), name: '', sku: '', brand: '', category: 'Spare Part', unit: 'Nos', location: 'Main Store', minStock: 2, targetStock: 10, quantity: 0, purchasePrice: 0, supplierName: '', supplierPhone: '', tracking: 'quantity', imageUrl: '', productId: '', stockRevision: 0 });
 
+// Cloudinary free plan has limited storage and bandwidth, so store photos are resized to 1280px and re-encoded as JPEG.
+async function shrinkImage(file: File): Promise<File> {
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml' || file.size <= 300 * 1024) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) { bitmap.close(); return file; }
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+// Stored URL gets Cloudinary's auto format/quality and a 1280px cap, so every view downloads less.
+function optimizedImageUrl(url: string) {
+  return url.includes('/image/upload/') && !url.includes('/image/upload/f_auto') ? url.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_limit,w_1280/') : url;
+}
+
 function StoreAttachment({ value, onChange, onBusy, imageOnly = false }: { value: string; onChange: (url: string) => void; onBusy: (busy: boolean) => void; imageOnly?: boolean }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -18,11 +46,17 @@ function StoreAttachment({ value, onChange, onBusy, imageOnly = false }: { value
     if (file.size > 10 * 1024 * 1024 || !(file.type.startsWith('image/') || (!imageOnly && file.type === 'application/pdf'))) { setError('Choose an image or PDF up to 10 MB.'); return; }
     if (!cloudinaryConfigured()) { setError('File uploads are unavailable. You can paste a secure file link below.'); return; }
     setBusy(true); onBusy(true); setError('');
-    try { const result = await uploadToCloudinary(file, { folder: 'criticare/store' }); onChange(result.url); }
+    try {
+      // Free-plan savings: shrink large photos in the browser, and deliver images through Cloudinary's auto-format/quality transform.
+      const isImage = file.type.startsWith('image/');
+      const upload = isImage ? await shrinkImage(file) : file;
+      const result = await uploadToCloudinary(upload, { folder: 'criticare/store' });
+      onChange(isImage ? optimizedImageUrl(result.url) : result.url);
+    }
     catch { setError('Upload failed. Try again or paste a secure file link.'); }
     finally { setBusy(false); onBusy(false); }
   };
-  return <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><label className={storeButton + ' cursor-pointer'}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{imageOnly ? 'Upload item image' : 'Attach photo / PDF'}<input disabled={busy} type="file" accept={imageOnly ? 'image/*' : 'image/*,application/pdf'} className="sr-only" onChange={upload} /></label>{value && <><a href={value} target="_blank" rel="noreferrer" className="text-xs font-semibold text-blue-800 underline">View file</a><button type="button" aria-label="Remove attachment" onClick={() => onChange('')} className="rounded-lg p-2 text-red-700"><X className="h-4 w-4" /></button></>}</div><input type="url" aria-label={imageOnly ? 'Item image URL' : 'Attachment URL'} maxLength={4000} value={value} onChange={event => onChange(event.target.value)} placeholder="Optional HTTPS file link" className={moduleField + ' !mt-0'} />{error && <p role="alert" className="text-xs font-medium text-red-800">{error}</p>}</div>;
+  return <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><label className={storeButton + ' cursor-pointer'}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{imageOnly ? 'Upload item image' : 'Attach photo / PDF'}<input disabled={busy} type="file" accept={imageOnly ? 'image/*' : 'image/*,application/pdf'} className="sr-only" onChange={upload} /></label>{value && <><a href={value} target="_blank" rel="noreferrer" className="text-xs font-semibold text-blue-800 underline">View file</a><button type="button" aria-label="Remove attachment" onClick={() => onChange('')} className="rounded-lg p-2 text-red-700"><X className="h-4 w-4" /></button></>}</div>{error && <p role="alert" className="text-xs font-medium text-red-800">{error}</p>}</div>;
 }
 
 export function StoreItemDialog({ initial, lookups, onClose, onSaved }: { initial?: StoreItem; lookups: StoreLookups; onClose: () => void; onSaved: () => void }) {

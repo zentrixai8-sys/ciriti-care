@@ -1,6 +1,6 @@
 import { calculateAmcPeriod, isValidIsoDate } from './salesOrders.js';
 
-export const AMC_OUTCOMES = ['contacted', 'callback', 'no_answer', 'not_interested'];
+export const AMC_OUTCOMES = ['contacted', 'callback', 'no_answer', 'not_interested', 'other'];
 export const amcToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 export function amcDay(value) {
   if (!value) return '';

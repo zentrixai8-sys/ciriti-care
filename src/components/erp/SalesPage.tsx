@@ -6,9 +6,11 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Sun, Moon, Plus, Search, Calendar, LayoutGrid, List as ListIcon, Users, Building2,
   ChevronRight, MapPin, ExternalLink, Navigation, Flag, CheckCircle2, Loader2, X,
-  Clock, Trash2, Inbox, Map as MapIcon, Radio,
+  Clock, Trash2, Inbox, Map as MapIcon, Radio, Download, XCircle as XCircleIcon,
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
+import { exportSheets } from './xlsxExport';
+import { SalesLeadsPanel } from './SalesLeadsPanel';
 import { TrackMap, type MapPoint } from './TrackMap';
 import { CustomSelect } from './CustomSelect';
 
@@ -29,8 +31,8 @@ interface Visit {
   arriveDateTime?: string | null; arriveMapLink?: string; arriveAddress?: string; arriveLatitude?: number | ''; arriveLongitude?: number | '';
   outDateTime?: string | null; outMapLink?: string; outAddress?: string; outLatitude?: number | ''; outLongitude?: number | '';
   track?: { lat: number; lon: number; at?: string }[];
-  travelDuration?: string; stayDuration?: string; createdAt?: string;
-  visitId?: string; personName?: string; contactNumber?: string; discussionPoint?: string; nextMeetingDate?: string; checkoutDateTime?: string | null;
+  travelDuration?: string; stayDuration?: string; createdAt?: string; date?: string;
+  visitId?: string; personName?: string; contactNumber?: string; interested?: string; discussionPoint?: string; nextMeetingDate?: string; checkoutDateTime?: string | null;
   latitude?: number | ''; longitude?: number | '';
 }
 
@@ -248,7 +250,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   const [liveId, setLiveId] = useState('');
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
   const [checkoutSaving, setCheckoutSaving] = useState(false);
-  const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', discussionPoint: '', nextMeetingDate: '' });
+  const [checkoutData, setCheckoutData] = useState({ personName: '', contactNumber: '', purpose: '', interested: '', discussionPoint: '', nextMeetingDate: '' });
   const watchRef = useRef<number | null>(null);
   const lastPingRef = useRef(0);
 
@@ -263,7 +265,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
   const openCheckout = (id: string) => {
     setCheckoutId(id);
     setMsg('');
-    setCheckoutData({ personName: '', contactNumber: '', purpose: '', discussionPoint: '', nextMeetingDate: '' });
+    setCheckoutData({ personName: '', contactNumber: '', purpose: '', interested: '', discussionPoint: '', nextMeetingDate: '' });
   };
   const finishVisit = async (id: string, data: typeof checkoutData) => {
     setCheckoutSaving(true);
@@ -275,6 +277,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
         personName: data.personName,
         contactNumber: data.contactNumber,
         purpose: data.purpose,
+        interested: data.interested,
         discussionPoint: data.discussionPoint,
         nextMeetingDate: data.nextMeetingDate,
         latitude: location.latitude,
@@ -460,7 +463,10 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                               <div className="truncate text-sm font-bold text-slate-900">{v.personName || '—'}</div>
                               {v.contactNumber && <a href={`tel:${v.contactNumber}`} className="text-[11px] font-medium text-cyan-700 hover:underline">{v.contactNumber}</a>}
                             </div>
-                            {v.purpose && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700'}`}>{v.purpose}</span>}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {(v.interested === 'yes' || v.interested === 'no') && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${v.interested === 'yes' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{v.interested === 'yes' ? 'Interested' : 'Not interested'}</span>}
+                              {v.purpose && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700'}`}>{v.purpose}</span>}
+                            </div>
                           </div>
                           {v.nextMeetingDate && <p className="mt-2 text-xs font-semibold text-amber-900">Next meeting: {fmtDate(v.nextMeetingDate)}</p>}{v.discussionPoint && <p className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-slate-600">{v.discussionPoint}</p>}
                         </div>
@@ -510,6 +516,16 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                     className="mt-1 w-full" />
                 </div>
                 <div>
+                  <label className="text-xs font-semibold text-slate-600">Interested *</label>
+                  <CustomSelect value={checkoutData.interested} onChange={(val) => setCheckoutData((p) => ({ ...p, interested: val }))}
+                    placeholder="Select interest"
+                    options={[
+                      { value: 'yes', label: 'Yes' },
+                      { value: 'no', label: 'No' },
+                    ]}
+                    className="mt-1 w-full" />
+                </div>
+                <div>
                   <label className="text-xs font-semibold text-slate-600">Discussion Point</label>
                   <textarea value={checkoutData.discussionPoint} onChange={(e) => setCheckoutData((p) => ({ ...p, discussionPoint: e.target.value }))} placeholder="Any discussion points or notes..."
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-base outline-none focus:border-cyan-400 sm:text-sm" rows={3} />
@@ -524,7 +540,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
               </div>
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
                 <button onClick={() => setCheckoutId(null)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-                <button onClick={() => finishVisit(checkoutId!, checkoutData)} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || busyId === checkoutId ? true : false}
+                <button onClick={() => finishVisit(checkoutId!, checkoutData)} disabled={!checkoutData.personName || !checkoutData.contactNumber || !checkoutData.purpose || !checkoutData.interested || busyId === checkoutId ? true : false}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-colors hover:from-emerald-400 hover:to-green-400 disabled:opacity-60">
                   {busyId === checkoutId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Complete Visit
                 </button>
@@ -563,7 +579,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const [live, setLive] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'summary' | 'all'>('summary');
+  const [tab, setTab] = useState<'summary' | 'all' | 'interested' | 'lost'>('summary');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -575,6 +591,38 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
     }
   }, [openNewPlan, onNewPlanOpened]);
   const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState('');
+
+  // Export every checked-out visit for the selected date's month, including the Interested answer.
+  const exportVisits = async () => {
+    if (exporting) return;
+    setExporting(true); setExportMsg('');
+    try {
+      const [y, m] = date.split('-').map(Number);
+      const from = `${y}-${String(m).padStart(2, '0')}-01`;
+      const last = new Date(y, m, 0).getDate();
+      const to = `${y}-${String(m).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
+      const res = await erpApi.visitsRange(from, to, admin ? undefined : user.id || undefined);
+      const all = (Array.isArray(res?.rows) ? res.rows : []) as Visit[];
+      const rows = all.filter((v) => v.customerName && (v.personName || v.outDateTime));
+      if (!rows.length) { setExportMsg('No completed visits to export for this month.'); return; }
+      const interestLabel = (v: string | undefined) => v === 'yes' ? 'Yes' : v === 'no' ? 'No' : 'Not recorded';
+      const dt = (v?: string | null) => v ? new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const header = ['Date', 'Sales Person', 'Emp Code', 'Company', 'Doctor / Dept', 'Person Met', 'Contact Number', 'Purpose', 'Interested', 'Discussion Point', 'Next Meeting', 'Checked In', 'Checked Out', 'City', 'Status'];
+      const body = rows.map((v) => [
+        fmtDate(v.date || v.createdAt), v.salesPersonName || v.employeeName || '', v.empCode || '',
+        v.customerName || '', v.doctorName || '', v.personName || '', v.contactNumber || '',
+        v.purpose || '', interestLabel(v.interested), v.discussionPoint || '', v.nextMeetingDate || '',
+        dt(v.arriveDateTime || v.departDateTime), dt(v.outDateTime || v.checkoutDateTime), v.city || '', v.status || '',
+      ]);
+      await exportSheets(`Visits-${from}-to-${to}.xlsx`, [{ name: 'Visits', rows: [header, ...body] }]);
+    } catch (e) {
+      setExportMsg(e instanceof Error ? e.message : 'Could not export visits.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = () => {
     setLoading(true);
@@ -729,12 +777,24 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
           <button onClick={() => setTab('summary')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'summary' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Users className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sales Person</span> Summary</button>
           <button onClick={() => setTab('all')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'all' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><Building2 className="h-3.5 w-3.5" /> <span className="whitespace-nowrap">All Plans ({totalCompanies})</span></button>
         </div>
+        {/* interested / lost leads toggle */}
+        <div className="flex flex-1 rounded-xl bg-slate-100 p-1 sm:inline-flex sm:flex-none">
+          <button onClick={() => setTab('interested')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'interested' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><CheckCircle2 className="h-3.5 w-3.5" /> <span className="whitespace-nowrap">Interested</span></button>
+          <button onClick={() => setTab('lost')} className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs font-bold transition-colors sm:flex-none ${tab === 'lost' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}><XCircleIcon className="h-3.5 w-3.5" /> <span className="whitespace-nowrap">Lost Leads</span></button>
+        </div>
         {/* grid / list toggle */}
         <div className="inline-flex rounded-xl bg-slate-100 p-1">
           <button onClick={() => setLayout('grid')} className={`rounded-lg p-1.5 transition-colors ${layout === 'grid' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><LayoutGrid className="h-4 w-4" /></button>
           <button onClick={() => setLayout('list')} className={`rounded-lg p-1.5 transition-colors ${layout === 'list' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}><ListIcon className="h-4 w-4" /></button>
         </div>
+        {/* export this month's visits */}
+        <button onClick={exportVisits} disabled={exporting} title="Export this month's visits to Excel"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-60">
+          {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          <span>Export</span>
+        </button>
       </div>
+      {exportMsg && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{exportMsg}</p>}
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
@@ -744,7 +804,9 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       </div>
 
       {/* Body */}
-      {loading ? <LoadingSkeleton layout="cards" rows={3} label="Loading visit plans" /> : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
+      {tab === 'interested' || tab === 'lost' ? (
+        <SalesLeadsPanel type={tab} employeeId={admin ? undefined : user.id || undefined} onChanged={load} />
+      ) : loading ? <LoadingSkeleton layout="cards" rows={3} label="Loading visit plans" /> : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white px-3 py-8 text-center sm:py-16 shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm text-slate-400">{live ? 'No one is in a live meeting right now.' : `No ${shift} plans for this day.`}</p>

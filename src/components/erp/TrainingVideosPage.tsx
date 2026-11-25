@@ -11,8 +11,12 @@ import {
   ArrowRight,
   Sparkles,
   X,
+  FileText,
+  Upload,
+  Loader2,
 } from 'lucide-react';
 import { youtubeVideoId } from '../../../backend/src/youtube.js';
+import { cloudinaryConfigured, uploadToCloudinary } from '../../utils/cloudinary';
 import { erpApi, type TrainingVideo } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 import { SkeletonBlock } from './LoadingSkeleton';
@@ -111,6 +115,17 @@ function VideoThumbnail({ url, compact = false }: { url: string; compact?: boole
   );
 }
 
+function ManualCover() {
+  return (
+    <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-900 via-indigo-800 to-slate-900 text-white">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/15 shadow-inner backdrop-blur-md">
+        <FileText className="h-7 w-7" />
+      </span>
+      <span className="text-[11px] font-bold uppercase tracking-widest text-violet-100">PDF User Manual</span>
+    </span>
+  );
+}
+
 export function TrainingVideosPage({ canManage }: { canManage: boolean }) {
   const [rows, setRows] = useState<TrainingVideo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -158,6 +173,10 @@ export function TrainingVideosPage({ canManage }: { canManage: boolean }) {
   };
 
   const activeModules = Array.from(new Set(rows.map(r => r.module))).filter(Boolean);
+  const openItem = (row: TrainingVideo) => {
+    if (row.type === 'manual') window.open(row.url, '_blank', 'noopener,noreferrer');
+    else setWatch(row);
+  };
 
   return (
     <section className="training-library relative isolate min-w-0 space-y-6 rounded-3xl bg-gradient-to-br from-[#f8f8fd] via-[#f1efff] to-[#f7f8ff] p-3 sm:space-y-7 sm:p-6 lg:p-7">
@@ -376,11 +395,11 @@ export function TrainingVideosPage({ canManage }: { canManage: boolean }) {
                   {/* Thumbnail Banner */}
                   <button
                     type="button"
-                    onClick={() => setWatch(row)}
-                    aria-label={'Watch ' + displayTitle}
+                    onClick={() => openItem(row)}
+                    aria-label={(row.type === 'manual' ? 'Open ' : 'Watch ') + displayTitle}
                     className="relative flex aspect-video w-full cursor-pointer items-center justify-center overflow-hidden bg-slate-950 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-violet-400"
                   >
-                    <VideoThumbnail url={row.url} />
+                    {row.type === 'manual' ? <ManualCover /> : <VideoThumbnail url={row.url} />}
 
                     {/* Top-left module chip floating over thumbnail */}
                     <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/65 px-3 py-1 text-[10px] font-semibold tracking-wide text-white backdrop-blur-md shadow-sm">
@@ -445,16 +464,16 @@ export function TrainingVideosPage({ canManage }: { canManage: boolean }) {
                     <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                       <button
                         type="button"
-                        onClick={() => setWatch(row)}
+                        onClick={() => openItem(row)}
                         className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-600 transition-colors hover:text-violet-800"
                       >
-                        <span>Watch Lesson</span>
+                        <span>{row.type === 'manual' ? 'Open Manual' : 'Watch Lesson'}</span>
                         <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                       </button>
 
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
                         <Sparkles className="h-3 w-3 text-amber-500" />
-                        Video Guide
+                        {row.type === 'manual' ? 'PDF Manual' : 'Video Guide'}
                       </span>
                     </div>
                   </div>
@@ -604,17 +623,48 @@ function TrainingForm({
   const [title, setTitle] = useState(initial.title || '');
   const [description, setDescription] = useState(initial.description || '');
   const [url, setUrl] = useState(initial.url || '');
+  const [kind, setKind] = useState<'video' | 'manual'>(initial.type === 'manual' ? 'manual' : 'video');
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const suggestions = useId();
   const formId = useId();
   const id = youtubeVideoId(url);
+  const isManual = kind === 'manual';
+
+  const changeKind = (next: 'video' | 'manual') => {
+    setKind(next);
+    setError('');
+    setUrl(next === initial.type ? initial.url || '' : '');
+  };
+
+  const uploadManual = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== 'application/pdf' || file.size > 10 * 1024 * 1024) {
+      setError('Choose a PDF file up to 10 MB.');
+      return;
+    }
+    if (!cloudinaryConfigured()) {
+      setError('File uploads are unavailable. Ask your administrator to configure Cloudinary.');
+      return;
+    }
+    setUploading(true);
+    setError('');
+    try {
+      const result = await uploadToCloudinary(file, { folder: 'criticare/training-manuals' });
+      setUrl(result.url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Upload failed. Try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    if (!module.trim() || !id) {
-      setError('Enter a module name and a valid YouTube video URL.');
+    if (busy || uploading) return;
+    if (!module.trim() || (!isManual && !id) || (isManual && !url)) {
+      setError(isManual ? 'Enter a module name and upload the PDF manual.' : 'Enter a module name and a valid YouTube video URL.');
       return;
     }
     setBusy(true);
@@ -622,10 +672,11 @@ function TrainingForm({
     try {
       await erpApi.saveTrainingVideo({
         ...initial,
+        type: kind,
         title: title.trim() || module.trim(),
         module: module.trim(),
         description: description.trim(),
-        url: 'https://www.youtube.com/watch?v=' + id,
+        url: isManual ? url : 'https://www.youtube.com/watch?v=' + id,
       });
       onSaved();
     } catch (e) {
@@ -649,7 +700,7 @@ function TrainingForm({
           <button
             type="submit"
             form={formId}
-            disabled={busy}
+            disabled={busy || uploading}
             className={button + ' border-violet-700 bg-violet-700 text-white hover:bg-violet-800'}
           >
             {busy ? 'Saving...' : 'Save Video'}
@@ -692,21 +743,65 @@ function TrainingForm({
             </label>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-800">
-              YouTube Video URL *
-              <input
-                required
-                type="url"
-                maxLength={2000}
-                value={url}
-                onChange={e => setUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                className={moduleField}
-              />
-            </label>
-            <p className="mt-1 text-[11px] text-slate-600">Supports standard YouTube links, Shorts, and Share URLs.</p>
+          <div role="group" aria-label="Training item type" className="grid grid-cols-2 gap-2">
+            {([['video', 'YouTube video', Video], ['manual', 'User manual (PDF)', FileText]] as const).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={kind === value}
+                onClick={() => changeKind(value)}
+                className={
+                  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ' +
+                  (kind === value ? 'border-violet-700 bg-violet-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')
+                }
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
           </div>
+
+          {isManual ? (
+            <div>
+              <p className="block text-xs font-semibold text-slate-800">PDF user manual *</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <label className={button + ' cursor-pointer border-violet-300 bg-violet-50 text-violet-800 hover:bg-violet-100'}>
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  {uploading ? 'Uploading...' : url ? 'Replace PDF' : 'Upload PDF'}
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    className="sr-only"
+                    disabled={uploading || busy}
+                    onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; uploadManual(file); }}
+                  />
+                </label>
+                {url && (
+                  <>
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-800 underline">View PDF</a>
+                    <button type="button" aria-label="Remove PDF" onClick={() => setUrl('')} className="rounded-lg p-2 text-red-700 hover:bg-red-50"><X className="h-4 w-4" /></button>
+                  </>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-600">PDF only, up to 10 MB.</p>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-slate-800">
+                YouTube Video URL *
+                <input
+                  required
+                  type="url"
+                  maxLength={2000}
+                  value={url}
+                  onChange={e => setUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  className={moduleField}
+                />
+              </label>
+              <p className="mt-1 text-[11px] text-slate-600">Supports standard YouTube links, Shorts, and Share URLs.</p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-800">
@@ -723,7 +818,7 @@ function TrainingForm({
           </div>
 
           {/* Live Preview Card */}
-          {id && (
+          {!isManual && id && (
             <div className="mt-2 space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Card Preview</p>
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">

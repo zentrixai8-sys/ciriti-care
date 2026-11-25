@@ -1,5 +1,5 @@
 import { reportExpiredSession } from '../../utils/erpSession';
-import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput } from './amcTypes';
+import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput, AmcCreateInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
 import type { ReportKind, ReportData, ReportChoices } from './reportTypes';
@@ -7,7 +7,7 @@ export type { StoreItem, StockMovement } from './storeTypes';
 export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
 export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
 export interface VisitGpsResponse { ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number; page: number; limit: number; summary: GpsDistanceSummary; employeeDistances: GpsEmployeeDistance[] }
-export interface TrainingVideo { _id?: string; title: string; module: string; description: string; url: string; }
+export interface TrainingVideo { _id?: string; type?: 'video' | 'manual'; title: string; module: string; description: string; url: string; }
 export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; }
 export interface CareerJob { applicationCount?: number; _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
@@ -510,6 +510,7 @@ export const erpApi = {
   amcRecords: (params: Record<string, string>) => getJson<AmcList>('/amc-management?' + new URLSearchParams(params)),
   amcHistory: (id: string, page: number) => getJson<AmcHistory>(`/amc-management/${id}/history?page=${page}`),
   saveAmcActivity: (id: string, data: AmcActivityInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/activity`, data),
+  createAmc: (data: AmcCreateInput) => postJson<{ ok: boolean; id: string }>('/amc-management', data),
   renewAmc: (id: string, data: AmcRenewalInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/renew`, data),
   trainingVideos: () => getJson<{ ok: boolean; rows: TrainingVideo[] }>('/training-videos'),
   saveTrainingVideo: (data: TrainingVideo) => data._id ? patchJson('/training-videos/' + data._id, data) : postJson('/training-videos', data),
@@ -537,6 +538,7 @@ export const erpApi = {
   callCustomers: (kind: CallKind, q: string) => getJson<{ ok: boolean; rows: CallCustomerOption[] }>(`/${kind}-calls/customers?${new URLSearchParams({ q })}`),
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
+  decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
   careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[]; stats: CareerStats }>('/career-jobs'),
   careerApplications: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CareerApplication[]; total: number; page: number; limit: number }>(`/career-jobs/applications?${new URLSearchParams(params)}`),
   reviewCareerApplication: (id: string, status: string, reviewNote: string) => patchJson<{ ok: boolean }>(`/career-jobs/applications/${id}`, { status, reviewNote }),
@@ -546,7 +548,7 @@ export const erpApi = {
   managedUsers: (q: string, page: number) => getJson<{ ok: boolean; rows: ManagedUser[]; total: number }>('/user-management?' + new URLSearchParams({ q, page: String(page) })),
   saveManagedUser: (user: ManagedUser) => user._id ? patchJson<{ ok: boolean }>('/user-management/' + user.source + '/' + user._id, user) : postJson<{ ok: boolean }>('/user-management', user),
   dismissNotifications: (ids: string[]) => postJson<{ ok: boolean }>('/notification-summary/dismiss', { ids }),
-  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
   myDashboard: () => getJson<{ ok: boolean; personal: boolean; counts: Record<string, number>; recentTasks: Task[] }>('/dashboard'),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
@@ -722,6 +724,13 @@ export const erpApi = {
     if (employeeId) qs.set('employeeId', employeeId);
     return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits?${qs}`);
   },
+  visitLeads: (type: 'interested' | 'lost', employeeId?: string) => {
+    const qs = new URLSearchParams({ type });
+    if (employeeId) qs.set('employeeId', employeeId);
+    return getJson<{ ok: boolean; rows: Record<string, unknown>[] }>(`/visits/leads?${qs}`);
+  },
+  markLead: (id: string, action: 'lost' | 'reopen', reason?: string) =>
+    patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/lead`, { action, reason }),
   myAttendanceToday: async (token?: string) => {
     if (!token) throw new Error('Please log out and log in again to load attendance.');
     const res = await authenticatedFetch(`${API_URL}/api/erp/attendance/today`, {
@@ -757,7 +766,7 @@ export const erpApi = {
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/arrive`, data),
   completeVisit: (id: string) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/visits/${id}/complete`, {}),
-  saveVisitCheckout: (data: { visitId?: string; personName: string; contactNumber: string; purpose: string; discussionPoint?: string; nextMeetingDate?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
+  saveVisitCheckout: (data: { visitId?: string; personName: string; contactNumber: string; purpose: string; interested?: string; discussionPoint?: string; nextMeetingDate?: string; latitude?: number | ''; longitude?: number | ''; address?: string }) =>
     postJson<{ ok: boolean; _id?: string }>('/visits/checkout', data),
   followUps: (date?: string, employeeId?: string) => {
     const qs = new URLSearchParams();
@@ -998,10 +1007,10 @@ export interface ClientVisitHistoryRow {
   _id: string; customerName?: string; doctorName?: string; salesPersonName?: string; employeeName?: string;
   historyDate?: string; date?: string; createdAt?: string; status?: string;
   departDateTime?: string; arriveDateTime?: string; outDateTime?: string; stayDuration?: string;
-  personName?: string; contactNumber?: string; purpose?: string; discussionPoint?: string; nextMeetingDate?: string; remark?: string; address?: string; city?: string;
+  personName?: string; contactNumber?: string; purpose?: string; interested?: string; discussionPoint?: string; nextMeetingDate?: string; remark?: string; address?: string; city?: string;
 }
 
 export interface CareerStats { totalJobs: number; published: number; applications: number; shortlisted: number; general: number }
 export interface CareerApplication { _id: string; jobId?: string; jobTitle: string; name: string; email: string; phone: string; city: string; experience: string; message?: string; resumeUrl?: string; resumeName?: string; status: string; reviewNote?: string; createdAt?: string }
 
-export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean }
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string }

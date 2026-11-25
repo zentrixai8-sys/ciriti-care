@@ -3,14 +3,27 @@ import { youtubeVideoId } from '../youtube.js';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
 export const TRAINING_MODULES = ['Dashboard','Attendance','My Leaves','One-Time Tasks','Customers','Customer Equipment','Website Enquiries','Quotations','Sales Orders','Targets','Billing','Payment Follow-up','Visit Plans','GPS Tracking','Expenses','Service Calls','Workshop Calls','Catalog','Parts','Store Management','Human Resources','Career Jobs','Settings'];
+// User manuals are PDFs uploaded to Cloudinary; only https links on res.cloudinary.com are accepted.
+function validateManualUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw Error('Upload the user manual PDF first.'); }
+  if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.username || url.password) throw Error('Upload the user manual PDF first.');
+  return url.toString();
+}
 export function validateTraining(body = {}) {
+  const type = body.type === 'manual' ? 'manual' : 'video';
   const data = Object.fromEntries(['title','module','description','url'].map(key => [key, String(body[key] || '').trim()]));
   if (!data.module || data.module.length > 100 || data.title.length > 180 || data.description.length > 3000) throw Error('Enter a module name (up to 100 characters).');
+  if (type === 'manual') {
+    data.url = validateManualUrl(data.url);
+    data.title ||= data.module;
+    return { ...data, type };
+  }
   const videoId = youtubeVideoId(data.url);
   if (!videoId) throw Error('Enter a valid HTTPS YouTube video URL.');
   data.title ||= data.module;
   data.url = 'https://www.youtube.com/watch?v=' + videoId;
-  return data;
+  return { ...data, type };
 }
 const router = Router();
 router.get('/', async (req,res) => {

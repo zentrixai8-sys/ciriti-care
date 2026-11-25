@@ -214,9 +214,9 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       <AnimatePresence>
         {assignOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => !saving && setAssignOpen(false)}>
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => !saving && setAssignOpen(false)}>
             <motion.div initial={{ y: 30, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}
-              onClick={(e) => e.stopPropagation()} className="erp-form-theme max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white p-6 shadow-2xl sm:rounded-[1.75rem]">
+              onClick={(e) => e.stopPropagation()} className="erp-form-theme max-h-[88vh] w-full max-w-md overflow-y-auto rounded-[1.75rem] bg-white p-6 shadow-2xl">
               <div className="erp-form-header flex items-center justify-between"><h3 className="text-lg font-semibold text-[#1f1f1f]">Assign task</h3><button onClick={() => !saving && setAssignOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
 
               <label className={`${lbl} mt-5`}>Assign to</label>

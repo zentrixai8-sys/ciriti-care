@@ -41,6 +41,38 @@ export function OverviewTargets({ userId, onOpen }: { userId?: string; onOpen: (
       <p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-700 sm:mt-1 sm:text-xs">{label}</p>
       <p className="mt-1 break-words text-[9px] font-medium leading-3 text-slate-600 sm:text-[10px]">{!rows && !error ? <SkeletonBlock className="h-2 w-24 max-w-full" /> : detail}</p>
     </button>)}
+    {selected && <PlanVsActualBar target={selected.target} actual={selected.actual} format={format} onOpen={onOpen} />}
     {error && <p role="alert" className="col-span-2 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}<button type="button" onClick={() => setRetry(v => v + 1)} className="ml-2 min-h-9 font-semibold underline">Retry</button></p>}
   </>;
+}
+
+// Compact plan-vs-actual bar chart shown under the Target / Actual cards.
+function PlanVsActualBar({ target, actual, format, onOpen }: { target: number; actual: number; format: (value: number) => string; onOpen: () => void }) {
+  const max = Math.max(1, target, actual);
+  const pct = target > 0 ? Math.round((actual / target) * 100) : 0;
+  const bars = [{ label: 'Plan', value: target, colour: '#d97706' }, { label: 'Actual', value: actual, colour: pct >= 100 ? '#059669' : pct >= 60 ? '#0d9488' : '#dc2626' }];
+  const W = 160, H = 96, base = 70, top = 14;
+  return (
+    <button type="button" onClick={onOpen} aria-label="Open my target comparison" className="col-span-2 min-w-0 rounded-2xl border border-slate-300 bg-white p-3 text-left shadow-sm transition-colors hover:border-teal-600 hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:rounded-3xl">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-800">Plan vs Actual</span>
+        <span className={'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (pct >= 100 ? 'bg-emerald-100 text-emerald-800' : pct >= 60 ? 'bg-teal-100 text-teal-800' : 'bg-rose-100 text-rose-800')}>{pct}%</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full overflow-visible" role="img" aria-label={`Plan ${format(target)}, actual ${format(actual)}`}>
+        {bars.map((b, i) => {
+          const h = (b.value / max) * (base - top);
+          const x = i === 0 ? W * 0.18 : W * 0.56;
+          const bw = W * 0.26;
+          const y = base - h;
+          return (
+            <g key={b.label}>
+              <rect x={x} y={y} width={bw} height={Math.max(2, h)} rx={3} fill={b.colour} />
+              <text x={x + bw / 2} y={y - 3} textAnchor="middle" className="fill-slate-700 text-[8px] font-bold">{format(b.value)}</text>
+              <text x={x + bw / 2} y={base + 11} textAnchor="middle" className="fill-slate-600 text-[9px] font-semibold">{b.label}</text>
+            </g>
+          );
+        })}
+        <line x1={8} y1={base} x2={W - 8} y2={base} stroke="#94a3b8" strokeWidth={1} />
+      </svg>
+    </button>);
 }

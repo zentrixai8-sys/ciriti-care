@@ -1,6 +1,9 @@
 import { SalesOrderCard } from './SalesOrderCard';
+import { SalesOrderTable } from './SalesOrderTable';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  LayoutGrid,
+  Rows3,
   Truck,
   Plus,
   Search,
@@ -50,6 +53,13 @@ export function SalesOrdersPage({
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<PipelineTab>('all');
+  const [view, setView] = useState<'cards' | 'table'>(() => {
+    try { return localStorage.getItem('so-view') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; }
+  });
+  const changeView = (next: 'cards' | 'table') => {
+    setView(next);
+    try { localStorage.setItem('so-view', next); } catch { /* storage unavailable: keep in-memory choice */ }
+  };
 
   // Active workflow modals
   const [detailOrder, setDetailOrder] = useState<SalesOrderRow | null>(null);
@@ -330,14 +340,39 @@ export function SalesOrdersPage({
           )}
         </div>
       ) : (
-        <div aria-label="Sales orders" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {filtered.map(row => <SalesOrderCard
-            key={String(row._id)} row={row}
-            salesperson={salesPersonCol?.render?.(row.salesPersonId, row)}
-            canApprove={isApprover} needsDelivery={isNeedsDelivery(row)} needsInstallation={isNeedsInstallation(row)}
-            onDetails={() => setDetailOrder(row)} onApprove={() => setApproveOrder(row)}
-            onDelivery={() => setDeliverOrder(row)} onInstallation={() => setInstallOrder(row)}
-          />)}
+        <div className="min-w-0 space-y-3">
+          <div className="flex justify-end">
+            <div role="group" aria-label="Sales order view" className="inline-flex gap-1 rounded-xl border border-slate-300 bg-white p-1 shadow-xs">
+              {([['cards', 'Cards', LayoutGrid], ['table', 'Table', Rows3]] as const).map(([value, label, Icon]) => (
+                <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold ${view === value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+                  <Icon className="h-3.5 w-3.5" />{label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {view === 'table' ? (
+            <SalesOrderTable
+              rows={filtered}
+              salespersonCell={salesPersonCol?.render ? (row) => salesPersonCol.render?.(row.salesPersonId, row) : undefined}
+              canApprove={isApprover}
+              isNeedsDelivery={isNeedsDelivery}
+              isNeedsInstallation={isNeedsInstallation}
+              onDetails={setDetailOrder}
+              onApprove={setApproveOrder}
+              onDelivery={setDeliverOrder}
+              onInstallation={setInstallOrder}
+            />
+          ) : (
+            <div aria-label="Sales orders" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {filtered.map(row => <SalesOrderCard
+                key={String(row._id)} row={row}
+                salesperson={salesPersonCol?.render?.(row.salesPersonId, row)}
+                canApprove={isApprover} needsDelivery={isNeedsDelivery(row)} needsInstallation={isNeedsInstallation(row)}
+                onDetails={() => setDetailOrder(row)} onApprove={() => setApproveOrder(row)}
+                onDelivery={() => setDeliverOrder(row)} onInstallation={() => setInstallOrder(row)}
+              />)}
+            </div>
+          )}
         </div>
       )}
 

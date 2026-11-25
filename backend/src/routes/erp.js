@@ -124,7 +124,7 @@ router.get('/notification-summary', async (req, res) => {
     const on = (k) => notif[k] !== false;
     const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
     leaveMatch.deletedAt = { $exists: false };
-    const [leaves, visits, enquiries, tasks, leaveDecisions, expenses] = await Promise.all([
+    const [leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests] = await Promise.all([
       on('leave') ? db.collection(COL.leaves).aggregate([
         { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
@@ -135,9 +135,11 @@ router.get('/notification-summary', async (req, res) => {
       (employeeId && on('oneTimeTask')) ? db.collection(COL.tasks).find({ assignedToId: new ObjectId(String(employeeId)), status: 'pending' }, { projection: { doctorName: 1, hospital: 1, purpose: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
       employeeId ? db.collection(COL.notifications).find({ recipientId: String(employeeId), entity: 'leave-result' }, { projection: { title: 1, body: 1, decision: 1, action: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
       db.collection(COL.expenses).find(employeeId ? { employeeId: { $in: [new ObjectId(String(employeeId)), String(employeeId)] }, grandTotal: { $gt: 0 }, status: { $in: ['Approved', 'Rejected', 'Paid'] } } : { grandTotal: { $gt: 0 }, status: 'Pending' }, { projection: { employeeId: 1, grandTotal: 1, date: 1, status: 1, updatedAt: 1, createdAt: 1, reviewNote: 1 } }).sort({ updatedAt: -1 }).limit(20).toArray(),
+      employeeId ? db.collection(COL.notifications).find({ recipientId: String(employeeId), entity: 'service-result' }, { projection: { title: 1, body: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
+      employeeId ? [] : db.collection(process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls').find({ assignmentStatus: 'requested' }, { projection: { customerName: 1, equipmentName: 1, requestedAssigneeName: 1, requestedAt: 1, createdAt: 1 } }).sort({ requestedAt: -1 }).limit(30).toArray(),
     ]);
     const state = await db.collection('notificationstates').findOne({ _id: req.accountUserId });
-    res.json({ ok: true, leaves, visits, enquiries, tasks, leaveDecisions, expenses, dismissedIds: state?.dismissedIds || [] });
+    res.json({ ok: true, leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests, dismissedIds: state?.dismissedIds || [] });
   } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
 });
 
@@ -1915,6 +1917,53 @@ router.get('/visits', async (req, res) => {
   }
 });
 
+// Interested leads and lost leads. A lead is a checked-out visit the sales person marked "interested".
+router.get('/visits/leads', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.visits))) return res.json({ ok: true, rows: [] });
+    const type = req.query.type === 'lost' ? 'lost' : 'interested';
+    const scope = isEmployee(req.accountRole) ? { employeeId: { $in: [new ObjectId(req.accountUserId), String(req.accountUserId)] } } : {};
+    const emp = req.query.employeeId && ObjectId.isValid(String(req.query.employeeId)) ? { employeeId: new ObjectId(String(req.query.employeeId)) } : {};
+    const base = { customerName: { $exists: true, $nin: ['', null] }, ...scope, ...emp };
+    const filter = type === 'lost'
+      ? { ...base, leadStatus: 'lost' }
+      : { ...base, interested: 'yes', leadStatus: { $nin: ['lost', 'won'] } };
+    const sort = type === 'lost' ? { lostAt: -1, updatedAt: -1 } : { nextMeetingDate: 1, updatedAt: -1 };
+    const rows = await db.collection(COL.visits).find(filter).sort(sort).limit(500).toArray();
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[erp visits leads] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load leads' });
+  }
+});
+
+// Move a lead to Lost (with a reason) or reopen it back to the interested pipeline.
+router.patch('/visits/:id/lead', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
+  const action = String(req.body?.action || '').trim();
+  if (!['lost', 'reopen'].includes(action)) return res.status(400).json({ ok: false, error: 'Invalid lead action' });
+  const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  if (action === 'lost' && !reason) return res.status(400).json({ ok: false, error: 'A reason is required to mark the lead lost.' });
+  try {
+    const db = await getDb();
+    const _id = new ObjectId(id);
+    const now = new Date();
+    const scope = isEmployee(req.accountRole) ? { employeeId: { $in: [new ObjectId(req.accountUserId), String(req.accountUserId)] } } : {};
+    const set = action === 'lost'
+      ? { leadStatus: 'lost', lostReason: reason, lostAt: now, updatedAt: now }
+      : { leadStatus: 'open', lostReason: '', lostAt: null, updatedAt: now };
+    const result = await db.collection(COL.visits).updateOne({ _id, ...scope }, { $set: set });
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Lead not found' });
+    const row = await db.collection(COL.visits).findOne({ _id });
+    res.json({ ok: true, row: clean(row) });
+  } catch (err) {
+    console.error('[erp visits lead] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update lead' });
+  }
+});
+
 // Mark visit as completed
 router.patch('/visits/:id/complete', async (req, res) => {
   const { id } = req.params;
@@ -1950,6 +1999,7 @@ router.post('/visits/checkout', async (req, res) => {
   const contactNumber = String(b.contactNumber || '').trim();
   const purpose = String(b.purpose || '').trim();
   const discussionPoint = String(b.discussionPoint || '').trim();
+  const interested = ['yes', 'no', ''].includes(String(b.interested || '').trim().toLowerCase()) ? String(b.interested || '').trim().toLowerCase() : '';
   let nextDate;
   try { nextDate = meetingDate(b.nextMeetingDate); }
   catch (error) { return res.status(400).json({ ok: false, error: error.message }); }
@@ -1974,6 +2024,7 @@ router.post('/visits/checkout', async (req, res) => {
       contactNumber,
       purpose,
       discussionPoint,
+      interested,
       ...(nextDate ? { nextMeetingDate: b.nextMeetingDate } : {}),
       outDateTime: now,
       outLatitude: latitude,

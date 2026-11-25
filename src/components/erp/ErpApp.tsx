@@ -49,7 +49,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -105,7 +105,7 @@ const ADMIN_NAV: NavSection[] = [
   },
   {
     title: 'Support',
-    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }],
+    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }],
   },
   {
     title: 'Inventory',
@@ -175,6 +175,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   targets: 'Sales Targets',
   notices: 'Notifications',
   'service-calls': 'Service Calls',
+  'workshop-calls': 'Workshop Calls',
   settings: 'Settings',
   profile: 'My Profile',
 };
@@ -646,6 +647,10 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
           out.push({ id: decision._id, page: 'leaves', at: tsOf(decision.createdAt), title: decision.title, sub: decision.body,
             tone: decision.decision === 'approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600', icon: CalendarRange });
         }
+        for (const sr of feed.serviceResults || []) {
+          out.push({ id: `svc-${sr._id}`, page: 'service-calls', at: tsOf(sr.createdAt), title: sr.title, sub: sr.body,
+            tone: /approved|assigned/i.test(sr.title) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600', icon: Bell });
+        }
         for (const task of feed.tasks || []) {
           out.push({
             id: `task-${task._id}`, page: 'tasks', at: tsOf(task.createdAt),
@@ -665,6 +670,11 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
           });
         }
       } else {
+        for (const sr of feed.serviceRequests || []) {
+          out.push({ id: `svcreq-${sr._id}`, page: 'service-calls', at: tsOf(sr.requestedAt || sr.createdAt),
+            title: `Service self-assign · ${sr.requestedAssigneeName || 'Employee'}`, sub: [sr.customerName, sr.equipmentName].filter(Boolean).join(' · ') || 'Needs your approval',
+            tone: 'bg-violet-50 text-violet-600', icon: Bell });
+        }
         const lv = { rows: feed.leaves }, vs = { rows: feed.visits }, en = { rows: feed.enquiries };
         for (const l of lv?.rows || []) {
           if (String(l.status || 'pending').toLowerCase() !== 'pending') continue;
@@ -1096,6 +1106,7 @@ const DASHBOARD_DONUTS: DonutTile[] = [
   { label: 'Sale Order',     icon: FileText, page: 'so', dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
   { label: 'Delivery', page: 'so', icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
   { label: 'Service Calls', page: 'service-calls', dataKey: 'serviceCalls', icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
+  { label: 'Workshop Calls', page: 'workshop-calls', dataKey: 'workshopCalls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
   { label: 'Amc Status', page: 'amc', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
   { label: 'Bill To Make',   icon: Receipt, page: 'billing', dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
 ];
@@ -1609,6 +1620,7 @@ const SalesPersonCell: React.FC<{ row: Record<string, unknown> }> = ({ row }) =>
       <SearchableSelect value={val} onChange={onChange} disabled={saving}
         className={`max-w-[150px] rounded-lg border px-2 py-1 text-xs outline-none focus:border-[#2b2b2b] ${val ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-400'}`}>
         <option value="">Unassigned</option>
+        {val && !employees.some((e) => e._id === val) && <option value={val}>{String(row.salesPersonName || row.createdByName || 'Assigned salesperson')}</option>}
         {employees.map((e) => <option key={e._id} value={e._id}>{e.name}</option>)}
       </SearchableSelect>
       {saving && <Loader2 className="h-3 w-3 animate-spin text-slate-400" />}
@@ -2065,6 +2077,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'master' && ['admin', 'superadmin'].includes(profile.role) && <ProductMasterPage />}
                 {page === 'service-calls' && <CallsPage kind="service" user={profile} />}
+                {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
@@ -2129,7 +2142,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
         {mobilePrimary.map((key, index) => {
           const navItem = key === 'mark-attendance'
             ? { key, label: 'Mark', icon: CalendarCheck }
-            : nav.find((n) => n.key === key);
+            : nav.find((n) => n.key === key) ?? (key === 'attendance' ? { key, label: 'Attendance', icon: CalendarCheck } : key === 'profile' ? { key, label: 'My Profile', icon: CircleUser } : undefined);
           if (!navItem) return null;
           const Icon = navItem.icon;
           const active = page === key;

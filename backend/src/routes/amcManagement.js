@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../db.js';
+import { calculateAmcPeriod, isValidIsoDate } from '../salesOrders.js';
 import { amcDay, amcStatus, amcToday, saveAmcAction, validateAmcAction } from '../amcManagement.js';
 
 const router = Router();
@@ -62,6 +63,32 @@ router.get('/', async (req, res) => {
       rows: (data?.rows || []).map(row => ({ ...row, startDate: amcDay(row.startDate), endDate: amcDay(row.endDate), status: amcStatus(row.endDate, today) })),
     });
   } catch { res.status(500).json({ ok: false, error: 'Could not load AMC records. Please try again.' }); }
+});
+
+router.post('/', async (req, res) => {
+  const body = req.body || {};
+  const field = key => String(body[key] ?? '').trim();
+  const record = Object.fromEntries(['hospitalName', 'contactPerson', 'contactNumber', 'equipmentName', 'brand', 'serialNumber'].map(key => [key, field(key)]));
+  if (Object.values(record).some(value => value.length > 250)) return res.status(400).json({ ok: false, error: 'Fields must be 250 characters or fewer.' });
+  if (!record.hospitalName || !record.equipmentName || !record.serialNumber) return res.status(400).json({ ok: false, error: 'Customer, equipment and serial number are required.' });
+  const digits = record.contactNumber.replace(/\D/g, '');
+  if (record.contactNumber && (!/^\+?[\d ()-]{7,40}$/.test(record.contactNumber) || digits.length < 7 || digits.length > 15)) return res.status(400).json({ ok: false, error: 'Enter a valid contact number.' });
+  let period;
+  try {
+    if (!isValidIsoDate(body.startDate) || body.startDate < '1900-01-01' || body.startDate > '9994-12-31') throw new Error('Enter a valid AMC start date.');
+    period = calculateAmcPeriod(body.startDate, Number(body.years));
+  } catch (error) { return res.status(400).json({ ok: false, error: error.message || 'Enter valid AMC dates.' }); }
+  try {
+    const now = new Date();
+    const { contactNumber, equipmentName, brand, ...rest } = record;
+    const result = await (await getDb()).collection(collection).insertOne({
+      ...rest, equipment: equipmentName, make: brand, contractType: 'AMC',
+      ...(contactNumber ? { amcContactNumber: contactNumber } : {}),
+      startDate: new Date(period.startDate), endDate: new Date(period.endDate), amcYears: period.years,
+      amcRevision: 0, amcEvents: [], createdAt: now, updatedAt: now,
+    });
+    res.status(201).json({ ok: true, id: result.insertedId });
+  } catch { res.status(500).json({ ok: false, error: 'Could not save AMC record. Please try again.' }); }
 });
 
 router.get('/:id/history', async (req, res) => {

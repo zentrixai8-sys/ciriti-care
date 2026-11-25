@@ -117,7 +117,7 @@ test('AMC management follows page permissions and is unavailable to clients or u
 
 test('AMC API returns dates and counts, rejects malformed writes and paginates history', async () => {
   const handlers = {};
-  const router = Object.fromEntries(['get', 'patch'].map(method => [method, (path, handler) => { handlers[method + path] = handler; }]));
+  const router = Object.fromEntries(['get', 'post', 'patch'].map(method => [method, (path, handler) => { handlers[method + path] = handler; }]));
   let writes = 0; let lastPipeline;
   const coll = {
     aggregate(pipeline) { lastPipeline = pipeline; return { async toArray() {

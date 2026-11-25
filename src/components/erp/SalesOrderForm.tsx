@@ -2,7 +2,7 @@ import { lockScroll } from '../../utils/smoothScroll';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X, Trash2, Loader2, Truck, Check, Banknote, Landmark, Clock } from 'lucide-react';
-import { erpApi, fmtMoney, type ProductOption } from './erpApi';
+import { erpApi, fmtMoney, type ProductOption, type CustomerOption } from './erpApi';
 import { OrderProductPicker } from './OrderProductPicker';
 
 type Item = { key: string; productId: string; productName: string; quantity: string; unitPrice: string; gstRate: string };
@@ -13,6 +13,8 @@ const field = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-400 bg-whi
 export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [customer, setCustomer] = useState({ name: '', phone: '', city: '', address: '' });
+  const [suggestions, setSuggestions] = useState<CustomerOption[]>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [items, setItems] = useState<Item[]>(() => [newItem()]);
   const [paymentMethod, setPaymentMethod] = useState('credit');
   const [saving, setSaving] = useState(false);
@@ -36,7 +38,16 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
     document.addEventListener('keydown', keydown);
     return () => { releaseScroll(); document.removeEventListener('keydown', keydown); previous?.focus(); };
   }, []);
-  const subtotalOf = (item: Item) => round((Number(item.quantity) || 0) * round(Number(item.unitPrice) || 0));
+  useEffect(() => {
+    const q = customer.name.trim();
+    if (!suggestOpen || q.length < 2) { setSuggestions([]); return; }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      erpApi.searchCustomers(q).then((result) => { if (active) setSuggestions((result.rows || []).slice(0, 8)); }).catch(() => { if (active) setSuggestions([]); });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [customer.name, suggestOpen]);
+  const subtotalOf =(item: Item) => round((Number(item.quantity) || 0) * round(Number(item.unitPrice) || 0));
   const subtotal = round(items.reduce((sum, item) => sum + subtotalOf(item), 0));
   const tax = round(items.reduce((sum, item) => sum + round(subtotalOf(item) * (Number(item.gstRate) || 0) / 100), 0));
   const total = round(subtotal + tax);
@@ -62,7 +73,9 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <fieldset disabled={saving} className="min-w-0 space-y-4 p-4 sm:p-5">
           <section className="space-y-2.5" aria-labelledby="so-customer-label"><h3 id="so-customer-label" className="text-xs font-semibold text-slate-700">Customer details</h3><div className="grid grid-cols-2 gap-2.5">
-            <label className="col-span-2 space-y-1 text-[11px] font-semibold text-slate-700">Customer name<input required maxLength={160} autoComplete="organization" placeholder="Hospital or customer name" value={customer.name} onChange={(event) => setCustomer({ ...customer, name: event.target.value })} className={field} /></label>
+            <div className="relative col-span-2"><label className="block space-y-1 text-[11px] font-semibold text-slate-700">Customer name<input required maxLength={160} autoComplete="off" placeholder="Hospital or customer name" value={customer.name} onChange={(event) => { setCustomer({ ...customer, name: event.target.value }); setSuggestOpen(true); }} onFocus={() => setSuggestOpen(true)} onBlur={() => setSuggestOpen(false)} className={field} /></label>
+              {suggestOpen && suggestions.length > 0 && <ul role="listbox" aria-label="Matching customers" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-300 bg-white py-1 shadow-lg">{suggestions.map((option) => <li key={option._id} role="option" aria-selected={false}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { setCustomer((value) => ({ ...value, name: option.name, phone: option.mobile || value.phone, city: option.city || value.city })); setSuggestOpen(false); setSuggestions([]); }} className="flex w-full flex-col px-3 py-2 text-left text-sm hover:bg-amber-50"><span className="font-semibold text-slate-900">{option.name}</span>{(option.city || option.mobile) && <span className="text-[11px] text-slate-600">{[option.city, option.mobile].filter(Boolean).join(' · ')}</span>}</button></li>)}</ul>}
+            </div>
             <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-700">Phone<input required type="tel" maxLength={20} inputMode="tel" placeholder="Phone number" value={customer.phone} onChange={(event) => setCustomer({ ...customer, phone: event.target.value })} className={field} /></label>
             <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-700">City<input maxLength={160} placeholder="City" value={customer.city} onChange={(event) => setCustomer({ ...customer, city: event.target.value })} className={field} /></label>
             <label className="col-span-2 space-y-1 text-[11px] font-semibold text-slate-700">Address <span className="font-normal text-slate-600">(optional)</span><input maxLength={1000} placeholder="Street, area or delivery location" value={customer.address} onChange={(event) => setCustomer({ ...customer, address: event.target.value })} className={field} /></label>

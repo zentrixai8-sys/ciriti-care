@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Clock3, History, Loader2, Phone, Search, ShieldCheck, ShieldX } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Clock3, History, Loader2, Phone, Plus, Search, ShieldCheck, ShieldX } from 'lucide-react';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -12,7 +12,7 @@ const todayInIndia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ko
 const dayAfter = (date: string) => new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);
 const dateLabel = (date?: string) => date ? new Date(date.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Not recorded';
 const timeLabel = (date?: string) => date ? new Date(date).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-const outcomeLabels: Record<string, string> = { contacted: 'Contacted', callback: 'Callback scheduled', no_answer: 'No answer', not_interested: 'Not interested', renewed: 'Renewed' };
+const outcomeLabels: Record<string, string> = { contacted: 'Contacted', callback: 'Callback scheduled', no_answer: 'No answer', not_interested: 'Not interested', other: 'Other', renewed: 'Renewed' };
 const button = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-amber-300 hover:bg-slate-800 disabled:opacity-50';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
@@ -35,6 +35,7 @@ export function AmcManagementPage() {
   const [success, setSuccess] = useState('');
   const [revision, setRevision] = useState(0);
   const [modal, setModal] = useState<Modal | null>(null);
+  const [creating, setCreating] = useState(false);
   const request = useRef(0);
   useEffect(() => {
     const id = ++request.current;
@@ -74,6 +75,7 @@ export function AmcManagementPage() {
     <div className="flex flex-wrap items-center gap-3">
       <div className="relative min-w-0 basis-full sm:max-w-lg sm:flex-1"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search AMC records" placeholder="Search customer, product, S/N or phone..." maxLength={250} value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} className="min-h-12 w-full rounded-xl border border-slate-400 bg-white pl-10 pr-3 text-base text-slate-950 shadow-sm outline-none placeholder:text-slate-600 focus:border-amber-600 focus:ring-2 focus:ring-amber-100 sm:text-sm" /></div>
       <div className="inline-flex max-w-full gap-1 rounded-xl border border-slate-300 bg-white p-1 shadow-sm" role="group" aria-label="AMC expiry filter">{([['expired', 'Expired'], ['near_expiry', 'Near expiry'], ['all', 'All AMC']] as const).map(([key, label]) => <button key={key} aria-pressed={tab === key} onClick={() => changeTab(key)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold sm:text-sm ${tab === key ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{label}</button>)}</div>
+      <button className={primary + ' sm:ml-auto'} onClick={() => { setSuccess(''); setCreating(true); }}><Plus className="h-4 w-4" />New AMC</button>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" checked={due} onChange={event => { setDue(event.target.checked); setPage(1); }} className="h-4 w-4 accent-slate-900" />Callbacks due only</label>
     </div>
     {success && <p role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{success}</p>}
@@ -93,9 +95,42 @@ export function AmcManagementPage() {
       </tr>)}</tbody></table></div>
       <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700"><p>Page {page} of {Math.max(1, Math.ceil(data.total / data.limit))}</p><div className="flex gap-2"><button className={button} disabled={page === 1} onClick={() => setPage(value => value - 1)} aria-label="Previous AMC page"><ChevronLeft className="h-4 w-4" />Previous</button><button className={button} disabled={page * data.limit >= data.total} onClick={() => setPage(value => value + 1)} aria-label="Next AMC page">Next<ChevronRight className="h-4 w-4" /></button></div></div>
     </>}
+    {creating && <AmcCreateDialog today={today} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); changeTab('all'); setDue(false); setQuery(''); setRevision(value => value + 1); setSuccess('New AMC entry added.'); }} />}
     {modal?.kind === 'history' && <AmcHistoryDialog row={modal.row} onClose={() => setModal(null)} />}
     {modal && modal.kind !== 'history' && <AmcEditDialog kind={modal.kind} row={modal.row} today={today} onClose={() => setModal(null)} onSaved={() => saved(modal.kind)} onReload={reload} />}
   </section>;
+}
+
+function AmcCreateDialog({ today, onClose, onSaved }: { today: string; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ hospitalName: '', contactPerson: '', contactNumber: '', equipmentName: '', brand: '', serialNumber: '' });
+  const [startDate, setStartDate] = useState(today);
+  const [years, setYears] = useState('1');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const preview = calculateAmcPreview(startDate, Number(years));
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm(value => ({ ...value, [key]: event.target.value }));
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); if (saving) return;
+    setSaving(true); setError('');
+    try { await erpApi.createAmc({ ...form, startDate, years: Number(years) }); onSaved(); }
+    catch (error) { setError(errorMessage(error)); }
+    finally { setSaving(false); }
+  };
+  return <ModuleDialog compact title="New AMC entry" busy={saving} onClose={onClose} footer={<div className="flex justify-end gap-2"><button type="button" disabled={saving} className={button} onClick={onClose}>Cancel</button><button type="submit" form="amc-create-form" className={primary} disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}Save AMC</button></div>}>
+    <form id="amc-create-form" onSubmit={submit} className="space-y-4">
+      <label className="block text-sm font-semibold text-slate-800">Customer / hospital *<input required maxLength={250} value={form.hospitalName} onChange={set('hospitalName')} className={moduleField} /></label>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="text-sm font-semibold text-slate-800">Contact person<input maxLength={250} value={form.contactPerson} onChange={set('contactPerson')} className={moduleField} /></label>
+        <label className="text-sm font-semibold text-slate-800">Contact number<input type="tel" maxLength={40} autoComplete="tel" value={form.contactNumber} onChange={set('contactNumber')} className={moduleField} /></label>
+        <label className="text-sm font-semibold text-slate-800">Product / equipment *<input required maxLength={250} value={form.equipmentName} onChange={set('equipmentName')} className={moduleField} /></label>
+        <label className="text-sm font-semibold text-slate-800">Brand / make<input maxLength={250} value={form.brand} onChange={set('brand')} className={moduleField} /></label>
+      </div>
+      <label className="block text-sm font-semibold text-slate-800">Serial number *<input required maxLength={250} value={form.serialNumber} onChange={set('serialNumber')} className={moduleField} /></label>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-800">AMC start date *<input type="date" required min="1900-01-01" max="9994-12-31" value={startDate} onChange={event => setStartDate(event.target.value)} className={moduleField} /></label><div><p className="mb-1 text-sm font-semibold text-slate-800">AMC duration *</p><CustomSelect ariaLabel="AMC duration" value={years} onChange={setYears} options={[1, 2, 3, 4, 5].map(year => ({ value: String(year), label: `${year} ${year === 1 ? 'year' : 'years'}` }))} /></div></div>
+      <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-emerald-900">Calculated end date</p><p className="mt-1 text-xl font-bold text-slate-950">{preview ? dateLabel(preview.endDate) : 'Select a start date'}</p></div>
+      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{error}</div>}
+    </form>
+  </ModuleDialog>;
 }
 
 function RecordSummary({ row }: { row: AmcRecord }) {
