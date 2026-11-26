@@ -539,6 +539,12 @@ export const erpApi = {
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
   decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
+  pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
+  pmsEngineers: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/pms/engineers?${new URLSearchParams({ q })}`),
+  savePmsTask: (data: PmsTask) => data._id ? patchJson<{ ok: boolean }>(`/pms/${data._id}`, data) : postJson<{ ok: boolean; id: string }>('/pms', data),
+  importPmsTasks: (rows: Record<string, string>[]) => postJson<{ ok: boolean; imported: number; skipped: number; errors: string[] }>('/pms/import', { rows }),
+  completePmsTask: (id: string, data: { status?: string; notes?: string; prePhotos: string[]; postPhotos: string[]; companyReportUrl?: string }) => patchJson<{ ok: boolean }>(`/pms/${id}/complete`, data),
+  deletePmsTask: (id: string) => deleteJson<{ ok: boolean }>(`/pms/${id}`),
   careerJobs: () => getJson<{ ok: boolean; rows: CareerJob[]; stats: CareerStats }>('/career-jobs'),
   careerApplications: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CareerApplication[]; total: number; page: number; limit: number }>(`/career-jobs/applications?${new URLSearchParams(params)}`),
   reviewCareerApplication: (id: string, status: string, reviewNote: string) => patchJson<{ ok: boolean }>(`/career-jobs/applications/${id}`, { status, reviewNote }),
@@ -1013,4 +1019,15 @@ export interface ClientVisitHistoryRow {
 export interface CareerStats { totalJobs: number; published: number; applications: number; shortlisted: number; general: number }
 export interface CareerApplication { _id: string; jobId?: string; jobTitle: string; name: string; email: string; phone: string; city: string; experience: string; message?: string; resumeUrl?: string; resumeName?: string; status: string; reviewNote?: string; createdAt?: string }
 
+export interface PmsTask {
+  _id?: string; customerName: string; contactPerson?: string; phone?: string; equipmentName: string; serialNumber?: string;
+  location?: string; city?: string; month?: string; startDate?: string; endDate?: string;
+  assignedToId?: string | null; assignedTo?: string; assignedAt?: string; status?: string;
+  prePhotos?: string[]; postPhotos?: string[]; companyReportUrl?: string; notes?: string;
+  completedAt?: string; completedByName?: string; createdByName?: string; createdAt?: string;
+}
+export interface PmsListResponse {
+  ok: boolean; rows: PmsTask[]; total: number; page: number; limit: number; today: string;
+  summary: { total: number; pending: number; in_progress: number; done: number; overdue: number };
+}
 export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string }

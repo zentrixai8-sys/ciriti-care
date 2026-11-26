@@ -6,6 +6,7 @@ import { MASTER_COLLECTION } from '../productMaster.js';
 import { quotationMasterSnapshots } from '../quotationMaster.js';
 import trainingVideosRoutes from './trainingVideos.js';
 import storeManagementRoutes from './storeManagement.js';
+import pmsRoutes from './pms.js';
 import reportsRoutes from './reports.js';
 import { applyLeaveStatus, recoverLeaveStatusPush } from '../leaveStatusPush.js';
 import { callRouter, callBreakdown } from './calls.js';
@@ -97,6 +98,7 @@ router.use('/amc-management', amcManagementRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/service-calls', callRouter('service'));
 router.use('/workshop-calls', callRouter('workshop'));
+router.use('/pms', pmsRoutes);
 router.use('/visits/gps', visitGpsRoutes);
 router.use('/visits', clientVisitHistoryRoutes);
 

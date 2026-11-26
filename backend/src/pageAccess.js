@@ -3,6 +3,7 @@ const resources = { training: ['training-videos'], store: ['store-management'], 
 resources.amc = ['amc-management'];
 resources.reports = ['reports'];
 resources['service-calls'] = ['service-calls'];
+resources.pms = ['pms'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {
   if (!['user', 'employee', 'sales'].includes(role)) return null;
@@ -11,6 +12,7 @@ export function employeePageAccess(role, path, method, saved) {
   if (method === 'POST' && path === '/notification-summary/dismiss') return true;
   const resource = path.split('/').filter(Boolean)[0];
   if (resource === 'service-calls' && ['GET', 'POST', 'PATCH'].includes(method)) return true;
+  if (resource === 'pms' && pages.includes('pms') && ['GET', 'PATCH'].includes(method)) return true;
   if (resource === 'expenses' && ['GET', 'POST'].includes(method)) return true;
   if (resource === 'push' || (path === '/settings/ui' && method === 'GET')) return true;
   if (Object.entries(resources).some(([page, names]) => pages.includes(page) && names.includes(resource))) return true;

@@ -1,5 +1,6 @@
 import { TrainingVideosPage } from './TrainingVideosPage';
 import { StoreManagementPage } from './StoreManagementPage';
+import { PmsPage } from './PmsPage';
 import { ReportsPage } from './ReportsPage';
 import { CallsPage } from './CallsPage';
 import { playNotificationSound } from './notificationSound';
@@ -19,7 +20,7 @@ import {
   BarChart3, Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -49,7 +50,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -105,7 +106,7 @@ const ADMIN_NAV: NavSection[] = [
   },
   {
     title: 'Support',
-    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }],
+    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }, { key: 'pms', label: 'PMS', icon: ClipboardList }],
   },
   {
     title: 'Inventory',
@@ -176,6 +177,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   notices: 'Notifications',
   'service-calls': 'Service Calls',
   'workshop-calls': 'Workshop Calls',
+  pms: 'Preventive Maintenance (PMS)',
   settings: 'Settings',
   profile: 'My Profile',
 };
@@ -184,6 +186,7 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   reports: 'Monthly travel, expenses, sales, performance and target achievement.',
   master: 'Product specifications, purchase costs and quotation sale rates.',
   amc: 'Track contract expiry, client calls, renewals and follow-ups.',
+  pms: 'Monthly preventive maintenance: import, assign, visit and close with proof.',
   dashboard: 'Overview of everything happening across Criti Care.',
   tasks: 'Assign doctor visits and track completion with remarks.',
   enquiry: 'Live enquiries submitted through the website.',
@@ -2078,6 +2081,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'master' && ['admin', 'superadmin'].includes(profile.role) && <ProductMasterPage />}
                 {page === 'service-calls' && <CallsPage kind="service" user={profile} />}
                 {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} />}
+                {page === 'pms' && <PmsPage user={profile} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}

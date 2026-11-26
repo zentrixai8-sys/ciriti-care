@@ -56,3 +56,14 @@ export async function exportSheets(fileName: string, sheets: SheetSpec[]): Promi
 
   XLSX.writeFile(wb, fileName);
 }
+
+/** Read the first sheet of an .xlsx/.csv file into row objects keyed by header. */
+export async function readSheet(file: File): Promise<Record<string, string>[]> {
+  const XLSX = await loadXlsx();
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array', cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) return [];
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false }) as Record<string, unknown>[];
+  return rows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [String(key).trim(), String(value ?? '').trim()])));
+}
