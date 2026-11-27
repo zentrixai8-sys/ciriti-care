@@ -13,7 +13,12 @@ import { MarkAttendanceModal } from './MarkAttendanceModal';
 import { CustomSelect } from './CustomSelect';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date());
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -419,8 +424,11 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
 
 
-  // View mode: 'calendar' | 'log'
-  const [viewMode, setViewMode] = useState<'calendar' | 'log'>('calendar');
+  // View mode: 'calendar' | 'log' (Admin defaults to 'log' so mobile/desktop immediately show attendance entries)
+  const [viewMode, setViewMode] = useState<'calendar' | 'log'>(admin ? 'log' : 'calendar');
+
+  // Optional single-day filter (Admin defaults to Today so who came in today is immediately visible)
+  const [dateFilter, setDateFilter] = useState<string>(admin ? todayISO() : '');
 
   // Selected date for the Day Log (defaults to today or 1st of month)
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(new Date().getDate());
@@ -435,6 +443,8 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   const [editTarget, setEditTarget] = useState<AttendanceRecord | null>(null);
   const [selfCheckInOpen, setSelfCheckInOpen] = useState(false);
   const [todayCheckIn, setTodayCheckIn] = useState<string>('');
+  const [mobilePicker, setMobilePicker] = useState<'employee' | 'month' | 'year' | null>(null);
+  const [mobileEmpQuery, setMobileEmpQuery] = useState('');
 
   // 1. Fetch Employees
   useEffect(() => {
@@ -495,13 +505,18 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
         if (cat === 'absent' && r.status !== 'absent') return false;
         if (cat === 'punch miss' && (r.status !== 'punch_miss' && (!r.inDateTime || r.outDateTime))) return false;
       }
+      // Date filter (Today or specific date)
+      if (dateFilter) {
+        const recDate = String(r.date || r.createdAt || '').slice(0, 10);
+        if (recDate !== dateFilter) return false;
+      }
       // Location filter
       if (selectedLocation !== 'All Locations') {
         if (!r.address || !r.address.toLowerCase().includes(selectedLocation.toLowerCase())) return false;
       }
       return true;
     });
-  }, [records, employees, selectedEmpId, search, selectedCategory, selectedLocation]);
+  }, [records, employees, selectedEmpId, search, selectedCategory, selectedLocation, dateFilter]);
 
   const calendarRecords = useMemo(() => filteredRecords.filter((r) =>
     !currentEmp || String(r.employeeId) === currentEmp._id
@@ -676,12 +691,266 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   // Helper to format ISO date string for Day Log
   const selectedDateISO = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDayNumber).padStart(2, '0')}`;
 
-  const extraFilterCount = Number(!!search.trim()) + Number(selectedLocation !== 'All Locations') + Number(selectedCategory !== 'All Categories') + Number(admin && selectedEmpId !== 'all');
-  const resetFilters = () => { setSearch(''); setSelectedLocation('All Locations'); setSelectedCategory('All Categories'); if (admin) setSelectedEmpId('all'); };
-  const renderFilterFields = () => (
+  const handleDateFilterChange = (val: string) => {
+    setDateFilter(val);
+    if (val) {
+      const [y, m] = val.split('-').map(Number);
+      if (y && m) {
+        if (y !== selectedYear) setSelectedYear(y);
+        if (m !== selectedMonth) setSelectedMonth(m);
+      }
+    }
+  };
+
+  const extraFilterCount = Number(!!search.trim()) + Number(selectedLocation !== 'All Locations') + Number(selectedCategory !== 'All Categories') + Number(admin && selectedEmpId !== 'all') + Number(Boolean(dateFilter));
+  const resetFilters = () => { setSearch(''); setSelectedLocation('All Locations'); setSelectedCategory('All Categories'); if (admin) { setSelectedEmpId('all'); setDateFilter(todayISO()); } else { setDateFilter(''); } };
+  const renderMobileModalFilters = () => {
+    const selectedEmpName = selectedEmpId === 'all' ? 'All Employees' : (employees.find((e) => e._id === selectedEmpId)?.name || 'Select Employee');
+    const filteredEmps = employees.filter((e) => !mobileEmpQuery.trim() || e.name.toLowerCase().includes(mobileEmpQuery.trim().toLowerCase()));
+
+    return (
+      <div className="space-y-3.5">
+        {/* SEARCH */}
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Name, emp code, address..."
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-teal-500 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {/* DATE (Admin) */}
+        {admin && (
+          <div>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Date</label>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleDateFilterChange(todayISO())}
+                className={`h-9 shrink-0 rounded-xl px-3 text-xs font-bold transition ${dateFilter === todayISO() ? 'bg-teal-600 text-white shadow-sm' : 'border border-slate-200 bg-slate-50 text-slate-700'}`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateFilter('')}
+                className={`h-9 shrink-0 rounded-xl px-3 text-xs font-bold transition ${!dateFilter ? 'bg-teal-600 text-white shadow-sm' : 'border border-slate-200 bg-slate-50 text-slate-700'}`}
+              >
+                All Month
+              </button>
+              <input
+                type="date"
+                aria-label="Filter by date"
+                value={dateFilter}
+                onChange={(e) => handleDateFilterChange(e.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500 focus:bg-white"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* EMPLOYEE (Inline Accordion Picker) */}
+        {admin && (
+          <div>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee</label>
+            <button
+              type="button"
+              onClick={() => { setMobilePicker(mobilePicker === 'employee' ? null : 'employee'); setMobileEmpQuery(''); }}
+              className={`flex h-10 w-full items-center justify-between rounded-xl border px-3 text-xs font-semibold transition ${
+                mobilePicker === 'employee' ? 'border-teal-500 bg-teal-50/40 text-teal-900' : 'border-slate-200 bg-slate-50/70 text-slate-800'
+              }`}
+            >
+              <span className="truncate">{selectedEmpName}</span>
+              <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${mobilePicker === 'employee' ? 'rotate-90 text-teal-600' : ''}`} />
+            </button>
+            {mobilePicker === 'employee' && (
+              <div className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 p-2">
+                  <input
+                    type="text"
+                    value={mobileEmpQuery}
+                    onChange={(e) => setMobileEmpQuery(e.target.value)}
+                    placeholder="Search employee..."
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-800 outline-none focus:border-teal-500 focus:bg-white"
+                  />
+                </div>
+                <div className="max-h-40 overflow-y-auto p-1">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedEmpId('all'); setMobilePicker(null); }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold ${
+                      selectedEmpId === 'all' ? 'bg-teal-600 text-white' : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>All Employees</span>
+                    {selectedEmpId === 'all' && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                  {filteredEmps.map((emp) => (
+                    <button
+                      key={emp._id}
+                      type="button"
+                      onClick={() => { setSelectedEmpId(emp._id); setMobilePicker(null); }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium ${
+                        selectedEmpId === emp._id ? 'bg-teal-600 text-white font-semibold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="truncate">{emp.name}</span>
+                      {selectedEmpId === emp._id && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  ))}
+                  {filteredEmps.length === 0 && (
+                    <p className="px-2.5 py-2 text-xs text-slate-400">No employee found</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MONTH & YEAR (Inline Pill Pickers) */}
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Month</label>
+            <button
+              type="button"
+              onClick={() => setMobilePicker(mobilePicker === 'month' ? null : 'month')}
+              className={`flex h-10 w-full items-center justify-between rounded-xl border px-3 text-xs font-semibold transition ${
+                mobilePicker === 'month' ? 'border-teal-500 bg-teal-50/40 text-teal-900' : 'border-slate-200 bg-slate-50/70 text-slate-800'
+              }`}
+            >
+              <span>{MONTHS[selectedMonth - 1]}</span>
+              <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${mobilePicker === 'month' ? 'rotate-90 text-teal-600' : ''}`} />
+            </button>
+          </div>
+          <div>
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Year</label>
+            <button
+              type="button"
+              onClick={() => setMobilePicker(mobilePicker === 'year' ? null : 'year')}
+              className={`flex h-10 w-full items-center justify-between rounded-xl border px-3 text-xs font-semibold transition ${
+                mobilePicker === 'year' ? 'border-teal-500 bg-teal-50/40 text-teal-900' : 'border-slate-200 bg-slate-50/70 text-slate-800'
+              }`}
+            >
+              <span>{selectedYear}</span>
+              <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${mobilePicker === 'year' ? 'rotate-90 text-teal-600' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {mobilePicker === 'month' && (
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2">
+            {MONTHS.map((m, idx) => {
+              const mNum = idx + 1;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setSelectedMonth(mNum);
+                    if (dateFilter && Number(dateFilter.slice(5, 7)) !== mNum) setDateFilter('');
+                    setMobilePicker(null);
+                  }}
+                  className={`h-8 rounded-lg text-[11px] font-bold transition ${
+                    selectedMonth === mNum ? 'bg-teal-600 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  {m.slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {mobilePicker === 'year' && (
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2">
+            {YEARS.map((y) => {
+              const yNum = Number(y);
+              return (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => {
+                    setSelectedYear(yNum);
+                    if (dateFilter && Number(dateFilter.slice(0, 4)) !== yNum) setDateFilter('');
+                    setMobilePicker(null);
+                  }}
+                  className={`h-8 rounded-lg text-xs font-bold transition ${
+                    selectedYear === yNum ? 'bg-teal-600 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                >
+                  {y}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* LOCATION PILLS */}
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Location</label>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { value: 'All Locations', label: 'All' },
+              { value: 'Raipur', label: 'Raipur' },
+              { value: 'Tilda', label: 'Tilda Neora' },
+              { value: 'Office', label: 'Main Office' },
+            ].map((loc) => (
+              <button
+                key={loc.value}
+                type="button"
+                onClick={() => setSelectedLocation(loc.value)}
+                className={`h-8 rounded-xl px-3 text-xs font-bold transition ${
+                  selectedLocation === loc.value
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700'
+                }`}
+              >
+                {loc.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* STATUS / CATEGORY PILLS */}
+        <div>
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Status</label>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { value: 'All Categories', label: 'All' },
+              { value: 'Present', label: 'Present' },
+              { value: 'Half Day', label: 'Half Day' },
+              { value: 'Absent', label: 'Absent' },
+              { value: 'Punch Miss', label: 'Punch Miss' },
+            ].map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setSelectedCategory(item.value)}
+                className={`h-8 rounded-xl px-3 text-xs font-bold transition ${
+                  selectedCategory === item.value
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderFilterFields = (inModal = false) => (
 <div className="mt-2 grid grid-cols-2 gap-2.5 sm:mt-3.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
           {/* SEARCH */}
-          <div className={`block order-3 col-span-2 sm:order-none sm:col-span-1`}>
+          <div className="col-span-2 sm:col-span-1">
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -690,15 +959,16 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search attendance..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-2.5 text-base font-medium text-slate-800 outline-none sm:text-xs focus:border-teal-500"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-2.5 text-sm font-medium text-slate-800 outline-none sm:text-xs focus:border-teal-500"
               />
             </div>
           </div>
 
           {/* EMPLOYEE */}
-          {admin && <div className={`block order-4 col-span-2 sm:order-none sm:col-span-1`}>
+          {admin && <div className="col-span-2 sm:col-span-1">
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee</label>
             <CustomSelect
+              constrainMenu={inModal}
               value={selectedEmpId}
               onChange={setSelectedEmpId}
               options={[...(admin ? [{ value: 'all', label: 'All Employees' }] : []), ...employees.map((emp) => ({ value: emp._id, label: emp.name }))]}
@@ -706,29 +976,40 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           </div>}
 
           {/* MONTH */}
-          <div className="order-1 sm:order-none">
+          <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Month</label>
             <CustomSelect
+              constrainMenu={inModal}
               value={String(selectedMonth)}
-              onChange={(val) => setSelectedMonth(Number(val))}
+              onChange={(val) => {
+                const nextMonth = Number(val);
+                setSelectedMonth(nextMonth);
+                if (dateFilter && Number(dateFilter.slice(5, 7)) !== nextMonth) setDateFilter('');
+              }}
               options={MONTHS.map((m, idx) => ({ value: String(idx + 1), label: m }))}
             />
           </div>
 
           {/* YEAR */}
-          <div className="order-2 sm:order-none">
+          <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Year</label>
             <CustomSelect
+              constrainMenu={inModal}
               value={String(selectedYear)}
-              onChange={(val) => setSelectedYear(Number(val))}
+              onChange={(val) => {
+                const nextYear = Number(val);
+                setSelectedYear(nextYear);
+                if (dateFilter && Number(dateFilter.slice(0, 4)) !== nextYear) setDateFilter('');
+              }}
               options={YEARS.map((y) => ({ value: y, label: y }))}
             />
           </div>
 
           {/* LAT / LONG */}
-          <div className={`block order-5 sm:order-none`}>
+          <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Location</label>
             <CustomSelect
+              constrainMenu={inModal}
               value={selectedLocation}
               onChange={setSelectedLocation}
               options={[
@@ -741,9 +1022,10 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           </div>
 
           {/* CATEGORY */}
-          <div className={`block order-6 sm:order-none`}>
+          <div>
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Category</label>
             <CustomSelect
+              constrainMenu={inModal}
               value={selectedCategory}
               onChange={setSelectedCategory}
               options={[
@@ -763,17 +1045,40 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
     <div className="space-y-3 font-sans pb-10 sm:space-y-5">
       <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-emerald-800 via-teal-700 to-sky-900 px-4 py-2.5 text-white shadow-[0_8px_24px_-14px_rgba(15,118,110,0.7)] sm:hidden">
         <div aria-hidden className="pointer-events-none absolute -right-6 -top-12 h-36 w-36 rounded-full bg-white/5" />
-        <div className="relative flex items-center justify-between gap-2"><div className="min-w-0"><h1 className="text-base font-bold tracking-tight">Attendance</h1><p className="mt-1 text-[10px] text-teal-50/85">{loading ? 'Loading records...' : `${filteredRecords.length} records shown from ${totalCount} entries`}</p></div><div className="flex shrink-0 items-center gap-1.5"><button onClick={() => setAdvancedFiltersOpen(true)} aria-label="Open attendance filters" aria-haspopup="dialog" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/10"><Filter className="h-5 w-5" />{extraFilterCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-300 px-1 text-[9px] font-bold text-teal-950">{extraFilterCount}</span>}</button></div></div>
+        <div className="relative flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-base font-bold tracking-tight">Attendance</h1>
+            <p className="mt-0.5 text-[10px] text-teal-50/85">
+              {loading ? 'Loading records...' : `${filteredRecords.length} records shown from ${totalCount} entries`}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {admin && (
+              <button
+                type="button"
+                onClick={downloadExcel}
+                aria-label="Download Excel"
+                className="flex h-10 items-center gap-1 rounded-full bg-rose-500/90 px-3 text-[11px] font-bold text-white shadow-sm"
+              >
+                <Download className="h-3.5 w-3.5" /> Excel
+              </button>
+            )}
+            <button onClick={() => setAdvancedFiltersOpen(true)} aria-label="Open attendance filters" aria-haspopup="dialog" className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/10">
+              <Filter className="h-4.5 w-4.5" />
+              {extraFilterCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-300 px-1 text-[9px] font-bold text-teal-950">{extraFilterCount}</span>}
+            </button>
+          </div>
+        </div>
       </section>
       {/* ───────────────────────── 0. MARK ATTENDANCE CARD (Mobile Only) ───────────────────────── */}
 
 
-      {/* ───────────────────────── 1. TOP BANNER ───────────────────────── */}
+      {/* ───────────────────────── 1. TOP BANNER (Desktop) ───────────────────────── */}
+      {admin && (
       <motion.div
-        hidden={!admin}
         initial={still ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-700 px-6 py-5 text-white shadow-md sm:px-8"
+        className="relative hidden overflow-hidden rounded-2xl bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-700 px-6 py-5 text-white shadow-md sm:block sm:px-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -799,19 +1104,35 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
           </div>
         </div>
       </motion.div>
+      )}
 
       {/* ───────────────────────── 2. FILTERS CARD ───────────────────────── */}
       <div className="hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:block">
         <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700"><Filter className="h-4 w-4" />Filters</h2><span className="text-xs text-slate-500">{activeFiltersCount} active</span></div>
-        {renderFilterFields()}
+        {renderFilterFields(false)}
       </div>
       {advancedFiltersOpen && createPortal(
         <div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-950/45 backdrop-blur-sm sm:hidden" onClick={() => setAdvancedFiltersOpen(false)}>
-          <motion.div ref={filterSheetRef} role="dialog" aria-modal="true" aria-labelledby="attendance-filter-title" initial={still ? false : { y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(event) => event.stopPropagation()} className="erp-form-theme max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 shadow-2xl">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200" />
-            <div className="erp-form-header mb-4 flex items-center justify-between"><div><h2 id="attendance-filter-title" className="text-lg font-bold text-slate-900">Attendance filters</h2><p className="mt-1 text-xs text-slate-500">Choose the view that works for you</p></div><button autoFocus onClick={() => setAdvancedFiltersOpen(false)} aria-label="Close filters" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><X className="h-5 w-5" /></button></div>
-            {renderFilterFields()}
-            <div className="mt-5 flex gap-3 border-t border-slate-100 pt-4"><button onClick={resetFilters} className="min-h-12 rounded-2xl border border-slate-200 px-5 text-sm font-semibold text-slate-600">Reset</button><button onClick={() => setAdvancedFiltersOpen(false)} className="min-h-12 flex-1 rounded-2xl bg-gradient-to-r from-teal-700 to-cyan-800 px-4 text-sm font-semibold text-white shadow-lg shadow-teal-900/10">Show {filteredRecords.length} records</button></div>
+          <motion.div ref={filterSheetRef} role="dialog" aria-modal="true" aria-labelledby="attendance-filter-title" initial={still ? false : { y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(event) => event.stopPropagation()} className="erp-form-theme flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl">
+            <div className="shrink-0 border-b border-slate-100 bg-white px-5 pb-3 pt-3">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-200" />
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 id="attendance-filter-title" className="text-base font-bold text-slate-900">Attendance filters</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">Filter by date, staff, location or status</p>
+                </div>
+                <button autoFocus onClick={() => setAdvancedFiltersOpen(false)} aria-label="Close filters" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                  <X className="h-4.5 w-4.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 pb-4">
+              {renderMobileModalFilters()}
+            </div>
+            <div className="flex shrink-0 gap-3 border-t border-slate-100 bg-white px-5 pb-[max(18px,env(safe-area-inset-bottom))] pt-3">
+              <button onClick={resetFilters} className="min-h-11 rounded-2xl border border-slate-200 px-5 text-sm font-semibold text-slate-600">Reset</button>
+              <button onClick={() => setAdvancedFiltersOpen(false)} className="min-h-11 flex-1 rounded-2xl bg-gradient-to-r from-teal-700 to-cyan-800 px-4 text-sm font-semibold text-white shadow-lg shadow-teal-900/10">Show {filteredRecords.length} records</button>
+            </div>
           </motion.div>
         </div>, document.body)}
 
@@ -821,11 +1142,44 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
         <div>
           <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">{viewMode === 'calendar' ? 'ATTENDANCE CALENDAR' : 'OUTSTATION LOG'}</h2>
           <p className="text-xs text-slate-500 font-medium">
-            {currentEmp ? currentEmp.name : 'All Employees'} - {MONTHS[selectedMonth - 1]} {selectedYear}
+            {currentEmp ? currentEmp.name : 'All Employees'} - {dateFilter ? (dateFilter === todayISO() ? `Today (${fmtDate(dateFilter)})` : fmtDate(dateFilter)) : `${MONTHS[selectedMonth - 1]} ${selectedYear}`}
           </p>
         </div>
 
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {admin && (
+            <div className="flex w-full items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm sm:w-auto">
+              <button
+                type="button"
+                onClick={() => handleDateFilterChange(todayISO())}
+                className={`min-h-8 flex-1 rounded-xl px-3 py-1 text-xs font-bold transition sm:flex-none ${
+                  dateFilter === todayISO()
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateFilter('')}
+                className={`min-h-8 flex-1 rounded-xl px-3 py-1 text-xs font-bold transition sm:flex-none ${
+                  !dateFilter
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                All Month
+              </button>
+              <input
+                type="date"
+                aria-label="Filter by date"
+                value={dateFilter}
+                onChange={(e) => handleDateFilterChange(e.target.value)}
+                className="min-h-8 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500"
+              />
+            </div>
+          )}
           {/* Switcher: Calendar vs Attendance Log */}
           <div className="inline-flex w-full rounded-full border border-slate-200 bg-white p-1 shadow-sm sm:w-auto">
             <button

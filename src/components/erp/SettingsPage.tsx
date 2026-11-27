@@ -1,8 +1,9 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { UserManagementPage } from './UserManagementPage';
+import { TermsSettingsSection } from './TermsSettingsSection';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings as SettingsIcon, Check, LayoutDashboard, Palette as PaletteIcon, Type, Save, RotateCcw, AlarmClock, Loader2, Bell, Users } from 'lucide-react';
+import { Settings as SettingsIcon, Check, LayoutDashboard, Palette as PaletteIcon, Type, Save, RotateCcw, AlarmClock, Loader2, Bell, Users, FileText } from 'lucide-react';
 import {
   CHART_STYLE_OPTIONS, getChartStyle, setChartStyle, type ChartStyle,
   THEME_OPTIONS, THEMES, PALETTES, getTheme, setTheme, type Theme,
@@ -96,6 +97,7 @@ export const SETTINGS_SECTIONS = [
   { key: 'font', label: 'Font style', icon: Type },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'attendance', label: 'Attendance', icon: AlarmClock },
+  { key: 'terms', label: 'Terms & Conditions', icon: FileText },
   { key: 'users', label: 'User Management', icon: Users },
 ] as const;
 export type SettingsSection = typeof SETTINGS_SECTIONS[number]['key'];
@@ -215,6 +217,7 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean; activeSection?: 
         {/* content */}
         <div className="min-w-0 flex-1">
           {section === 'users' && canManageUsers && <UserManagementPage />}
+          {section === 'terms' && <TermsSettingsSection canEdit={canManageUsers} />}
           {section === 'dashboard' && (
             <div className={`${GLASS} p-5`}>
               <h3 className="text-sm font-semibold text-slate-800">Dashboard chart style</h3>

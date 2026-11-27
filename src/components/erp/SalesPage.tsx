@@ -2,17 +2,19 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { ClientHistoryButton } from './ClientVisitHistory';
 import { VisitNameInput } from './VisitNameInput';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Sun, Moon, Plus, Search, Calendar, LayoutGrid, List as ListIcon, Users, Building2,
   ChevronRight, MapPin, ExternalLink, Navigation, Flag, CheckCircle2, Loader2, X,
-  Clock, Trash2, Inbox, Map as MapIcon, Radio, Download, XCircle as XCircleIcon,
+  Clock, Trash2, Inbox, Map as MapIcon, Radio, Download, XCircle as XCircleIcon, Eye, Phone, User,
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { exportSheets } from './xlsxExport';
 import { SalesLeadsPanel } from './SalesLeadsPanel';
 import { TrackMap, type MapPoint } from './TrackMap';
 import { CustomSelect } from './CustomSelect';
+import { PaginationBar } from './PaginationBar';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -580,7 +582,9 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const [date, setDate] = useState(todayISO());
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'summary' | 'all' | 'interested' | 'lost'>('summary');
-  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [layout, setLayout] = useState<'grid' | 'list'>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'list' : 'grid',
+  );
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loading, setLoading] = useState(true);
   const [planOpen, setPlanOpen] = useState(false);
@@ -593,6 +597,10 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState('');
+  const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
+  useEffect(() => { setPage(1); }, [query, date, shift, live, tab]);
 
   // Export every checked-out visit for the selected date's month, including the Interested answer.
   const exportVisits = async () => {
@@ -805,7 +813,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
 
       {/* Body */}
       {tab === 'interested' || tab === 'lost' ? (
-        <SalesLeadsPanel type={tab} employeeId={admin ? undefined : user.id || undefined} onChanged={load} />
+        <SalesLeadsPanel type={tab} layout={layout} query={query} employeeId={admin ? undefined : user.id || undefined} onChanged={load} />
       ) : loading ? <LoadingSkeleton layout="cards" rows={3} label="Loading visit plans" /> : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white px-3 py-8 text-center sm:py-16 shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
@@ -960,8 +968,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
         // All plans — card list on phones, flat table from sm up
         <>
         <div className="space-y-2 sm:hidden">
-          {filtered.map((v) => (
-            <div key={v._id} className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+          {filtered.slice((page - 1) * pageSize, page * pageSize).map((v) => (
+            <div key={v._id} onClick={() => setSelectedVisit(v)} className="cursor-pointer rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate font-bold text-slate-900">{v.customerName}</div><div className="my-2"><ClientHistoryButton visitId={v._id} clientName={v.customerName} /></div>
@@ -984,48 +992,84 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
         </div>
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm sm:block">
           <div className="overflow-x-auto">
-            <table className="erp-mobile-table w-full min-w-[720px] text-left text-sm">
+            <table className="erp-mobile-table w-full min-w-[1060px] text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3 font-semibold">Sales Person</th>
-                  <th className="px-4 py-3 font-semibold">Company</th>
-                  <th className="px-4 py-3 font-semibold">Address</th>
-                  <th className="px-4 py-3 font-semibold">Departed</th>
-                  <th className="px-4 py-3 font-semibold">Reached</th>
-                  <th className="px-4 py-3 font-semibold">Finished</th>
-                  <th className="px-4 py-3 text-center font-semibold">Travel</th>
-                  <th className="px-4 py-3 text-center font-semibold">Stayed</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Action</th>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Sales Person</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Company</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Address</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Departed</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Reached</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Finished</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-center font-semibold">Travel</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-center font-semibold">Stayed</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((v) => (
-                  <tr key={v._id} className="border-b border-slate-50 last:border-0 hover:bg-amber-50/40">
-                    <td data-label="Sales Person" className="px-4 py-3 font-semibold text-slate-800"><div className="erp-mobile-value">{v.employeeName || v.salesPersonName || '—'}</div></td>
-                    <td data-label="Company" className="px-4 py-3 text-slate-700"><div className="erp-mobile-value">{v.customerName}{v.doctorName && <div className="text-xs text-slate-600">Doctor: {v.doctorName}</div>}{v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}</div></td>
-                    <td data-label="Address" className="px-4 py-3 text-slate-500"><div className="erp-mobile-value">{v.address || v.city || '—'}</div></td>
-                    <td data-label="Departed" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</div></td>
-                    <td data-label="Reached" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</div></td>
-                    <td data-label="Finished" className="px-4 py-3 text-slate-600"><div className="erp-mobile-value">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</div></td>
-                    <td data-label="Travel" className="px-4 py-3 text-center text-slate-600"><div className="erp-mobile-value">{v.travelDuration || '—'}</div></td>
-                    <td data-label="Stayed" className="px-4 py-3 text-center font-semibold text-slate-700"><div className="erp-mobile-value">{v.stayDuration || '—'}</div></td>
-                    <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value"><StatusChip s={v.status} /></div></td>
-                    <td data-label="Action" className="px-4 py-3"><div className="erp-mobile-value flex flex-wrap gap-2"><ClientHistoryButton visitId={v._id} clientName={v.customerName} />
-                      {v.status !== 'completed' && v._id ? (
-                        <button onClick={() => markFollowUpDone(v._id as string)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100">
-                          <CheckCircle2 className="h-3 w-3" /> Mark Done
+                {filtered.slice((page - 1) * pageSize, page * pageSize).map((v) => (
+                  <tr
+                    key={v._id}
+                    onClick={() => setSelectedVisit(v)}
+                    className="cursor-pointer border-b border-slate-100 last:border-0 transition-colors hover:bg-amber-50/50"
+                  >
+                    <td data-label="Sales Person" className="whitespace-nowrap px-4 py-3 font-semibold text-slate-800">
+                      <div className="erp-mobile-value">{v.employeeName || v.salesPersonName || '—'}</div>
+                    </td>
+                    <td data-label="Company" className="min-w-[190px] max-w-[240px] px-4 py-3 text-slate-700">
+                      <div className="erp-mobile-value">
+                        <div className="font-semibold text-slate-900">{v.customerName}</div>
+                        {v.doctorName && <div className="text-xs text-slate-600">Doctor: {v.doctorName}</div>}
+                        {v.purpose && <div className="text-xs text-slate-400">{v.purpose}</div>}
+                      </div>
+                    </td>
+                    <td data-label="Address" className="max-w-[230px] px-4 py-3 text-xs text-slate-500">
+                      <div className="erp-mobile-value line-clamp-2" title={String(v.address || v.city || '')}>{v.address || v.city || '—'}</div>
+                    </td>
+                    <td data-label="Departed" className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      <div className="erp-mobile-value">{v.departDateTime ? fmtTime(v.departDateTime) : '—'}</div>
+                    </td>
+                    <td data-label="Reached" className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      <div className="erp-mobile-value">{v.arriveDateTime ? fmtTime(v.arriveDateTime) : '—'}</div>
+                    </td>
+                    <td data-label="Finished" className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      <div className="erp-mobile-value">{v.outDateTime ? fmtTime(v.outDateTime) : '—'}</div>
+                    </td>
+                    <td data-label="Travel" className="whitespace-nowrap px-4 py-3 text-center text-slate-600">
+                      <div className="erp-mobile-value">{v.travelDuration || '—'}</div>
+                    </td>
+                    <td data-label="Stayed" className="whitespace-nowrap px-4 py-3 text-center font-semibold text-slate-700">
+                      <div className="erp-mobile-value">{v.stayDuration || '—'}</div>
+                    </td>
+                    <td data-label="Status" className="whitespace-nowrap px-4 py-3">
+                      <div className="erp-mobile-value"><StatusChip s={v.status} /></div>
+                    </td>
+                    <td data-label="Action" className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                      <div className="erp-mobile-value flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVisit(v)}
+                          title="View full visit details"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Details
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">Done</span>
-                      )}
-                    </div></td>
+                        <ClientHistoryButton visitId={v._id} clientName={v.customerName} />
+                        {v.status !== 'completed' && v._id && (
+                          <button onClick={() => markFollowUpDone(v._id as string)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </div>
+        <PaginationBar page={page} total={filtered.length} pageSize={pageSize} onPage={setPage} />
         </>
       )}
 
@@ -1033,6 +1077,126 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
         {planOpen && <NewPlanModal user={user} admin={admin} shift={shift} date={date} onClose={() => setPlanOpen(false)} onSaved={() => { setPlanOpen(false); load(); }} />}
         {detailPerson && <DetailModal person={detailPerson} shift={shift} onClose={() => setDetailKey(null)} onChanged={load} />}
       </AnimatePresence>
+
+      {selectedVisit && createPortal(
+        <div
+          className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedVisit(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full Visit Details"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900">{selectedVisit.customerName || 'Visit Details'}</h3>
+                  <StatusChip s={selectedVisit.status} />
+                </div>
+                <p className="mt-1 text-xs font-medium text-slate-600">
+                  {fmtDate(selectedVisit.date || selectedVisit.createdAt)} · Assigned to <strong className="text-slate-900">{selectedVisit.employeeName || selectedVisit.salesPersonName || 'Salesperson'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedVisit(null)}
+                aria-label="Close visit details"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200/70"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+              <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Doctor / Person Met</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                    <User className="h-3.5 w-3.5 text-slate-400" />
+                    {selectedVisit.personName || selectedVisit.doctorName || 'Not recorded'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Contact Number</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                    {selectedVisit.contactNumber || 'Not recorded'}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Full Address</p>
+                  <p className="mt-1 flex items-start gap-1.5 text-xs font-medium text-slate-700">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <span>{selectedVisit.address || selectedVisit.city || 'Not recorded'}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                {[
+                  ['Departed', selectedVisit.departDateTime ? fmtTime(selectedVisit.departDateTime) : '—'],
+                  ['Reached', selectedVisit.arriveDateTime ? fmtTime(selectedVisit.arriveDateTime) : '—'],
+                  ['Finished', selectedVisit.outDateTime ? fmtTime(selectedVisit.outDateTime) : '—'],
+                  ['Travel', selectedVisit.travelDuration || '—'],
+                  ['Stayed', selectedVisit.stayDuration || '—'],
+                ].map(([label, val]) => (
+                  <div key={label} className="rounded-xl border border-slate-200 bg-white p-2.5 text-center">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">{label}</p>
+                    <p className="mt-1 text-xs font-bold text-slate-900">{val}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Purpose</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-800">{selectedVisit.purpose || 'Not recorded'}</p>
+                </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Discussion / Remarks</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
+                    {selectedVisit.discussionPoint || selectedVisit.remark || 'No discussion notes recorded.'}
+                  </p>
+                </div>
+                {selectedVisit.nextMeetingDate && (
+                  <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+                    Next Meeting Scheduled: {fmtDate(selectedVisit.nextMeetingDate)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
+              <ClientHistoryButton visitId={selectedVisit._id} clientName={selectedVisit.customerName} />
+              <div className="flex items-center gap-2">
+                {selectedVisit.status !== 'completed' && selectedVisit._id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markFollowUpDone(selectedVisit._id as string);
+                      setSelectedVisit(null);
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-bold text-white hover:bg-amber-600"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedVisit(null)}
+                  className="min-h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Close
+                </button>
+              </div>
+            </footer>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 };

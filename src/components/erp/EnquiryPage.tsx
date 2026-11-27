@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, Inbox, Phone, Mail, MessageCircle, Building2,
   Package, Hash, Clock, Mailbox, CalendarDays, CalendarRange, LayoutGrid, List,
-  NotebookPen, X, Check, CircleDashed, Loader2, CheckCircle2, StickyNote,
+  NotebookPen, X, Check, CircleDashed, Loader2, CheckCircle2, StickyNote, Trash2,
 } from 'lucide-react';
 import { erpApi, fmtDate } from './erpApi';
 import { DataTable, type Column } from './DataTable';
@@ -100,7 +100,7 @@ const StatTile: React.FC<{ icon: React.ComponentType<{ className?: string }>; la
 );
 
 // ── enquiry card ──
-const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry) => void }> = ({ e, index, onFollowUp }) => {
+const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry) => void; onDelete: (e: Enquiry) => void }> = ({ e, index, onFollowUp, onDelete }) => {
   const still = useReducedMotion();
   const tone = toneFor(e.name || e.email || '');
   const phone = digits(e.phone);
@@ -174,6 +174,15 @@ const EnquiryCard: React.FC<{ e: Enquiry; index: number; onFollowUp: (e: Enquiry
         {e.email && (
           <a href={`mailto:${e.email}`} title="Email" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"><Mail className="h-3.5 w-3.5" /></a>
         )}
+        <button
+          type="button"
+          onClick={() => onDelete(e)}
+          title="Delete enquiry"
+          aria-label={`Delete enquiry from ${e.name || 'customer'}`}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
       </div>
     </motion.article>
   );
@@ -295,6 +304,24 @@ export const EnquiryPage: React.FC = () => {
   const [view, setView] = useState<'cards' | 'list'>('list');
   const [statusFilter, setStatusFilter] = useState<'all' | FollowStatus>('all');
   const [editing, setEditing] = useState<Enquiry | null>(null);
+  const [deleting, setDeleting] = useState<Enquiry | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteErr, setDeleteErr] = useState('');
+
+  const confirmDelete = async () => {
+    if (!deleting?._id || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteErr('');
+    try {
+      await erpApi.deleteEnquiry(deleting._id);
+      setRows((prev) => prev.filter((r) => r._id !== deleting._id));
+      setDeleting(null);
+    } catch (err) {
+      setDeleteErr(err instanceof Error ? err.message : 'Could not delete enquiry.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const load = () => {
     setLoading(true);
@@ -356,12 +383,23 @@ export const EnquiryPage: React.FC = () => {
     { key: 'remark', label: 'Remark', render: (v) => (v ? <span className="line-clamp-1 max-w-[220px] text-xs text-slate-600">{String(v)}</span> : <span className="text-slate-500">—</span>) },
     { key: 'createdAt', label: 'Received', render: (v) => fmtDate(v) },
     { key: '_id', label: '', align: 'right', render: (_v, r) => (
-      <button
-        onClick={() => setEditing(r as Enquiry)}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-400 bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-700"
-      >
-        <NotebookPen className="h-3.5 w-3.5" /> Follow-up
-      </button>
+      <div className="inline-flex items-center gap-1.5">
+        <button
+          onClick={() => setEditing(r as Enquiry)}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-400 bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-700"
+        >
+          <NotebookPen className="h-3.5 w-3.5" /> Follow-up
+        </button>
+        <button
+          type="button"
+          onClick={() => { setDeleteErr(''); setDeleting(r as Enquiry); }}
+          title="Delete enquiry"
+          aria-label={`Delete enquiry from ${String(r.name || 'customer')}`}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
     ) },
   ];
 
@@ -435,7 +473,7 @@ export const EnquiryPage: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((e, i) => <EnquiryCard key={e._id ?? i} e={e} index={i} onFollowUp={setEditing} />)}
+          {filtered.map((e, i) => <EnquiryCard key={e._id ?? i} e={e} index={i} onFollowUp={setEditing} onDelete={(row) => { setDeleteErr(''); setDeleting(row); }} />)}
         </div>
       )}
       </div>
@@ -444,6 +482,46 @@ export const EnquiryPage: React.FC = () => {
       <AnimatePresence>
         {editing && <FollowUpModal enquiry={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
       </AnimatePresence>
+
+      {/* Delete confirmation modal */}
+      {deleting && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          onClick={() => !deleteBusy && setDeleting(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(ev) => ev.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
+          >
+            <h3 className="text-base font-bold text-slate-900">Delete Website Enquiry?</h3>
+            <p className="mt-1.5 text-xs text-slate-600">
+              Are you sure you want to delete the enquiry from <strong className="text-slate-900">{deleting.name || 'this customer'}</strong>? This action cannot be undone.
+            </p>
+            {deleteErr && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{deleteErr}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleting(null)}
+                className="min-h-9 rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={confirmDelete}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleteBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                {deleteBusy ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

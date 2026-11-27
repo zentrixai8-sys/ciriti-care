@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { publicCareerJobs, submitCareerApplication, careerApplicationLimiter } from './src/routes/careerJobs.js';
 import express from 'express';
 import cors from 'cors';
@@ -9,6 +10,12 @@ import enquiryRoutes from './src/routes/enquiry.js';
 import erpRoutes from './src/routes/erp.js';
 import { startPushWorker, recordPushReceipt, resubscribePush } from './src/pushQueue.js';
 import { startAutoPunchWorker } from './src/autoPunch.js';
+import {
+  getUploadDir,
+  KNOWN_UPLOAD_FOLDERS,
+  rawUploadParser,
+  createUploadHandler,
+} from './src/fileStorage.js';
 
 // Criti Care API server — a standalone backend, separate from the frontend.
 // Run with `npm run dev` (watch) or `npm start`.
@@ -29,9 +36,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Security Headers (Helmet) — prevents common attacks
+// Security Headers (Helmet) — prevents common attacks while allowing cross-origin image/PDF embeds
 app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   xContentTypeOptions: true,
   xFrameOptions: { action: 'deny' },
   xXssProtection: true,
@@ -88,7 +96,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-File-Name'],
   })
 );
 
@@ -118,6 +126,13 @@ app.use('/api', limiter);
 // Export login limiter for use in auth routes
 export { loginLimiter };
 
+// ───────────────────────── STATIC KVM1 / LOCAL FILE STORAGE ─────────────────────────
+const uploadDir = getUploadDir();
+app.use('/uploads', express.static(uploadDir, { maxAge: '7d' }));
+for (const folder of KNOWN_UPLOAD_FOLDERS) {
+  app.use(`/${folder}`, express.static(path.join(uploadDir, folder), { maxAge: '7d' }));
+}
+
 // ───────────────────────── BODY PARSING ─────────────────────────
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
@@ -129,6 +144,7 @@ app.post('/api/push/resubscribe', resubscribePush);
 app.use('/api', authRoutes);
 app.use('/api', enquiryRoutes);
 app.get('/api/career/jobs', publicCareerJobs);
+app.post('/api/career/resume-upload', careerApplicationLimiter, rawUploadParser, createUploadHandler({ defaultFolder: 'career-resumes', pdfOnly: true }));
 app.post('/api/career/applications', careerApplicationLimiter, submitCareerApplication);
 app.use('/api/erp', erpRoutes);
 

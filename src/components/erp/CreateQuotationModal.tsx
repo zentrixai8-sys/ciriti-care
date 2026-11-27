@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   X, Plus, Trash2, Search, Loader2, Check, Building2, UserRound, Percent, CalendarClock, Package, ChevronDown, UserPlus,
 } from 'lucide-react';
-import { erpApi, fmtMoney, type CustomerOption, type EmployeeOption, type ProductOption, type ErpUser } from './erpApi';
+import { erpApi, fmtMoney, type CustomerOption, type EmployeeOption, type ProductOption, type ErpUser, type TermItem } from './erpApi';
 import { uploadToCloudinary } from '../../utils/cloudinary';
 import { generateQuotationPdf } from '../../utils/quotationPdf';
 import { QuotationSignatureField } from './QuotationSignatureField';
@@ -138,6 +138,10 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
   const [gst, setGst] = useState('18');
   const [validity, setValidity] = useState('30');
   const [terms, setTerms] = useState('');
+  const [termPresets, setTermPresets] = useState<TermItem[]>([]);
+  useEffect(() => {
+    erpApi.terms().then((r) => setTermPresets((r.rows || []).filter((t) => t.isActive !== false))).catch(() => {});
+  }, []);
   const [signature, setSignature] = useState<QuotationSignatureInput | null>(null);
   const [signatureBusy, setSignatureBusy] = useState(false);
 
@@ -416,7 +420,25 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           {/* terms */}
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Terms &amp; Conditions</label>
-            <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={2} placeholder="Payment terms, delivery, warranty…" className={field + ' resize-none'} />
+            {termPresets.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {termPresets.map((preset) => (
+                  <button
+                    key={preset._id || preset.title}
+                    type="button"
+                    onClick={() =>
+                      setTerms((cur) =>
+                        cur.trim() ? `${cur.trim()}\n\n${preset.title}:\n${preset.description}` : preset.description,
+                      )
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-slate-900 hover:bg-slate-50"
+                  >
+                    + {preset.title}
+                  </button>
+                ))}
+              </div>
+            )}
+            <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={3} placeholder="Payment terms, delivery, warranty…" className={field + ' resize-none'} />
           </div>
 
           {/* totals */}

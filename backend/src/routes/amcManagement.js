@@ -9,6 +9,7 @@ const collection = 'customerequipments';
 const customers = process.env.MONGODB_CUSTOMERS_COLLECTION || 'customers';
 const orders = process.env.MONGODB_SO_COLLECTION || 'orders';
 const amcContract = { $regex: '^AMC$', $options: 'i' };
+const ALLOWED_CONTRACTS = ['AMC', 'CMC', 'Value CMC', 'Warranty', 'Extended Warranty'];
 const pageNumber = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Math.min(Number(value), 100000) : 1;
 const literal = value => String(value || '').trim().slice(0, 250).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const string = input => ({ $convert: { input, to: 'string', onError: '', onNull: '' } });
@@ -20,8 +21,14 @@ export function amcListPipeline(query, today = amcToday()) {
   const searchMatch = search ? { $or: ['hospitalName', 'equipmentName', 'serialNumber', 'brand', 'contactPerson', 'contactNumber'].map(key => ({ [key]: { $regex: search, $options: 'i' } })) } : {};
   const statusMatch = query.tab === 'all' ? {} : query.tab === 'near_expiry' ? { endDate: { $gte: start, $lt: nearEnd } } : { endDate: { $ne: null, $lt: start } };
   const due = { amcFollowUpOn: { $ne: '', $lte: today } };
+  const reqType = String(query.contractType || '').trim();
+  const contractMatch = reqType === 'ALL'
+    ? { contractType: { $in: ALLOWED_CONTRACTS } }
+    : reqType && ALLOWED_CONTRACTS.includes(reqType)
+    ? { contractType: { $regex: `^${literal(reqType)}$`, $options: 'i' } }
+    : { contractType: amcContract };
   return [
-    { $match: { contractType: amcContract } },
+    { $match: contractMatch },
     { $lookup: { from: customers, let: { customerId: '$customerId', hospital: string('$hospitalName') }, pipeline: [
       { $match: { $expr: { $or: [
         { $and: [{ $ne: [{ $ifNull: ['$$customerId', null] }, null] }, { $eq: ['$_id', '$$customerId'] }] },

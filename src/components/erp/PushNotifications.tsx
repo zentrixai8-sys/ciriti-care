@@ -8,6 +8,10 @@ const errorMessage = (error: unknown) => error instanceof TypeError ? 'Cannot re
 const supported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let publicKey: Promise<string> | undefined;
 const pending = new Map<string, Promise<void>>();
+const DISMISS_KEY = 'criticare:push-banner-dismissed';
+const ENABLED_KEY = 'criticare:push-enabled';
+const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; } };
+const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) === '1'; } catch { return false; } };
 
 async function syncSubscription(token: string) {
   if (pending.has(token)) return pending.get(token)!;
@@ -46,6 +50,7 @@ async function syncSubscription(token: string) {
 }
 
 export async function disablePush(token?: string) {
+  try { localStorage.removeItem(DISMISS_KEY); localStorage.removeItem(ENABLED_KEY); } catch { /* optional */ }
   if (!('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration('/');
   const subscription = await registration?.pushManager.getSubscription();
@@ -59,7 +64,7 @@ export function usePushSetup(token?: string) {
   useNotificationSound(Boolean(token));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(() => readEnabled() && supported() && Notification.permission === 'granted');
   const [available] = useState(supported);
   const enable = useCallback(async () => {
     setBusy(true); setMessage('');
@@ -69,6 +74,7 @@ export function usePushSetup(token?: string) {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Allow notifications in your browser or phone settings to receive alerts.');
       await syncSubscription(token); setEnabled(true);
+      try { localStorage.setItem(ENABLED_KEY, '1'); localStorage.setItem(DISMISS_KEY, '1'); } catch { /* optional */ }
       setMessage('Background notifications enabled on this device.');
     } catch (error) { setEnabled(false); setMessage(error instanceof Error ? error.message : 'Could not enable notifications.'); }
     finally { setBusy(false); }
@@ -78,8 +84,8 @@ export function usePushSetup(token?: string) {
     let cancelled = false;
     const restore = async () => {
       if (!token || !supported() || Notification.permission !== 'granted') return;
-      try { await syncSubscription(token); if (!cancelled) { setEnabled(true); setMessage(''); } }
-      catch (error) { if (!cancelled) { setEnabled(false); setMessage(errorMessage(error)); } }
+      try { await syncSubscription(token); if (!cancelled) { setEnabled(true); setMessage(''); try { localStorage.setItem(ENABLED_KEY, '1'); } catch { /* optional */ } } }
+      catch (error) { if (!cancelled) { if (!readEnabled()) setEnabled(false); setMessage(errorMessage(error)); } }
     };
     void restore();
     const onVisible = () => { if (!document.hidden) void restore(); };
@@ -113,8 +119,6 @@ export function usePushSetup(token?: string) {
 }
 
 export type PushSetup = ReturnType<typeof usePushSetup>;
-const DISMISS_KEY = 'criticare:push-banner-dismissed';
-const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; } };
 
 export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }> = ({ setup, compact }) => {
   const [dismissed, setDismissed] = useState(readDismissed);
@@ -148,7 +152,7 @@ export const PushNotifications: React.FC<{ setup: PushSetup; compact?: boolean }
   }
 
   // Once enabled and dismissed, the banner stays out of the way (tests remain in the bell panel).
-  if (setup.enabled && dismissed && !setup.message) return null;
+  if (setup.enabled || dismissed || (readEnabled() && typeof Notification !== 'undefined' && Notification.permission === 'granted')) return null;
 
   return <div className="shrink-0 px-4 pt-1 pb-2 sm:px-6 lg:px-7">
     <div className="relative overflow-hidden rounded-2xl border border-white/70 bg-white/70 p-4 shadow-[0_8px_30px_-12px_rgba(30,64,175,0.25)] backdrop-blur">

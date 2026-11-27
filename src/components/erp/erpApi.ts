@@ -1,4 +1,5 @@
 import { reportExpiredSession } from '../../utils/erpSession';
+import { setUploadAuthToken } from '../../utils/cloudinary';
 import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput, AmcCreateInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
@@ -15,7 +16,11 @@ export interface CareerJob { applicationCount?: number; _id?: string; title: str
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 let sessionToken: string | undefined;
-export function setErpSession(token?: string) { if (sessionToken !== token) pendingReads.clear(); sessionToken = token; }
+export function setErpSession(token?: string) {
+  if (sessionToken !== token) pendingReads.clear();
+  sessionToken = token;
+  setUploadAuthToken(token);
+}
 async function authenticatedFetch(url: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (sessionToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${sessionToken}`);
@@ -562,6 +567,7 @@ export const erpApi = {
   kpiBreakdowns: () => getJson<{ ok: boolean; breakdowns: Record<string, { parts: string[]; segments: number[] }> }>('/kpi-breakdowns'),
   enquiries: () => getJson<ListResponse>('/enquiries'),
   updateEnquiry: (id: string, data: EnquiryUpdate) => patchJson<UpdateResponse>(`/enquiries/${id}`, data),
+  deleteEnquiry: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/enquiries/${id}`),
   quotations: (params: QuotationQuery = {}) => {
     const qs = new URLSearchParams();
     if (params.page) qs.set('page', String(params.page));
@@ -795,6 +801,7 @@ export const erpApi = {
   createExpense: (data: ExpenseInput) => postJson<{ ok: boolean }>('/expenses', data),
   reviewExpense: (id: string, status: string, note?: string) => patchJson<{ ok: boolean }>(`/expenses/${id}/status`, { status, note }),
   salesOrders: () => getJson<ListResponse>('/sales-orders'),
+  deliveries: () => getJson<{ ok: boolean; rows: LegacyDeliveryTask[] }>('/deliveries'),
   // Tag a sales order with the responsible salesperson (drives per-employee targets).
   assignOrderSalesperson: (id: string, employeeId: string | null, employeeName?: string) =>
     patchJson<{ ok: boolean; row?: Record<string, unknown> }>(`/sales-orders/${id}/salesperson`, { employeeId, employeeName }),
@@ -916,7 +923,59 @@ export const erpApi = {
   updateTask: (id: string, data: Partial<NewTask> & { status?: string; remark?: string; requirement?: string }) =>
     patchJson<{ ok: boolean; row: Task }>(`/tasks/${id}`, data),
   deleteTask: (id: string) => deleteJson<{ ok: boolean; deleted?: number }>(`/tasks/${id}`),
+  uploadFolders: () => getJson<{ ok: boolean; folders: string[] }>('/uploads/folders'),
+  uploadedFiles: (folder: string) =>
+    getJson<{ ok: boolean; folder: string; files: UploadedFileItem[] }>(`/uploads/list?folder=${encodeURIComponent(folder)}`),
+  terms: () => getJson<{ ok: boolean; rows: TermItem[] }>('/terms'),
+  saveTerm: (data: TermItem) =>
+    data._id
+      ? patchJson<{ ok: boolean; row: TermItem }>(`/terms/${data._id}`, data)
+      : postJson<{ ok: boolean; row: TermItem }>('/terms', data),
+  deleteTerm: (id: string) => deleteJson<{ ok: boolean }>(`/terms/${id}`),
 };
+
+export interface TermItem {
+  _id?: string;
+  title: string;
+  description: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LegacyDeliveryTask {
+  _id: string;
+  employeeId: string;
+  employeeName: string;
+  title: string;
+  hospitalName: string;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  items: { productName: string; quantity: number }[];
+  dueDate?: string | null;
+  deliveryTime?: string;
+  isDeliveryStarted: boolean;
+  isDeliveryCompleted: boolean;
+  status: string;
+  billStatus?: string;
+  receiverName?: string;
+  receiverPhone?: string;
+  chalan?: string;
+  customerSignature?: string;
+  deliveryTaskPdf?: string;
+  createdAt?: string | null;
+}
+
+export interface UploadedFileItem {
+  name: string;
+  folder: string;
+  relativePath: string;
+  url: string;
+  bytes: number;
+  modifiedAt: string;
+  isPdf: boolean;
+}
 
 export interface Task {
   _id: string;
@@ -1030,4 +1089,4 @@ export interface PmsListResponse {
   ok: boolean; rows: PmsTask[]; total: number; page: number; limit: number; today: string;
   summary: { total: number; pending: number; in_progress: number; done: number; overdue: number };
 }
-export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string }
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; source?: string }

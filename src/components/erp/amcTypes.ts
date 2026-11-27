@@ -2,7 +2,7 @@ export type AmcTab = 'expired' | 'near_expiry' | 'all';
 export type AmcOutcome = 'contacted' | 'callback' | 'no_answer' | 'not_interested' | 'other';
 export interface AmcRecord {
   _id: string; hospitalName?: string; equipmentName?: string; serialNumber?: string; brand?: string;
-  contactPerson?: string; contactNumber?: string; startDate: string; endDate: string;
+  contactPerson?: string; contactNumber?: string; contractType?: string; startDate: string; endDate: string;
   status: 'expired' | 'near_expiry' | 'active' | 'missing_dates'; amcRevision: number;
   amcStage?: AmcOutcome | 'renewed'; amcFollowUpOn?: string; amcLastContactAt?: string;
 }

@@ -1,4 +1,6 @@
 import { TrainingVideosPage } from './TrainingVideosPage';
+import { UploadedFilesPage } from './UploadedFilesPage';
+import { DeliveryPage } from './DeliveryPage';
 import { StoreManagementPage } from './StoreManagementPage';
 import { PmsPage } from './PmsPage';
 import { ReportsPage } from './ReportsPage';
@@ -20,7 +22,7 @@ import {
   BarChart3, Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList,
+  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList, FolderOpen,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -50,7 +52,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -92,21 +94,26 @@ const ADMIN_NAV: NavSection[] = [
     title: 'Sales',
     items: [
       { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
-      { key: 'customers', label: 'Customers', icon: Building2 },
-      { key: 'equipment', label: 'Customer Equipment', icon: Package },
-      { key: 'amc', label: 'AMC Management', icon: ShieldCheck },
+      { key: 'followup', label: 'Follow-up', icon: Navigation },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
-      { key: 'targets', label: 'Targets', icon: Target },
       { key: 'billing', label: 'Billing', icon: Receipt },
       { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
-      { key: 'followup', label: 'Follow-up', icon: Navigation },
+      { key: 'customers', label: 'Customers', icon: Building2 },
+      { key: 'equipment', label: 'Customer Equipment', icon: Package },
+      { key: 'targets', label: 'Targets', icon: Target },
       { key: 'gps', label: 'GPS Tracking', icon: MapPin },
     ],
   },
+  { items: [{ key: 'delivery', label: 'Delivery', icon: Truck }] },
   {
     title: 'Support',
-    items: [{ key: 'service-calls', label: 'Service Calls', icon: Bell }, { key: 'workshop-calls', label: 'Workshop Calls', icon: Package }, { key: 'pms', label: 'PMS', icon: ClipboardList }],
+    items: [
+      { key: 'service-calls', label: 'Service Calls', icon: Bell },
+      { key: 'workshop-calls', label: 'Workshop Calls', icon: Package },
+      { key: 'pms', label: 'PMS', icon: ClipboardList },
+      { key: 'amc', label: 'AMC Management', icon: ShieldCheck },
+    ],
   },
   {
     title: 'Inventory',
@@ -121,6 +128,7 @@ const ADMIN_NAV: NavSection[] = [
     title: 'System',
     items: [
       { key: 'reports', label: 'Reports', icon: BarChart3 },
+      { key: 'files', label: 'Uploaded Files', icon: FolderOpen },
       { key: 'training', label: 'Training Videos', icon: Video },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
     ],
@@ -151,7 +159,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   reports: 'Reports',
   master: 'Product Master',
   amc: 'AMC Management',
-  training: 'Training Videos', store: 'Store Management',
+  training: 'Training Videos', files: 'Uploaded Files', delivery: 'Delivery', store: 'Store Management',
   expenses: 'Expenses',
   dashboard: 'Dashboard',
   tasks: 'One-Time Tasks',
@@ -1697,9 +1705,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr', 'expenses', 'training'],
-    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'targets', 'followup', 'gps'],
+    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'targets', 'followup', 'gps'],
     accounts: ['billing', 'payments', 'expenses', 'training'],
-    inventory: ['catalog', 'parts', 'store', 'training'],
+    inventory: ['catalog', 'parts', 'store', 'delivery', 'training'],
   };
   const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
@@ -1750,7 +1758,18 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const [uploadErr, setUploadErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const go = (p: PageKey, tab?: HrTab) => {
+  const homePage: PageKey = allowedPages ? (allowedPages.includes('dashboard') ? 'dashboard' : allowedPages[0] || 'profile') : isEmployee ? 'attendance' : 'dashboard';
+  const [exitToast, setExitToast] = useState(false);
+  const pageRef = useRef<PageKey>(page);
+  pageRef.current = page;
+  const mobileOpenRef = useRef(mobileOpen);
+  mobileOpenRef.current = mobileOpen;
+  const profileOpenRef = useRef(profileOpen);
+  profileOpenRef.current = profileOpen;
+  const lastBackAtRef = useRef(0);
+  const exitToastTimerRef = useRef<number | null>(null);
+
+  const go = (p: PageKey, tab?: HrTab, opts?: { skipHistory?: boolean }) => {
     if (allowedPages && p !== 'profile' && !allowedPages.includes(p)) return;
     pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     setPage(p);
@@ -1763,7 +1782,50 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     setProfileOpen(false);
     // Landing on a grouped page (HR) from anywhere should reveal its sub-items.
     if (nav.some((n) => n.key === p && n.children)) setOpenGroup(p);
+    if (!opts?.skipHistory && p !== pageRef.current) {
+      window.history.pushState({ erpGuard: true, erpPage: p }, '');
+    }
   };
+
+  useEffect(() => {
+    if (!window.history.state?.erpGuard) {
+      window.history.pushState({ erpGuard: true, erpPage: pageRef.current }, '');
+    }
+    const onPopState = () => {
+      if (mobileOpenRef.current || profileOpenRef.current) {
+        setMobileOpen(false);
+        setProfileOpen(false);
+        window.history.pushState({ erpGuard: true, erpPage: pageRef.current }, '');
+        return;
+      }
+      if (pageRef.current !== homePage) {
+        lastBackAtRef.current = 0;
+        setExitToast(false);
+        go(homePage, undefined, { skipHistory: true });
+        window.history.pushState({ erpGuard: true, erpPage: homePage }, '');
+        return;
+      }
+      const now = Date.now();
+      if (now - lastBackAtRef.current <= 2000) {
+        setExitToast(false);
+        if (window.history.state?.erpGuard) {
+          window.history.back();
+        }
+        return;
+      }
+      lastBackAtRef.current = now;
+      setExitToast(true);
+      if (exitToastTimerRef.current) window.clearTimeout(exitToastTimerRef.current);
+      exitToastTimerRef.current = window.setTimeout(() => setExitToast(false), 2000);
+      window.history.pushState({ erpGuard: true, erpPage: homePage }, '');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (exitToastTimerRef.current) window.clearTimeout(exitToastTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homePage]);
   const initials = (profile.name || profile.email || '?').trim().slice(0, 1).toUpperCase();
   const isHome = page === 'dashboard';
   const firstName = (profile.name || profile.email || '').split(' ')[0];
@@ -2072,6 +2134,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'customers' && <CustomerPage />}
                 {page === 'catalog' && <CatalogPage />}
                 {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
+                {page === 'files' && <UploadedFilesPage />}
                 {page === 'reports' && <ReportsPage user={profile} />}
                 {page === 'store' && <StoreManagementPage user={profile} />}
                 {page === 'parts' && <PartsPage />}
@@ -2111,6 +2174,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                   />
                 )}
                 {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
+                {page === 'delivery' && <DeliveryPage employee={isEmployee} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
               </div>
 
@@ -2186,6 +2250,23 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
 
       {/* hidden file input for profile photo */}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+
+      <AnimatePresence>
+        {exitToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 bottom-24 z-[200] flex justify-center px-4 lg:bottom-8"
+          >
+            <span className="rounded-full bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+              Press back again to exit
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Profile photo modal */}
       <AnimatePresence>

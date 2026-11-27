@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption, type Task, type NewTask } from './erpApi';
 import { CustomSelect } from './CustomSelect';
+import { PaginationBar } from './PaginationBar';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 const GLASS = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
@@ -26,6 +27,9 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
   );
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  useEffect(() => { setPage(1); }, [filter, employeeFilter, search]);
 
   // assign modal (admin)
   const [assignOpen, setAssignOpen] = useState(false);
@@ -142,7 +146,7 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
           <table className="erp-mobile-table erp-responsive-records w-full min-w-[1000px] text-left text-sm">
             <caption className="sr-only">One-Time Tasks matching the selected filters</caption>
             <thead className="border-b border-slate-200 bg-[#f1f4f2] text-[11px] uppercase tracking-wide text-slate-600"><tr>{['Doctor / person', 'Hospital / city', admin ? 'Employee' : 'Assigned by', 'Assign date', 'Due date', 'Purpose', 'Status', 'Completion details', 'Actions'].map((label) => <th key={label} scope="col" className="px-4 py-3 font-bold">{label}</th>)}</tr></thead>
-            <tbody className="divide-y divide-slate-200">{shown.map((t) => {
+            <tbody className="divide-y divide-slate-200">{shown.slice((page - 1) * pageSize, page * pageSize).map((t) => {
               const done = t.status === 'completed';
               return <tr key={t._id} className="align-middle transition-colors even:bg-slate-50/50 hover:bg-amber-50/60">
                 <th scope="row" data-label="Doctor / person" className="min-w-[150px] max-w-[220px] break-words px-4 py-4 font-semibold text-slate-900"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-800"><Stethoscope className="h-4 w-4" /></span><span>{t.doctorName}</span></div></th>
@@ -161,7 +165,7 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <AnimatePresence>
-            {shown.map((t) => {
+            {shown.slice((page - 1) * pageSize, page * pageSize).map((t) => {
               const done = t.status === 'completed';
               return (
                 <motion.div key={t._id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.35, ease: EASE }}
@@ -208,6 +212,10 @@ export const TasksPage: React.FC<{ user?: ErpUser; admin?: boolean }> = ({ user,
             })}
           </AnimatePresence>
         </div>
+      )}
+
+      {!loading && shown.length > 0 && (
+        <PaginationBar page={page} total={shown.length} pageSize={pageSize} onPage={setPage} />
       )}
 
       {/* Assign modal */}

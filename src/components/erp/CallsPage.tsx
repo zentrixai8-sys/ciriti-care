@@ -1,7 +1,8 @@
-﻿import { LoadingSkeleton } from './LoadingSkeleton';
+import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
-import { Bell, Package, Plus, Search, CheckCircle2, Clock, Pencil, UserRound, XCircle, Loader2 } from 'lucide-react';
-import { erpApi, fmtDate, type CallRecord, type ErpUser } from './erpApi';
+import { Bell, Package, Plus, Search, CheckCircle2, Clock, Pencil, UserRound, XCircle, Loader2, ExternalLink, CalendarDays, X } from 'lucide-react';
+import { erpApi, fmtDate, fmtMoney, type CallRecord, type ErpUser } from './erpApi';
+import { resolveServerFileUrl } from '../../utils/cloudinary';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
 import { CallForm } from './CallForm';
@@ -12,13 +13,15 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
   const config = configs[kind], Icon = kind === 'service' ? Bell : Package;
   const service = kind === 'service', manage = ['admin', 'superadmin'].includes(user.role);
   const [rows, setRows] = useState<CallRecord[]>([]), [total, setTotal] = useState(0), [counts, setCounts] = useState<Record<string, number>>({}), [unassigned, setUnassigned] = useState(0);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [q, setQ] = useState(''), [status, setStatus] = useState(''), [view, setView] = useState(''), [page, setPage] = useState(1), [revision, setRevision] = useState(0), [form, setForm] = useState<CallRecord | null>(null);
+  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [q, setQ] = useState(''), [status, setStatus] = useState(''), [scheduledDate, setScheduledDate] = useState(''), [view, setView] = useState(''), [page, setPage] = useState(1), [revision, setRevision] = useState(0), [form, setForm] = useState<CallRecord | null>(null);
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   useEffect(() => {
     let alive = true, request = 0;
     const load = (quiet = false) => {
       const current = ++request;
       if (!quiet) { setLoading(true); setError(''); }
-      erpApi.calls(kind, { q, status, view, page: String(page) }).then(result => {
+      erpApi.calls(kind, { q, status, scheduledDate, view, page: String(page) }).then(result => {
         if (!alive || current !== request) return;
         setRows(result.rows); setTotal(result.total); setUnassigned(result.unassigned || 0);
         setCounts(Object.fromEntries(result.breakdown.parts.map((part, i) => [part, result.breakdown.segments[i]]))); setError('');
@@ -30,7 +33,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     const poll = service ? window.setInterval(refresh, 15000) : undefined;
     if (service) { window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh); }
     return () => { alive = false; clearTimeout(timer); clearInterval(poll); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-  }, [kind, q, status, view, page, revision, user.id]);
+  }, [kind, q, status, scheduledDate, view, page, revision, user.id]);
   const all = Object.values(counts).reduce((a, b) => a + b, 0), completed = counts[config.done] || 0;
   const add = () => setForm({ requestId: crypto.randomUUID(), customerName: '', contactPerson: '', phone: '', equipmentName: '', serialNumber: '', assignedTo: '', assignedToId: null, scheduledDate: '', description: '', notes: '', status: config.statuses[0], priority: 'Normal' });
   const saved = () => { setForm(null); setRevision(v => v + 1); };
@@ -51,17 +54,52 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
       <DirectoryStat loading={loading} label={config.done} value={loading || error ? '—' : String(completed)} icon={CheckCircle2} tone="from-emerald-500 to-green-600" description="Completed customer calls" />
     </div>
     {service && !manage && <div role="group" aria-label="Service request view" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-slate-300 bg-white p-1">{[{value:'',label:'All my requests'},{value:'raised',label:'Raised by me'},{value:'assigned',label:'Assigned to me'}].map(option => <button key={option.value} type="button" aria-pressed={view === option.value} onClick={() => { setView(option.value); setPage(1); }} className={'min-h-10 rounded-lg px-3 text-xs font-semibold ' + (view === option.value ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100')}>{option.label}</button>)}</div>}
-    <div className="flex flex-wrap gap-3"><div className="relative w-full sm:max-w-md"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search calls" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="Search customer, equipment, sales person..." className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-amber-600" /></div><CustomSelect ariaLabel="Filter call status" value={status} onChange={v => { setStatus(v); setPage(1); }} className="w-full sm:w-44" options={[{ value: '', label: 'All statuses' }, ...config.statuses.map(value => ({ value, label: value }))]} /></div>
-    {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => setRevision(v => v + 1)} className="ml-2 underline">Retry</button></p> : loading ? <LoadingSkeleton label="Loading calls" /> : !rows.length ? <div className="rounded-2xl border border-slate-300 bg-white p-10 text-center"><Icon className="mx-auto h-8 w-8 text-slate-500" /><h3 className="mt-3 text-sm font-bold">{service ? 'No requests found' : 'No calls found'}</h3><p className="mt-1 text-xs text-slate-600">{service ? 'Raise a request or adjust your search filters.' : 'Add a call or adjust your search filters.'}</p></div> : <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm"><table className="erp-mobile-table w-full min-w-[900px] text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs text-slate-800"><tr>{['Customer', 'Equipment', ...(service ? ['Raised by'] : []), 'Assigned to', 'Scheduled', 'Priority / status', 'Issue / notes', 'Action'].map(label => <th key={label} className="p-3 font-bold">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row._id} className="border-b border-slate-200 last:border-0 even:bg-slate-50">
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="relative w-full sm:max-w-md"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search calls" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="Search customer, equipment, sales person..." className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-amber-600" /></div>
+      <CustomSelect ariaLabel="Filter call status" value={status} onChange={v => { setStatus(v); setPage(1); }} className="w-full sm:w-44" options={[{ value: '', label: 'All statuses' }, ...config.statuses.map(value => ({ value, label: value }))]} />
+      <div className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-400 bg-white px-2 py-1">
+        <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
+        <button
+          type="button"
+          onClick={() => { setScheduledDate(d => d === todayIso ? '' : todayIso); setPage(1); }}
+          aria-pressed={scheduledDate === todayIso}
+          className={'rounded-lg px-2.5 py-1 text-xs font-bold transition ' + (scheduledDate === todayIso ? 'bg-amber-500 text-white shadow-xs' : 'bg-amber-50 text-amber-800 hover:bg-amber-100')}
+        >
+          Today
+        </button>
+        <input
+          type="date"
+          aria-label="Filter by scheduled date"
+          value={scheduledDate}
+          onChange={e => { setScheduledDate(e.target.value); setPage(1); }}
+          className="bg-transparent text-xs font-semibold text-slate-800 outline-none"
+        />
+        {scheduledDate && (
+          <button
+            type="button"
+            onClick={() => { setScheduledDate(''); setPage(1); }}
+            aria-label="Clear date filter"
+            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    </div>
+    {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}<button onClick={() => setRevision(v => v + 1)} className="ml-2 underline">Retry</button></p> : loading ? <LoadingSkeleton label="Loading calls" /> : !rows.length ? <div className="rounded-2xl border border-slate-300 bg-white p-10 text-center"><Icon className="mx-auto h-8 w-8 text-slate-500" /><h3 className="mt-3 text-sm font-bold">{service ? 'No requests found' : 'No calls found'}</h3><p className="mt-1 text-xs text-slate-600">{service ? 'Raise a request or adjust your search filters.' : 'Add a call or adjust your search filters.'}</p></div> : <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm"><table className="erp-mobile-table w-full min-w-[980px] text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs text-slate-800"><tr>{['Customer', 'Equipment', ...(service ? ['Raised by'] : []), 'Assigned to', 'Scheduled', ...(service ? ['Site / Charges'] : []), 'Priority / status', 'Issue / notes', 'Action'].map(label => <th key={label} className="p-3 font-bold">{label}</th>)}</tr></thead><tbody>{rows.map(row => {
+      const isToday = row.scheduledDate === todayIso;
+      const isOverdue = Boolean(row.scheduledDate && row.scheduledDate < todayIso && row.status !== config.done);
+      return <tr key={row._id} className={'border-b border-slate-200 last:border-0 ' + (isToday ? 'bg-amber-50/80 border-l-4 border-l-amber-500' : 'even:bg-slate-50')}>
       <td data-label="Customer" className="p-3"><p className="font-semibold">{row.customerName}</p><p className="mt-1 text-xs text-slate-600">{row.contactPerson} {row.phone}</p></td>
       <td data-label="Equipment" className="p-3">{row.equipmentName}<p className="mt-1 break-all text-xs text-slate-600">{row.serialNumber}</p>{row.equipmentDetails?.brand && <p className="mt-1 text-xs text-slate-600">{row.equipmentDetails.brand}</p>}<div className="mt-2"><CallCoverageBadge equipment={row.equipmentDetails} /></div></td>
       {service && <td data-label="Raised by" className="p-3"><p className="font-semibold">{row.createdByName || 'User'}</p><p className="mt-1 text-xs text-slate-600">{fmtDate(row.createdAt)}</p></td>}
       <td data-label="Assigned to" className="p-3">{service && row.assignmentStatus === 'requested' ? <div className="space-y-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Self-assign requested</span><p className="text-xs font-semibold text-slate-800">{row.requestedAssigneeName || 'Employee'}</p>{manage && <div className="flex flex-wrap gap-1.5 pt-0.5"><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'approved')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60">{deciding === row._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}Approve</button><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'rejected')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-60"><XCircle className="h-3 w-3" />Reject</button></div>}</div> : <><p className={!row.assignedToId && service ? 'text-xs font-semibold text-amber-800' : 'font-semibold'}>{row.assignedTo || (service ? 'Awaiting admin assignment' : '—')}</p>{service && row.assignmentStatus === 'rejected' && !row.assignedToId && <p className="mt-1 text-[11px] font-semibold text-rose-700">Self-assign rejected</p>}{service && row.assignedTo && !row.assignedToId && <p className="mt-1 text-xs text-amber-800">Link an employee account</p>}{row.assignedAt && <p className="mt-1 text-xs text-slate-600">Assigned {fmtDate(row.assignedAt)}</p>}</>}</td>
-      <td data-label="Scheduled" className="p-3">{row.scheduledDate ? fmtDate(row.scheduledDate) : '—'}{!service && <p className="mt-1 text-xs text-slate-600">Created {fmtDate(row.createdAt)}</p>}</td>
-      <td data-label="Priority / status" className="p-3"><span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (row.status === config.done ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900')}>{row.status}</span><p className="mt-2 text-xs font-semibold">{row.priority}</p></td>
+      <td data-label="Scheduled" className="p-3">{isToday && <span className="mb-1 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">Today</span>}{!isToday && isOverdue && <span className="mb-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Overdue</span>}<p className={isToday ? 'font-bold text-amber-950' : ''}>{row.scheduledDate ? fmtDate(row.scheduledDate) : '—'}</p>{row.taskTime && <p className="mt-0.5 text-xs text-slate-600">{row.taskTime}</p>}{!service && <p className="mt-1 text-xs text-slate-600">Created {fmtDate(row.createdAt)}</p>}</td>
+      {service && <td data-label="Site / Charges" className="p-3 space-y-1">{row.siteType ? <span className={'inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ' + (row.siteType === 'Offsite' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')}>{row.siteType}</span> : <span className="text-xs text-slate-400">—</span>}{(row.grandTotal || row.charges || row.labourCharges) ? <p className="text-xs font-bold tabular-nums text-slate-900">{fmtMoney(row.grandTotal || ((row.charges || 0) + (row.labourCharges || 0) + (row.otherCharges || 0)))}</p> : null}{row.servicePdf && <a href={resolveServerFileUrl(row.servicePdf.includes('/') ? row.servicePdf : `servicePdf/${row.servicePdf}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 hover:underline">PDF <ExternalLink className="h-3 w-3" /></a>}</td>}
+      <td data-label="Priority / status" className="p-3"><span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (row.status === config.done ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900')}>{row.status}</span>{row.legacyStatus && <p className="mt-1 text-[10px] font-semibold text-slate-500">{row.legacyStatus}</p>}<p className="mt-1 text-xs font-semibold">{row.priority}</p></td>
       <td data-label="Issue / notes" className="max-w-xs whitespace-pre-wrap break-words p-3 text-xs leading-5">{row.description}{row.notes && <p className="mt-2 text-slate-600">Notes: {row.notes}</p>}</td>
       <td data-label="Action" className="p-3"><button type="button" onClick={() => setForm({ ...row })} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold"><Pencil className="h-3.5 w-3.5" />{service ? manage ? 'Assign / Update' : row.canUpdate ? 'Update progress' : 'View request' : 'View / Update'}</button></td>
-    </tr>)}</tbody></table></div>}
+    </tr>; })}</tbody></table></div>}
     {total > 25 && <div className="flex items-center justify-between text-xs"><button disabled={page === 1 || loading} onClick={() => setPage(p => p - 1)} className="min-h-10 disabled:opacity-40">Previous</button><span>Page {page} of {Math.ceil(total / 25)}</span><button disabled={page * 25 >= total || loading} onClick={() => setPage(p => p + 1)} className="min-h-10 disabled:opacity-40">Next</button></div>}
     {form && (service && !manage && form._id ? <CallProgressDialog call={form} onClose={() => setForm(null)} onSaved={saved} /> : <CallForm kind={kind} canManage={!service || manage} initial={form} onClose={() => setForm(null)} onSaved={saved} />)}
   </section>;

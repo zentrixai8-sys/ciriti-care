@@ -26,6 +26,13 @@ import { isEmployee, leaveChanges, resolveLeaveChange, leaveDecisionNotice } fro
 import userManagementRoutes from './userManagement.js';
 import careerJobsRoutes from './careerJobs.js';
 import customerEquipmentRoutes from './customerEquipment.js';
+import {
+  KNOWN_UPLOAD_FOLDERS,
+  createUploadHandler,
+  listFolderFiles,
+  publicBaseUrl,
+  rawUploadParser,
+} from '../fileStorage.js';
 import amcManagementRoutes from './amcManagement.js';
 import visitGpsRoutes from './visitGps.js';
 import { Router } from 'express';
@@ -80,6 +87,10 @@ const COL = {
   notifications: process.env.MONGODB_NOTIFICATIONS_COLLECTION || 'notifications',
   // One-time tasks assigned by admin to employees (e.g. "meet Dr. X").
   tasks: process.env.MONGODB_TASKS_COLLECTION || 'onetimetasks',
+  // Reusable Terms & Conditions templates (Terms & Conditions, Shipping, Warranty, etc.).
+  terms: process.env.MONGODB_TERMS_COLLECTION || 'terms',
+  // Legacy / field delivery tasks collection.
+  deliveries: process.env.MONGODB_DELIVERIES_COLLECTION || 'deliveries',
 };
 
 const MAX = 300;
@@ -257,6 +268,20 @@ router.patch('/enquiries/:id', async (req, res) => {
   } catch (err) {
     console.error('[erp patch enquiry] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to update enquiry' });
+  }
+});
+
+router.delete('/enquiries/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid enquiry id' });
+  try {
+    const db = await getDb();
+    const result = await db.collection(COL.enquiries).deleteOne({ _id: new ObjectId(id) });
+    if (!result.deletedCount) return res.status(404).json({ ok: false, error: 'Enquiry not found' });
+    res.json({ ok: true, deleted: result.deletedCount });
+  } catch (err) {
+    console.error('[erp delete enquiry] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete enquiry' });
   }
 });
 
@@ -4171,12 +4196,56 @@ router.post('/notices/read-all', async (_req, res) => {
 router.get('/tasks', async (req, res) => {
   try {
     const db = await getDb();
-    if (!(await collectionExists(db, COL.tasks))) return res.json({ ok: true, rows: [] });
+    const empFilter = req.query.employeeId && ObjectId.isValid(String(req.query.employeeId)) ? new ObjectId(String(req.query.employeeId)) : null;
+    const statusFilter = req.query.status ? String(req.query.status) : '';
+
     const q = {};
-    if (req.query.employeeId && ObjectId.isValid(String(req.query.employeeId))) q.assignedToId = new ObjectId(String(req.query.employeeId));
-    if (req.query.status) q.status = String(req.query.status);
-    const rows = await db.collection(COL.tasks).find(q).sort({ createdAt: -1 }).limit(300).toArray();
-    res.json({ ok: true, rows: rows.map(clean) });
+    if (empFilter) q.assignedToId = empFilter;
+    if (statusFilter) q.status = statusFilter;
+
+    const oneTimeRows = (await collectionExists(db, COL.tasks))
+      ? (await db.collection(COL.tasks).find(q).sort({ createdAt: -1 }).toArray()).map(clean)
+      : [];
+
+    let legacyRows = [];
+    if (await collectionExists(db, 'salestasks')) {
+      const legacyQuery = {};
+      if (empFilter) legacyQuery.employeeId = empFilter;
+      const [docs, emps, cats] = await Promise.all([
+        db.collection('salestasks').find(legacyQuery, { projection: { products: 0, location: 0, taskStartEndTimerDetails: 0 } }).sort({ dueDate: -1, _id: -1 }).toArray(),
+        db.collection(COL.employees).find({}, { projection: { username: 1, name: 1, fullName: 1, empCode: 1 } }).toArray(),
+        (await collectionExists(db, 'categories'))
+          ? db.collection('categories').find({}, { projection: { name: 1, categoryName: 1, title: 1 } }).toArray()
+          : [],
+      ]);
+      const empMap = new Map(emps.map(e => [String(e._id), String(e.username || e.fullName || e.name || e.empCode || '').trim()]));
+      const catMap = new Map(cats.map(c => [String(c._id), String(c.categoryName || c.name || c.title || '').trim()]));
+      legacyRows = docs
+        .map(d => {
+          const done = Boolean(d.isTaskCompleted) || String(d.status || '').toLowerCase().includes('completed');
+          return {
+            _id: String(d._id),
+            assignedToId: d.employeeId ? String(d.employeeId) : '',
+            assignedToName: d.employeeId ? (empMap.get(String(d.employeeId)) || 'Employee') : '',
+            doctorName: String(d.customerName || 'Customer').trim(),
+            hospital: String(d.title || '').trim(),
+            city: String(d.customerAddress || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+            purpose: [catMap.get(String(d.category)), d.status, d.taskTime].filter(Boolean).join(' · ') || 'Sales Task',
+            dueDate: d.dueDate || d.createdAt || null,
+            status: done ? 'completed' : 'pending',
+            remark: String(d.remark || '').trim(),
+            requirement: String(d.customerPhone || '').trim(),
+            createdAt: d.createdAt || d.dueDate || null,
+            source: 'salestasks',
+          };
+        })
+        .filter(r => !statusFilter || r.status === statusFilter);
+    }
+
+    const combined = [...oneTimeRows, ...legacyRows].sort(
+      (a, b) => new Date(b.createdAt || b.dueDate || 0).getTime() - new Date(a.createdAt || a.dueDate || 0).getTime(),
+    );
+    res.json({ ok: true, rows: combined });
   } catch (err) {
     console.error('[erp tasks] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load tasks' });
@@ -4351,6 +4420,171 @@ router.patch('/broadcasts/:id', async (req, res) => {
   } catch (err) {
     console.error('[broadcast dismiss] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to dismiss broadcast' });
+  }
+});
+
+// ───────────────────────── KVM1 / LOCAL FILE UPLOAD & BROWSER ─────────────────────────
+router.post('/upload', rawUploadParser, createUploadHandler({ defaultFolder: 'general' }));
+
+router.get('/uploads/folders', (_req, res) => {
+  res.json({ ok: true, folders: KNOWN_UPLOAD_FOLDERS });
+});
+
+router.get('/uploads/list', async (req, res) => {
+  try {
+    const folder = String(req.query.folder || 'billImage');
+    const files = await listFolderFiles(folder);
+    const base = publicBaseUrl(req);
+    res.json({
+      ok: true,
+      folder,
+      files: files.map((f) => ({ ...f, url: `${base}${f.relativePath}` })),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || 'Could not list files.' });
+  }
+});
+
+// ───────────────────────── TERMS & CONDITIONS (SETTINGS) ─────────────────────────
+router.get('/terms', async (_req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.terms))) return res.json({ ok: true, rows: [] });
+    const rows = await db.collection(COL.terms).find({}).sort({ createdAt: 1, _id: 1 }).toArray();
+    res.json({ ok: true, rows: rows.map(clean) });
+  } catch (err) {
+    console.error('[erp terms] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load terms.' });
+  }
+});
+
+router.post('/terms', async (req, res) => {
+  if (!['admin', 'superadmin'].includes(req.accountRole)) {
+    return res.status(403).json({ ok: false, error: 'Only administrators can manage terms.' });
+  }
+  const b = req.body || {};
+  const title = String(b.title || '').trim();
+  const description = String(b.description || '').trim();
+  if (!title || !description) return res.status(400).json({ ok: false, error: 'Title and description are required.' });
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const doc = {
+      title: title.slice(0, 180),
+      description: description.slice(0, 5000),
+      isActive: b.isActive !== false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const r = await db.collection(COL.terms).insertOne(doc);
+    res.status(201).json({ ok: true, row: clean({ ...doc, _id: r.insertedId }) });
+  } catch (err) {
+    console.error('[erp create term] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to create term.' });
+  }
+});
+
+router.patch('/terms/:id', async (req, res) => {
+  if (!['admin', 'superadmin'].includes(req.accountRole)) {
+    return res.status(403).json({ ok: false, error: 'Only administrators can manage terms.' });
+  }
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid term id.' });
+  const b = req.body || {};
+  const $set = { updatedAt: new Date() };
+  if (b.title != null) {
+    const title = String(b.title).trim();
+    if (!title) return res.status(400).json({ ok: false, error: 'Title cannot be empty.' });
+    $set.title = title.slice(0, 180);
+  }
+  if (b.description != null) {
+    const description = String(b.description).trim();
+    if (!description) return res.status(400).json({ ok: false, error: 'Description cannot be empty.' });
+    $set.description = description.slice(0, 5000);
+  }
+  if (typeof b.isActive === 'boolean') $set.isActive = b.isActive;
+  try {
+    const db = await getDb();
+    const coll = db.collection(COL.terms);
+    const r = await coll.updateOne({ _id: new ObjectId(id) }, { $set });
+    if (!r.matchedCount) return res.status(404).json({ ok: false, error: 'Term not found.' });
+    res.json({ ok: true, row: clean(await coll.findOne({ _id: new ObjectId(id) })) });
+  } catch (err) {
+    console.error('[erp update term] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to update term.' });
+  }
+});
+
+router.delete('/terms/:id', async (req, res) => {
+  if (!['admin', 'superadmin'].includes(req.accountRole)) {
+    return res.status(403).json({ ok: false, error: 'Only administrators can manage terms.' });
+  }
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid term id.' });
+  try {
+    const db = await getDb();
+    const r = await db.collection(COL.terms).deleteOne({ _id: new ObjectId(id) });
+    if (!r.deletedCount) return res.status(404).json({ ok: false, error: 'Term not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[erp delete term] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to delete term.' });
+  }
+});
+
+// ───────────────────────── DELIVERY TASKS (LEGACY + FIELD DELIVERIES) ─────────────────────────
+router.get('/deliveries', async (req, res) => {
+  try {
+    const db = await getDb();
+    if (!(await collectionExists(db, COL.deliveries))) return res.json({ ok: true, rows: [] });
+    const scope = isEmployee(req.accountRole) && ObjectId.isValid(req.accountUserId)
+      ? { employeeId: { $in: [req.accountUserId, new ObjectId(req.accountUserId)] } }
+      : {};
+    const [docs, emps, prods] = await Promise.all([
+      db.collection(COL.deliveries).find(scope).sort({ dueDate: -1, _id: -1 }).limit(1000).toArray(),
+      db.collection(COL.employees).find({}, { projection: { username: 1, fullName: 1, name: 1, empCode: 1 } }).toArray(),
+      (await collectionExists(db, COL.products))
+        ? db.collection(COL.products).find({}, { projection: { productName: 1 } }).toArray()
+        : [],
+    ]);
+    const empMap = new Map(emps.map((e) => [String(e._id), String(e.username || e.fullName || e.name || e.empCode || '').trim()]));
+    const prodMap = new Map(prods.map((p) => [String(p._id), String(p.productName || '').trim()]));
+
+    const rows = docs.map((d) => {
+      const items = Array.isArray(d.items)
+        ? d.items.map((it) => ({
+            productName: it.productName || prodMap.get(String(it.productId)) || 'Equipment',
+            quantity: Number(it.quantity || 1),
+          }))
+        : [];
+      return {
+        _id: String(d._id),
+        employeeId: d.employeeId ? String(d.employeeId) : '',
+        employeeName: d.employeeId ? (empMap.get(String(d.employeeId)) || 'Employee') : '',
+        title: String(d.title || 'Delivery').trim(),
+        hospitalName: String(d.hospitalName || d.customerName || 'Customer').trim(),
+        customerName: String(d.customerName || '').trim(),
+        customerPhone: String(d.customerPhone || '').trim(),
+        customerAddress: String(d.locationName || d.customerAddress || '').replace(/\s+/g, ' ').trim(),
+        items,
+        dueDate: d.dueDate || d.createdAt || null,
+        deliveryTime: String(d.deliveryTime || ''),
+        isDeliveryStarted: Boolean(d.isDeliveryStarted),
+        isDeliveryCompleted: Boolean(d.isDeliveryCompleted),
+        status: String(d.status || (d.isDeliveryCompleted ? 'Completed' : d.isDeliveryStarted ? 'In Transit' : 'Upcoming Delivery')),
+        billStatus: String(d.billStatus || ''),
+        receiverName: String(d.receiverName || ''),
+        receiverPhone: String(d.receiverPhone || ''),
+        chalan: String(d.chalan || ''),
+        customerSignature: String(d.customerSignature || ''),
+        deliveryTaskPdf: String(d.deliveryTaskPdf || ''),
+        createdAt: d.createdAt || d.dueDate || null,
+      };
+    });
+    res.json({ ok: true, rows });
+  } catch (err) {
+    console.error('[erp deliveries] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load deliveries.' });
   }
 });
 

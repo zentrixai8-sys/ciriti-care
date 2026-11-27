@@ -24,9 +24,12 @@ function ExpiryBadge({ row, today }: { row: AmcRecord; today: string }) {
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold ${row.status === 'expired' ? 'border-rose-200 bg-rose-50 text-rose-800' : row.status === 'near_expiry' ? 'border-amber-300 bg-amber-50 text-amber-900' : row.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-300 bg-slate-100 text-slate-700'}`}>{label}</span>;
 }
 
+const CONTRACT_TYPES = ['AMC', 'CMC', 'Value CMC', 'Warranty', 'Extended Warranty'];
+
 export function AmcManagementPage() {
   const [tab, setTab] = useState<AmcTab>('expired');
   const [query, setQuery] = useState('');
+  const [contractType, setContractType] = useState('ALL');
   const [due, setDue] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<AmcList | null>(null);
@@ -41,13 +44,13 @@ export function AmcManagementPage() {
     const id = ++request.current;
     setLoading(true); setError('');
     const timer = window.setTimeout(() => {
-      erpApi.amcRecords({ tab, q: query, due: String(due), page: String(page) })
+      erpApi.amcRecords({ tab, q: query, due: String(due), contractType, page: String(page) })
         .then(result => { if (id !== request.current) return; setData(result); if (page > 1 && !result.rows.length) setPage(Math.max(1, Math.ceil(result.total / result.limit))); })
         .catch(error => { if (id === request.current) setError(errorMessage(error)); })
         .finally(() => { if (id === request.current) setLoading(false); });
     }, query.trim() ? 300 : 0);
     return () => { window.clearTimeout(timer); ++request.current; };
-  }, [tab, query, due, page, revision]);
+  }, [tab, query, due, contractType, page, revision]);
   const today = data?.today || todayInIndia();
   const changeTab = (next: AmcTab) => { setTab(next); setPage(1); setSuccess(''); };
   const open = (kind: Modal['kind'], row: AmcRecord) => { setSuccess(''); setModal({ kind, row }); };
@@ -74,6 +77,7 @@ export function AmcManagementPage() {
     </div>
     <div className="flex flex-wrap items-center gap-3">
       <div className="relative min-w-0 basis-full sm:max-w-lg sm:flex-1"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search AMC records" placeholder="Search customer, product, S/N or phone..." maxLength={250} value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} className="min-h-12 w-full rounded-xl border border-slate-400 bg-white pl-10 pr-3 text-base text-slate-950 shadow-sm outline-none placeholder:text-slate-600 focus:border-amber-600 focus:ring-2 focus:ring-amber-100 sm:text-sm" /></div>
+      <CustomSelect className="w-full sm:w-52" ariaLabel="Contract type" value={contractType} onChange={value => { setContractType(value); setPage(1); }} options={[{ value: 'ALL', label: 'All Contract Types' }, ...CONTRACT_TYPES.map(type => ({ value: type, label: type }))]} />
       <div className="inline-flex max-w-full gap-1 rounded-xl border border-slate-300 bg-white p-1 shadow-sm" role="group" aria-label="AMC expiry filter">{([['expired', 'Expired'], ['near_expiry', 'Near expiry'], ['all', 'All AMC']] as const).map(([key, label]) => <button key={key} aria-pressed={tab === key} onClick={() => changeTab(key)} className={`min-h-10 rounded-lg px-3 text-xs font-semibold sm:text-sm ${tab === key ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{label}</button>)}</div>
       <button className={primary + ' sm:ml-auto'} onClick={() => { setSuccess(''); setCreating(true); }}><Plus className="h-4 w-4" />New AMC</button>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" checked={due} onChange={event => { setDue(event.target.checked); setPage(1); }} className="h-4 w-4 accent-slate-900" />Callbacks due only</label>
@@ -90,7 +94,7 @@ export function AmcManagementPage() {
       <div className="hidden overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm sm:block"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs font-bold uppercase text-slate-800"><tr>{['Customer / contact', 'Product / S/N', 'AMC validity', 'Follow-up stage', 'Actions'].map(label => <th key={label} className="px-4 py-3.5">{label}</th>)}</tr></thead><tbody>{data.rows.map(row => <tr key={row._id} className="border-b border-slate-200 last:border-0 even:bg-slate-50/70">
         <td className="max-w-[240px] px-4 py-4"><p className="break-words font-bold text-slate-950">{row.hospitalName || 'Customer not recorded'}</p><p className="mt-1 text-xs text-slate-700">{row.contactPerson}</p><p className="mt-1 text-xs font-semibold text-slate-700">{row.contactNumber || 'No contact number'}</p></td>
         <td className="max-w-[220px] px-4 py-4"><p className="break-words font-semibold text-slate-900">{row.equipmentName || 'Equipment'}</p><p className="mt-1 break-all text-xs text-slate-700">S/N: {row.serialNumber || 'Not recorded'}</p>{row.brand && <p className="mt-1 text-xs text-slate-700">{row.brand}</p>}</td>
-        <td className="px-4 py-4"><ExpiryBadge row={row} today={today} /><p className="mt-2 whitespace-nowrap text-xs font-medium text-slate-700">{dateLabel(row.startDate)}</p><p className="mt-1 whitespace-nowrap text-xs font-bold text-slate-900">Ends {dateLabel(row.endDate)}</p></td>
+        <td className="px-4 py-4"><div className="flex flex-wrap items-center gap-1.5"><ExpiryBadge row={row} today={today} />{row.contractType && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{row.contractType}</span>}</div><p className="mt-2 whitespace-nowrap text-xs font-medium text-slate-700">{dateLabel(row.startDate)}</p><p className="mt-1 whitespace-nowrap text-xs font-bold text-slate-900">Ends {dateLabel(row.endDate)}</p></td>
         <td className="px-4 py-4">{followUp(row)}</td><td className="max-w-[300px] px-4 py-4">{actions(row)}</td>
       </tr>)}</tbody></table></div>
       <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700"><p>Page {page} of {Math.max(1, Math.ceil(data.total / data.limit))}</p><div className="flex gap-2"><button className={button} disabled={page === 1} onClick={() => setPage(value => value - 1)} aria-label="Previous AMC page"><ChevronLeft className="h-4 w-4" />Previous</button><button className={button} disabled={page * data.limit >= data.total} onClick={() => setPage(value => value + 1)} aria-label="Next AMC page">Next<ChevronRight className="h-4 w-4" /></button></div></div>
