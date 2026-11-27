@@ -2037,9 +2037,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
         <div className="mt-2.5 flex items-center justify-center gap-1.5 text-[10px] font-medium tracking-wide text-slate-400">
           <span>Criti Care ERP</span>
           <span aria-hidden="true">·</span>
-          <span className="rounded-full border border-slate-200/80 bg-white/70 px-2 py-0.5 font-semibold text-slate-500">
-            v1.0.0
-          </span>
+          <span>v1.0.0</span>
         </div>
       </div>
     </div>
@@ -2201,9 +2199,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
             <span className="absolute -bottom-0.5 left-0 h-[1.5px] w-0 rounded-full bg-[#f6d55c] transition-all duration-300 group-hover:w-full" />
           </a>
           <span className="mx-1 text-slate-300" aria-hidden="true">|</span>
-          <span className="rounded-full border border-slate-200/80 bg-white/70 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-500">
-            v1.0.0
-          </span>
+          <span className="text-[11px] font-medium tracking-wider text-slate-400">v1.0.0</span>
         </footer>
       </div>
       </div>
