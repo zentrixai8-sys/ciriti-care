@@ -1,6 +1,8 @@
 import { TrainingVideosPage } from './TrainingVideosPage';
 import { UploadedFilesPage } from './UploadedFilesPage';
 import { DeliveryPage } from './DeliveryPage';
+import { OrthopaedicImplantPage } from './OrthopaedicImplantPage';
+import { TermsManagementPage } from './TermsManagementPage';
 import { StoreManagementPage } from './StoreManagementPage';
 import { PmsPage } from './PmsPage';
 import { ReportsPage } from './ReportsPage';
@@ -52,7 +54,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -106,6 +108,7 @@ const ADMIN_NAV: NavSection[] = [
     ],
   },
   { items: [{ key: 'delivery', label: 'Delivery', icon: Truck }] },
+  { items: [{ key: 'orthopaedic-implant', label: 'Orthopaedic Implant', icon: ClipboardList }] },
   {
     title: 'Support',
     items: [
@@ -130,6 +133,7 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'reports', label: 'Reports', icon: BarChart3 },
       { key: 'files', label: 'Uploaded Files', icon: FolderOpen },
       { key: 'training', label: 'Training Videos', icon: Video },
+      { key: 'terms', label: 'Terms Management', icon: FileText },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
     ],
   },
@@ -159,7 +163,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   reports: 'Reports',
   master: 'Product Master',
   amc: 'AMC Management',
-  training: 'Training Videos', files: 'Uploaded Files', delivery: 'Delivery', store: 'Store Management',
+  training: 'Training Videos', files: 'Uploaded Files', delivery: 'Delivery', 'orthopaedic-implant': 'Orthopaedic Implant', store: 'Store Management',
   expenses: 'Expenses',
   dashboard: 'Dashboard',
   tasks: 'One-Time Tasks',
@@ -186,6 +190,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   'service-calls': 'Service Calls',
   'workshop-calls': 'Workshop Calls',
   pms: 'Preventive Maintenance (PMS)',
+  terms: 'Terms Management',
   settings: 'Settings',
   profile: 'My Profile',
 };
@@ -195,6 +200,7 @@ const PAGE_SUBTITLE: Partial<Record<PageKey, string>> = {
   master: 'Product specifications, purchase costs and quotation sale rates.',
   amc: 'Track contract expiry, client calls, renewals and follow-ups.',
   pms: 'Monthly preventive maintenance: import, assign, visit and close with proof.',
+  terms: 'Manage reusable Terms & Conditions for quotations, invoices, shipping, warranty and policies.',
   dashboard: 'Overview of everything happening across Criti Care.',
   tasks: 'Assign doctor visits and track completion with remarks.',
   enquiry: 'Live enquiries submitted through the website.',
@@ -1705,9 +1711,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr', 'expenses', 'training'],
-    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'targets', 'followup', 'gps'],
-    accounts: ['billing', 'payments', 'expenses', 'training'],
-    inventory: ['catalog', 'parts', 'store', 'delivery', 'training'],
+    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'gps'],
+    accounts: ['billing', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
+    inventory: ['catalog', 'parts', 'store', 'delivery', 'orthopaedic-implant', 'training'],
   };
   const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
@@ -2180,6 +2186,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 )}
                 {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
                 {page === 'delivery' && <DeliveryPage employee={isEmployee} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
+                {page === 'orthopaedic-implant' && <OrthopaedicImplantPage userName={profile.name || ''} canDelete={['admin', 'superadmin'].includes(profile.role)} />}
+                {page === 'terms' && <TermsManagementPage canEdit={['admin', 'superadmin'].includes(profile.role)} />}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
               </div>
 

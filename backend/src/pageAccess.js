@@ -4,6 +4,8 @@ resources.amc = ['amc-management'];
 resources.reports = ['reports'];
 resources['service-calls'] = ['service-calls'];
 resources.pms = ['pms'];
+resources['orthopaedic-implant'] = ['orthopaedic-implants'];
+resources.terms = ['terms'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {
   if (!['user', 'employee', 'sales'].includes(role)) return null;

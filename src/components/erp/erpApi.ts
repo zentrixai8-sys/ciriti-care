@@ -510,6 +510,38 @@ export async function updateAccountPhoto(email: string, profilePicture: string):
 }
 
 export const erpApi = {
+  orthoSummary: () => getJson<{
+    ok: boolean;
+    cases: {
+      totalCases: number; requested: number; ready: number; dispatched: number;
+      handover_confirmed: number; consumed: number; reconciled: number; billed: number;
+      closed: number; exceptions: number; billedTotal: number;
+    };
+    inventory: {
+      totalItems: number; totalStock: number; totalReserved: number;
+      needsCssd: number; expiringSoon: number; expired: number;
+    };
+  }>('/orthopaedic-implants/summary'),
+  orthoItems: (params: Record<string, string>) =>
+    getJson<{ ok: boolean; rows: OrthoImplantItem[]; total: number; page: number; limit: number }>(
+      `/orthopaedic-implants/items?${new URLSearchParams(params)}`
+    ),
+  createOrthoItem: (data: Partial<OrthoImplantItem>) =>
+    postJson<{ ok: boolean; row: OrthoImplantItem }>('/orthopaedic-implants/items', data),
+  updateOrthoItem: (id: string, data: Partial<OrthoImplantItem>) =>
+    patchJson<{ ok: boolean; row: OrthoImplantItem }>(`/orthopaedic-implants/items/${id}`, data),
+  deleteOrthoItem: (id: string) =>
+    deleteJson<{ ok: boolean }>(`/orthopaedic-implants/items/${id}`),
+  orthoCases: (params: Record<string, string>) =>
+    getJson<{ ok: boolean; rows: OrthoImplantCase[]; total: number; page: number; limit: number }>(
+      `/orthopaedic-implants/cases?${new URLSearchParams(params)}`
+    ),
+  createOrthoCase: (data: Record<string, unknown>) =>
+    postJson<{ ok: boolean; row: OrthoImplantCase }>('/orthopaedic-implants/cases', data),
+  updateOrthoCaseStage: (id: string, data: Record<string, unknown>) =>
+    patchJson<{ ok: boolean; row: OrthoImplantCase }>(`/orthopaedic-implants/cases/${id}/stage`, data),
+  deleteOrthoCase: (id: string) =>
+    deleteJson<{ ok: boolean }>(`/orthopaedic-implants/cases/${id}`),
   reportOptions: () => getJson<ReportChoices>('/reports/options'),
   report: (kind: ReportKind, params: Record<string, string>) => getJson<ReportData>(`/reports/${kind}?${new URLSearchParams(params)}`),
   amcRecords: (params: Record<string, string>) => getJson<AmcList>('/amc-management?' + new URLSearchParams(params)),
@@ -1089,4 +1121,96 @@ export interface PmsListResponse {
   ok: boolean; rows: PmsTask[]; total: number; page: number; limit: number; today: string;
   summary: { total: number; pending: number; in_progress: number; done: number; overdue: number };
 }
+export interface OrthoImplantItem {
+  _id: string;
+  code: string;
+  name: string;
+  kind: 'Implant' | 'Instrument Set' | 'Consumable';
+  category: string;
+  batchLotNo: string;
+  serialNo: string;
+  expiryDate: string;
+  sterilityStatus: string;
+  stockQty: number;
+  reservedQty: number;
+  unitPrice: number;
+  gstPercent: number;
+  location: string;
+  bomItems?: string[];
+  notes?: string;
+}
+
+export interface OrthoCaseItem {
+  itemId: string;
+  itemName: string;
+  kind: 'Implant' | 'Instrument Set' | 'Consumable';
+  batchLotNo: string;
+  serialNo: string;
+  expiryDate: string;
+  requestedQty: number;
+  dispatchedQty: number;
+  usedQty: number;
+  openedUnusedQty: number;
+  returnedOkQty: number;
+  damagedQty: number;
+  missingQty: number;
+  unitPrice: number;
+  gstPercent: number;
+  varianceReason?: string;
+}
+
+export type OrthoStage =
+  | 'requested'
+  | 'ready'
+  | 'dispatched'
+  | 'handover_confirmed'
+  | 'consumed'
+  | 'reconciled'
+  | 'billed'
+  | 'closed';
+
+export interface OrthoImplantCase {
+  _id: string;
+  caseNo: string;
+  stage: OrthoStage;
+  hospitalName: string;
+  customerId?: string;
+  surgeonName: string;
+  surgeonPhone?: string;
+  surgeryType: string;
+  surgeryDate: string;
+  surgeryTime?: string;
+  priority: 'Normal' | 'Urgent' | 'Emergency';
+  supplyMode: 'Loaner / Consignment' | 'Direct Sale';
+  callNotes?: string;
+  requestedBy?: string;
+  challanNo?: string;
+  invoiceNo?: string;
+  deliveryExecutive?: string;
+  items: OrthoCaseItem[];
+  readiness?: Record<string, unknown>;
+  dispatch?: Record<string, unknown>;
+  handover?: Record<string, unknown>;
+  consumption?: Record<string, unknown>;
+  reconciliation?: Record<string, unknown>;
+  billing?: {
+    invoiceNo?: string;
+    rateContractApplied?: string;
+    discountPercent?: number;
+    creditDays?: number;
+    subtotal?: number;
+    gstAmount?: number;
+    totalAmount?: number;
+    paidAmount?: number;
+    paymentStatus?: string;
+    paymentRef?: string;
+    billedAt?: string;
+  };
+  exceptionFlag?: string;
+  exceptionNote?: string;
+  timeline?: { stage: string; action: string; by: string; at: string; note?: string }[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; source?: string }

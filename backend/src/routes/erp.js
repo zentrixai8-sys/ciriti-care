@@ -34,6 +34,7 @@ import {
   rawUploadParser,
 } from '../fileStorage.js';
 import amcManagementRoutes from './amcManagement.js';
+import orthopaedicImplantRoutes from './orthopaedicImplant.js';
 import visitGpsRoutes from './visitGps.js';
 import { Router } from 'express';
 import { departmentAccess } from '../access.js';
@@ -106,6 +107,7 @@ router.use('/career-jobs', careerJobsRoutes);
 router.use('/customer-equipment', customerEquipmentRoutes);
 router.use('/master', masterRoutes);
 router.use('/amc-management', amcManagementRoutes);
+router.use('/orthopaedic-implants', orthopaedicImplantRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/service-calls', callRouter('service'));
 router.use('/workshop-calls', callRouter('workshop'));
