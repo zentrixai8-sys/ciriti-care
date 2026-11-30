@@ -1,6 +1,6 @@
 import { SkeletonBlock } from './LoadingSkeleton';
-﻿import React, { useEffect, useState } from 'react';
-import { Target as TargetIcon, TrendingUp, ChevronRight } from 'lucide-react';
+﻿import React, { useEffect, useId, useRef, useState } from 'react';
+import { Target as TargetIcon, TrendingUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { erpApi, type Target } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 
@@ -81,12 +81,20 @@ const salesPeriods = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yea
 const orderAmount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 export function SalesTargetOverview({ onOpen }: { onOpen: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
   const [rows, setRows] = useState<Target[] | null>(null);
   const [period, setPeriod] = useState<Target['period']>('monthly');
   const [metric, setMetric] = useState<Target['metric']>('amount');
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (expanded) sectionRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
     let active = true;
     let pending = false;
     const load = async () => {
@@ -111,44 +119,52 @@ export function SalesTargetOverview({ onOpen }: { onOpen: () => void }) {
       window.removeEventListener('focus', load);
       document.removeEventListener('visibilitychange', load);
     };
-  }, [retry]);
+  }, [expanded, retry]);
 
   const comparable = rows?.filter(row => row.metric === metric);
   const available = (Object.keys(salesPeriods) as Target['period'][]).filter(key => comparable?.some(row => row.period === key));
   const selected = available.includes(period) ? period : available[0] || period;
   const format = (value: number) => metric === 'amount' ? orderAmount.format(value) : value.toLocaleString('en-IN');
   const visible = comparable?.filter(row => row.period === selected).sort((a, b) => (a.employeeName || '').localeCompare(b.employeeName || ''));
-  return <section aria-labelledby="sales-target-overview" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <h3 id="sales-target-overview" className="font-semibold text-slate-900">Sales targets by salesperson</h3>
-      <div className="flex flex-wrap items-center gap-3">
-        <CustomSelect ariaLabel="Sales target metric" value={metric} onChange={value => setMetric(value as Target['metric'])}
-          options={[{ value: 'amount', label: 'Order amount' }, { value: 'clients', label: 'New clients' }]} />
-        {available.length > 1 && <CustomSelect ariaLabel="Sales target period" value={selected} onChange={value => setPeriod(value as Target['period'])}
-          options={available.map(value => ({ value, label: salesPeriods[value] }))} />}
-        {available.length === 1 && <span className="text-sm text-slate-600">{salesPeriods[selected]}</span>}
-        <button type="button" onClick={onOpen} className="min-h-10 text-sm font-semibold text-teal-700">View targets</button>
-      </div>
+  return <section ref={sectionRef} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <h3>
+      <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(value => !value)}
+        className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600">
+        Sales Person
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-aria-expanded:rotate-180" />
+      </button>
+    </h3>
+    <div id={panelId} hidden={!expanded}>
+      {expanded && <div className="border-t border-slate-200 p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <CustomSelect className="w-full sm:w-44" ariaLabel="Sales target metric" value={metric} onChange={value => setMetric(value as Target['metric'])}
+            options={[{ value: 'amount', label: 'Order amount' }, { value: 'clients', label: 'New clients' }]} />
+          {available.length > 1 && <CustomSelect className="w-full sm:w-36" ariaLabel="Sales target period" value={selected} onChange={value => setPeriod(value as Target['period'])}
+            options={available.map(value => ({ value, label: salesPeriods[value] }))} />}
+          {available.length === 1 && <span className="text-sm text-slate-600">{salesPeriods[selected]}</span>}
+          <button type="button" onClick={onOpen} className="min-h-10 text-sm font-semibold text-teal-700">View targets</button>
+        </div>
+        {error && <p role="alert" className="text-sm text-red-700">Could not refresh sales targets. <button type="button" onClick={() => setRetry(value => value + 1)} className="font-semibold underline">Retry</button></p>}
+        {!rows && !error && <SkeletonBlock className="h-16 w-full" />}
+        {visible && !visible.length && <p className="text-sm text-slate-600">No salesperson targets are assigned for this metric.</p>}
+        {!!visible?.length && <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm tabular-nums">
+            <caption className="sr-only">{salesPeriods[selected]} {metric === 'amount' ? 'order amount' : 'new client'} targets</caption>
+            <thead className="border-b border-slate-200 text-xs text-slate-600"><tr>
+              <th scope="col" className="py-2 pr-3">Salesperson</th>
+              <th scope="col" className="p-2 text-right">Target</th>
+              <th scope="col" className="p-2 text-right">Achievement</th>
+              <th scope="col" className="p-2 text-right">Remaining</th>
+            </tr></thead>
+            <tbody>{visible.map(row => <tr key={row._id} className="border-b border-slate-100 last:border-0">
+              <th scope="row" className="py-2 pr-3 font-semibold">{row.employeeName || 'Employee'}</th>
+              <td className="whitespace-nowrap p-2 text-right">{format(row.target)}</td>
+              <td className="whitespace-nowrap p-2 text-right text-emerald-800">{format(row.actual)}</td>
+              <td className="whitespace-nowrap p-2 text-right">{format(Math.max(0, row.target - row.actual))}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      </div>}
     </div>
-    {error && <p role="alert" className="text-sm text-red-700">Could not refresh sales targets. <button type="button" onClick={() => setRetry(value => value + 1)} className="font-semibold underline">Retry</button></p>}
-    {!rows && !error && <SkeletonBlock className="h-16 w-full" />}
-    {visible && !visible.length && <p className="text-sm text-slate-600">No salesperson targets are assigned for this metric.</p>}
-    {!!visible?.length && <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm tabular-nums">
-        <caption className="sr-only">{salesPeriods[selected]} {metric === 'amount' ? 'order amount' : 'new client'} targets</caption>
-        <thead className="border-b border-slate-200 text-xs text-slate-600"><tr>
-          <th scope="col" className="py-2 pr-3">Salesperson</th>
-          <th scope="col" className="p-2 text-right">Target</th>
-          <th scope="col" className="p-2 text-right">Achievement</th>
-          <th scope="col" className="p-2 text-right">Remaining</th>
-        </tr></thead>
-        <tbody>{visible.map(row => <tr key={row._id} className="border-b border-slate-100 last:border-0">
-          <th scope="row" className="py-2 pr-3 font-semibold">{row.employeeName || 'Employee'}</th>
-          <td className="whitespace-nowrap p-2 text-right">{format(row.target)}</td>
-          <td className="whitespace-nowrap p-2 text-right text-emerald-800">{format(row.actual)}</td>
-          <td className="whitespace-nowrap p-2 text-right">{format(Math.max(0, row.target - row.actual))}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>}
   </section>;
 }

@@ -1257,7 +1257,6 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
         <p className="text-sm text-slate-500">{greeting},</p>
         <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName}</h2>
       </div>
-      <div className="my-5 lg:mt-0"><SalesTargetOverview onOpen={() => onGo('targets')} /></div>
       <div className="space-y-5 lg:hidden">
         <DashboardToday activity={counts ? `${enq} enquiries in the system` : 'Loading activity...'} actionLabel="View website enquiries" onOpen={() => onGo('enquiry')} />
 
@@ -1577,6 +1576,7 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
           </div>
         </motion.div>
       </motion.div>
+      <div className="mt-5"><SalesTargetOverview onOpen={() => onGo('targets')} /></div>
     </>
   );
 };
