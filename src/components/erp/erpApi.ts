@@ -96,8 +96,8 @@ export async function waitForErpRefresh() {
     ]);
   } finally { if (timeout) clearTimeout(timeout); }
 }
-async function getJson<T>(path: string): Promise<T> {
-  const pending = pendingReads.get(path);
+async function getJson<T>(path: string, { dedupe = true } = {}): Promise<T> {
+  const pending = dedupe ? pendingReads.get(path) : undefined;
   if (pending) return pending as Promise<T>;
   const request = (async () => {
     const res = await authenticatedFetch(`${API_URL}/api/erp${path}`);
@@ -534,7 +534,7 @@ export const erpApi = {
     deleteJson<{ ok: boolean }>(`/orthopaedic-implants/items/${id}`),
   orthoCases: (params: Record<string, string>) =>
     getJson<{ ok: boolean; rows: OrthoImplantCase[]; total: number; page: number; limit: number }>(
-      `/orthopaedic-implants/cases?${new URLSearchParams(params)}`
+      `/orthopaedic-implants/cases?${new URLSearchParams(params)}`, { dedupe: false }
     ),
   createOrthoCase: (data: Record<string, unknown>) =>
     postJson<{ ok: boolean; row: OrthoImplantCase }>('/orthopaedic-implants/cases', data),

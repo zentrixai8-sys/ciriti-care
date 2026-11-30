@@ -65,7 +65,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
   canDelete = false,
 }) => {
   const [tab, setTab] = useState<'cases' | 'inventory'>('cases');
-  const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<{
     cases: Record<string, number>;
     inventory: Record<string, number>;
@@ -73,6 +72,8 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
 
   // Cases state
   const [cases, setCases] = useState<OrthoImplantCase[]>([]);
+  const [casesLoading, setCasesLoading] = useState(true);
+  const [caseRevision, setCaseRevision] = useState(0);
   const [casesTotal, setCasesTotal] = useState(0);
   const [casePage, setCasePage] = useState(1);
   const [caseQuery, setCaseQuery] = useState('');
@@ -81,6 +82,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
 
   // Inventory state
   const [items, setItems] = useState<OrthoImplantItem[]>([]);
+  const [itemsLoading, setItemsLoading] = useState(true);
   const [itemsTotal, setItemsTotal] = useState(0);
   const [itemPage, setItemPage] = useState(1);
   const [itemQuery, setItemQuery] = useState('');
@@ -134,27 +136,30 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
     } catch { /* ignore */ }
   }, []);
 
-  const loadCases = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await erpApi.orthoCases({
-        q: caseQuery,
-        stage: stageFilter,
-        exception: exceptionOnly ? 'true' : 'false',
-        page: String(casePage),
-        limit: '20',
-      });
+  useEffect(() => {
+    if (tab !== 'cases') return;
+    let active = true;
+    setCasesLoading(true);
+    erpApi.orthoCases({
+      q: caseQuery,
+      stage: stageFilter,
+      exception: exceptionOnly ? 'true' : 'false',
+      page: String(casePage),
+      limit: '20',
+    }).then((res) => {
+      if (!active) return;
       setCases(res.rows || []);
       setCasesTotal(res.total || 0);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Failed to load orthopaedic cases');
-    } finally {
-      setLoading(false);
-    }
-  }, [caseQuery, stageFilter, exceptionOnly, casePage]);
+    }).catch((e) => {
+      if (active) setErr(e instanceof Error ? e.message : 'Failed to load orthopaedic cases');
+    }).finally(() => {
+      if (active) setCasesLoading(false);
+    });
+    return () => { active = false; };
+  }, [tab, caseQuery, stageFilter, exceptionOnly, casePage, caseRevision]);
 
   const loadItems = useCallback(async () => {
-    setLoading(true);
+    setItemsLoading(true);
     try {
       const res = await erpApi.orthoItems({
         q: itemQuery,
@@ -167,7 +172,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Failed to load implant inventory');
     } finally {
-      setLoading(false);
+      setItemsLoading(false);
     }
   }, [itemQuery, kindFilter, itemPage]);
 
@@ -184,9 +189,13 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
   }, [loadSummary, loadAllInventory]);
 
   useEffect(() => {
-    if (tab === 'cases') void loadCases();
-    else void loadItems();
-  }, [tab, loadCases, loadItems]);
+    if (tab === 'inventory') void loadItems();
+  }, [tab, loadItems]);
+
+  const refreshAfterCaseChange = async () => {
+    setCaseRevision((revision) => revision + 1);
+    await Promise.all([loadSummary(), loadAllInventory()]);
+  };
 
   const handleCreateCase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,7 +222,12 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
         callNotes: '',
         items: [emptyItemRow()],
       });
-      await Promise.all([loadCases(), loadSummary(), loadAllInventory()]);
+      setTab('cases');
+      setCaseQuery('');
+      setStageFilter('all');
+      setExceptionOnly(false);
+      setCasePage(1);
+      await refreshAfterCaseChange();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Could not create request');
     } finally {
@@ -290,7 +304,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
     if (!confirm('Delete this orthopaedic implant case?')) return;
     await erpApi.deleteOrthoCase(id);
     if (activeCase?._id === id) setActiveCase(null);
-    await Promise.all([loadCases(), loadSummary(), loadAllInventory()]);
+    await refreshAfterCaseChange();
   };
 
   const handleDeleteItem = async (id: string) => {
@@ -369,7 +383,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
               tab === 'cases' ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ClipboardCheck className="h-3.5 w-3.5" /> Cases & 7-Stage Flow ({casesTotal})
+            <ClipboardCheck className="h-3.5 w-3.5" /> Cases & 7-Stage Flow ({summary.cases.totalCases ?? casesTotal})
           </button>
           <button
             type="button"
@@ -413,6 +427,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
+                aria-pressed={stageFilter === 'all'}
                 onClick={() => { setStageFilter('all'); setCasePage(1); }}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
                   stageFilter === 'all' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -424,6 +439,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                 <button
                   key={s.key}
                   type="button"
+                  aria-pressed={stageFilter === s.key}
                   onClick={() => { setStageFilter(s.key); setCasePage(1); }}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
                     stageFilter === s.key ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -437,7 +453,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
 
           {/* Cases List (Mobile Cards + Desktop Table) */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-4">
-            {loading ? (
+            {casesLoading ? (
               <LoadingSkeleton label="Loading orthopaedic implant cases" />
             ) : cases.length === 0 ? (
               <div className="py-12 text-center">
@@ -609,7 +625,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
           </div>
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-4">
-            {loading ? (
+            {itemsLoading ? (
               <LoadingSkeleton label="Loading implants & instrument sets" />
             ) : items.length === 0 ? (
               <div className="py-12 text-center">
@@ -1020,7 +1036,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
           onClose={() => setActiveCase(null)}
           onUpdated={async (updated) => {
             setActiveCase(updated);
-            await Promise.all([loadCases(), loadSummary(), loadAllInventory()]);
+            await refreshAfterCaseChange();
           }}
         />
       )}
