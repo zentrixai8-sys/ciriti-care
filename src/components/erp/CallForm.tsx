@@ -8,6 +8,16 @@ import { CallLookup } from './CallLookup';
 import { CallCoverageBadge, CallEquipmentDetails } from './CallEquipmentDetails';
 
 const statuses = { service: ['Open', 'Pending', 'Escalated', 'Resolved'], workshop: ['Waiting', 'Active', 'Hold', 'Completed'] };
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'Select category' },
+  { value: 'FUJI PMS', label: 'FUJI PMS (PMS)' },
+  { value: 'MEDICAL EQUIPMENTS', label: 'MEDICAL EQUIPMENTS (MEDIEQUIPS)' },
+  { value: 'ORTHO IMPLANTS', label: 'ORTHO IMPLANTS (ORTHO)' },
+  { value: 'SERVICE', label: 'SERVICE (SERVICE)' },
+  { value: 'FUJI BREAK DOWN CALL', label: 'FUJI BREAK DOWN CALL (FUJI BD)' },
+  { value: 'CONTRACT COLLECTION', label: 'CONTRACT COLLECTION (FUJI)' },
+  { value: 'FUJI INSTALLATION', label: 'FUJI INSTALLATION (FUJI NEW INSTALLATION)' },
+];
 export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind: CallKind; initial: CallRecord; canManage: boolean; onClose: () => void; onSaved: () => void }) {
   const id = useId();
   const [form, setForm] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState(''), [lookingUp, setLookingUp] = useState(false);
@@ -60,6 +70,7 @@ export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind:
         <label className="min-w-0 text-xs font-semibold text-slate-800">Phone<input type="tel" maxLength={30} value={form.phone} onChange={event => set('phone', event.target.value)} placeholder="Contact number" className={moduleField} /></label>
         <label className="min-w-0 text-xs font-semibold text-slate-800">Scheduled date<input type="date" value={form.scheduledDate} onChange={event => set('scheduledDate', event.target.value)} className={moduleField} /></label>
         {canManage && <div><p className="mb-1 text-xs font-semibold text-slate-800">Status</p><CustomSelect ariaLabel="Call status" value={form.status} onChange={value => set('status', value)} disabled={busy} options={statuses[kind].map(value => ({ value, label: value }))} /></div>}
+        {kind === 'service' && <div><p className="mb-1 text-xs font-semibold text-slate-800">Category</p><CustomSelect ariaLabel="Service category" value={form.category || ''} onChange={value => set('category', value)} disabled={busy} options={CATEGORY_OPTIONS} placeholder="Select category" /></div>}
         <div><p className="mb-1 text-xs font-semibold text-slate-800">Priority</p><CustomSelect ariaLabel="Call priority" value={form.priority} onChange={value => set('priority', value)} disabled={busy} options={['Low', 'Normal', 'High', 'Urgent'].map(value => ({ value, label: value }))} /></div>
         <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Issue description *<textarea required maxLength={5000} rows={3} value={form.description} onChange={event => set('description', event.target.value)} placeholder="Describe the equipment issue" className={moduleField + ' resize-y'} /></label>
         {canManage && <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Updates / completion notes<textarea maxLength={5000} rows={3} value={form.notes} onChange={event => set('notes', event.target.value)} placeholder="Service updates or completion details" className={moduleField + ' resize-y'} /></label>}

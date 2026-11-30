@@ -35,7 +35,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     return () => { alive = false; clearTimeout(timer); clearInterval(poll); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [kind, q, status, scheduledDate, view, page, revision, user.id]);
   const all = Object.values(counts).reduce((a, b) => a + b, 0), completed = counts[config.done] || 0;
-  const add = () => setForm({ requestId: crypto.randomUUID(), customerName: '', contactPerson: '', phone: '', equipmentName: '', serialNumber: '', assignedTo: '', assignedToId: null, scheduledDate: '', description: '', notes: '', status: config.statuses[0], priority: 'Normal' });
+  const add = () => setForm({ requestId: crypto.randomUUID(), customerName: '', contactPerson: '', phone: '', equipmentName: '', serialNumber: '', assignedTo: '', assignedToId: null, scheduledDate: '', description: '', notes: '', status: config.statuses[0], priority: 'Normal', category: '' });
   const saved = () => { setForm(null); setRevision(v => v + 1); };
   const [deciding, setDeciding] = useState('');
   const decide = async (id: string, decision: 'approved' | 'rejected') => {

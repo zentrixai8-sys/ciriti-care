@@ -11,7 +11,7 @@ export const CALL_CONFIG = {
 export function validateCall(body, kind) {
   const config = CALL_CONFIG[kind];
   if (!config) throw new Error('Invalid call type.');
-  const fields = { customerName: 250, contactPerson: 160, phone: 30, equipmentName: 250, serialNumber: 160, assignedTo: 160, scheduledDate: 10, description: 5000, notes: 5000, status: 30, priority: 20 };
+  const fields = { customerName: 250, contactPerson: 160, phone: 30, equipmentName: 250, serialNumber: 160, assignedTo: 160, scheduledDate: 10, description: 5000, notes: 5000, status: 30, priority: 20, category: 60 };
   const data = Object.fromEntries(Object.entries(fields).map(([key, max]) => { const value = String(body[key] || '').trim(); if (value.length > max) throw new Error(key + ' is too long.'); return [key, value]; }));
   data.status ||= config.statuses[0]; data.priority ||= 'Normal';
   if (!data.customerName || !data.equipmentName || !data.description) throw new Error('Customer, equipment and issue description are required.');
@@ -236,7 +236,7 @@ export function callRouter(kind, { database = getDb } = {}) {
         if (statusFilter && r.status !== statusFilter) return false;
         if (scheduledDate && r.scheduledDate !== scheduledDate) return false;
         if (!qLower) return true;
-        return [r.customerName, r.equipmentName, r.serialNumber, r.assignedTo, r.contactPerson, r.description, r.phone, r.siteType, r.legacyStatus]
+        return [r.customerName, r.equipmentName, r.serialNumber, r.assignedTo, r.contactPerson, r.description, r.phone, r.siteType, r.legacyStatus, r.category]
           .some(v => String(v || '').toLowerCase().includes(qLower));
       });
       const total = matched.length;
