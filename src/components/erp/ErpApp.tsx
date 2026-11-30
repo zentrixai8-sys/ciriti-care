@@ -7,6 +7,7 @@ import { StoreManagementPage } from './StoreManagementPage';
 import { PmsPage } from './PmsPage';
 import { ReportsPage } from './ReportsPage';
 import { CallsPage } from './CallsPage';
+import { SalesTargetOverview } from './OverviewTargets';
 import { playNotificationSound } from './notificationSound';
 import { SearchableSelect } from './CustomSelect';
 import { ExpensesPage } from './ExpensesPage';
@@ -92,11 +93,11 @@ const ADMIN_NAV: NavSection[] = [
         ],
       },
   ] },
+  { items: [{ key: 'followup', label: 'Sales Follow-up', icon: Navigation }] },
   {
     title: 'Sales',
     items: [
       { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
-      { key: 'followup', label: 'Follow-up', icon: Navigation },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
       { key: 'billing', label: 'Billing', icon: Receipt },
@@ -610,7 +611,7 @@ const tsOf = (v: unknown) => { const n = new Date(v as string).getTime(); return
 const leaveDates = (l: Record<string, unknown>) =>
   l.halfDay ? `${fmtDate(l.fromDate)} · ${String(l.session || 'First Half')}` : `${fmtDate(l.fromDate)} → ${fmtDate(l.toDate)}`;
 
-const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetup: PushSetup; onGo: (p: PageKey, tab?: HrTab) => void }> = ({ isEmployee, userId, pushSetup, onGo }) => {
+const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pageScope?: string; pushSetup: PushSetup; onGo: (p: PageKey, tab?: HrTab) => void }> = ({ isEmployee, userId, pageScope, pushSetup, onGo }) => {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -724,20 +725,26 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pushSetu
           sub: `${fmtMoney(expense.grandTotal)} - ${fmtDate(expense.date)}${expense.reviewNote ? ' - ' + String(expense.reviewNote) : ''}`,
           tone: 'bg-amber-50 text-amber-700', icon: Wallet });
       }
-      const newItems = knownIds ? out.filter(notice => !knownIds!.has(notice.id) && !(feed.dismissedIds || []).includes(notice.id)) : [];
-      if (newItems.length) void playNotificationSound(false, newItems.map(notice => notice.id).sort().join(','));
+      for (const notice of feed.notices || []) {
+        out.push({ id: 'notice-' + notice._id, page: 'notices', at: tsOf(notice.createdAt),
+          title: notice.title, sub: notice.body || '', tone: 'bg-amber-50 text-amber-700', icon: Bell });
+      }
+      const allowed = pageScope === undefined ? null : new Set(pageScope.split(','));
+      const visible = allowed ? out.filter(notice => allowed.has(notice.page)) : out;
+      const newItems = knownIds ? visible.filter(notice => !knownIds!.has(notice.id) && !(feed.dismissedIds || []).includes(notice.id)) : [];
+      if (newItems.length) void playNotificationSound(false, newItems.map(notice => notice.id));
       if (!knownIds) knownIds = new Set();
-      out.forEach(notice => knownIds!.add(notice.id));
-      setItems(out.sort((a, b) => b.at - a.at).slice(0, 30));
+      visible.forEach(notice => knownIds!.add(notice.id));
+      setItems(visible.sort((a, b) => b.at - a.at).slice(0, 30));
     };
     const onPush = () => { lastLoad = 0; void load(); };
     window.addEventListener('criticare:push-received', onPush);
     refreshNotices.current = () => { void load(); };
     load();
-    const t = window.setInterval(load, 300000);
+    const t = window.setInterval(load, 30000);
     document.addEventListener('visibilitychange', load);
     return () => { disposed = true; window.clearInterval(t); window.removeEventListener('criticare:push-received', onPush); document.removeEventListener('visibilitychange', load); };
-  }, [isEmployee, userId]);
+  }, [isEmployee, userId, pageScope]);
 
   // close on outside click / Escape
   useEffect(() => {
@@ -1246,12 +1253,12 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
   return (
     <>
       {/* ───────── Mobile-only dashboard ───────── */}
+      <div className="lg:hidden">
+        <p className="text-sm text-slate-500">{greeting},</p>
+        <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName}</h2>
+      </div>
+      <div className="my-5 lg:mt-0"><SalesTargetOverview onOpen={() => onGo('targets')} /></div>
       <div className="space-y-5 lg:hidden">
-        <div>
-          <p className="text-sm text-slate-500">{greeting},</p>
-          <h2 className="text-3xl font-light tracking-tight text-[#1f1f1f]">{firstName}</h2>
-        </div>
-
         <DashboardToday activity={counts ? `${enq} enquiries in the system` : 'Loading activity...'} actionLabel="View website enquiries" onOpen={() => onGo('enquiry')} />
 
         {/* Overview strip */}
@@ -1704,7 +1711,10 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   // Global appearance is stored in the DB — sync it on load (local cache applies instantly first).
   useEffect(() => { erpApi.uiSettings().then((r) => applyUiSettings(r.ui)).catch(() => {}); }, []);
   const pushSetup = usePushSetup(user.pushToken);
+  const logoutPending = useRef(false);
   const onLogout = async () => {
+    if (logoutPending.current || !window.confirm('Log out of the ERP?')) return;
+    logoutPending.current = true;
     try { await disablePush(user.pushToken); } finally { finishLogout(); }
   };
   const still = useReducedMotion();
@@ -1775,7 +1785,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const lastBackAtRef = useRef(0);
   const exitToastTimerRef = useRef<number | null>(null);
 
-  const go = (p: PageKey, tab?: HrTab, opts?: { skipHistory?: boolean }) => {
+  const go = (p: PageKey, tab?: HrTab) => {
     if (allowedPages && p !== 'profile' && !allowedPages.includes(p)) return;
     pageScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     setPage(p);
@@ -1788,17 +1798,26 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     setProfileOpen(false);
     // Landing on a grouped page (HR) from anywhere should reveal its sub-items.
     if (nav.some((n) => n.key === p && n.children)) setOpenGroup(p);
-    if (!opts?.skipHistory && p !== pageRef.current) {
-      window.history.pushState({ erpGuard: true, erpPage: p }, '');
+    if (p !== pageRef.current) {
+      lastBackAtRef.current = 0;
+      setExitToast(false);
     }
   };
 
   useEffect(() => {
     if (!window.history.state?.erpGuard) {
-      window.history.pushState({ erpGuard: true, erpPage: pageRef.current }, '');
+      window.history.replaceState({ ...window.history.state, erpBase: true }, '');
+      window.history.pushState({ erpGuard: true }, '');
     }
+    let exiting = false;
     const onPopState = () => {
+      if (exiting) {
+        if (window.history.state?.erpGuard || window.history.state?.erpBase) window.history.back();
+        return;
+      }
       if (mobileOpenRef.current || profileOpenRef.current) {
+        lastBackAtRef.current = 0;
+        setExitToast(false);
         setMobileOpen(false);
         setProfileOpen(false);
         window.history.pushState({ erpGuard: true, erpPage: pageRef.current }, '');
@@ -1807,16 +1826,16 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       if (pageRef.current !== homePage) {
         lastBackAtRef.current = 0;
         setExitToast(false);
-        go(homePage, undefined, { skipHistory: true });
-        window.history.pushState({ erpGuard: true, erpPage: homePage }, '');
+        go(homePage);
+        window.history.pushState({ erpGuard: true }, '');
         return;
       }
       const now = Date.now();
       if (now - lastBackAtRef.current <= 2000) {
         setExitToast(false);
-        if (window.history.state?.erpGuard) {
-          window.history.back();
-        }
+        exiting = true;
+        if (window.history.length <= 2) window.location.assign('/');
+        else window.history.back();
         return;
       }
       lastBackAtRef.current = now;
@@ -2105,13 +2124,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
               <CalendarCheck className="h-4 w-4 text-slate-500" />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
             </span>
-            {(isEmployee || !allowedPages) && <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pushSetup={pushSetup} onGo={(target, tab) => {
+            <NotificationBell isEmployee={isEmployee} userId={profile.id || ''} pageScope={!isEmployee ? allowedPages?.join(',') : undefined} pushSetup={pushSetup} onGo={(target, tab) => {
               const destination = new URL('/login', window.location.origin);
               destination.searchParams.set('erpPage', target);
               if (target === 'hr' && tab) destination.searchParams.set('hrTab', tab);
               destination.searchParams.set('_notification', Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
               window.location.assign(destination.href);
-            }} />}
+            }} />
             <button
               onClick={() => go('profile')}
               title="My Profile"

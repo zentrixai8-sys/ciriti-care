@@ -139,7 +139,7 @@ router.get('/notification-summary', async (req, res) => {
     const on = (k) => notif[k] !== false;
     const leaveMatch = employeeId ? { employeeId: new ObjectId(String(employeeId)), status: { $in: ['approved', 'rejected'] } } : { status: 'pending' };
     leaveMatch.deletedAt = { $exists: false };
-    const [leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests] = await Promise.all([
+    const [leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests, notices] = await Promise.all([
       on('leave') ? db.collection(COL.leaves).aggregate([
         { $match: leaveMatch }, { $sort: { createdAt: -1 } }, { $limit: 30 },
         { $lookup: { from: COL.employees, localField: 'employeeId', foreignField: '_id', pipeline: [{ $project: { username: 1 } }], as: '_employee' } },
@@ -152,9 +152,10 @@ router.get('/notification-summary', async (req, res) => {
       db.collection(COL.expenses).find(employeeId ? { employeeId: { $in: [new ObjectId(String(employeeId)), String(employeeId)] }, grandTotal: { $gt: 0 }, status: { $in: ['Approved', 'Rejected', 'Paid'] } } : { grandTotal: { $gt: 0 }, status: 'Pending' }, { projection: { employeeId: 1, grandTotal: 1, date: 1, status: 1, updatedAt: 1, createdAt: 1, reviewNote: 1 } }).sort({ updatedAt: -1 }).limit(20).toArray(),
       employeeId ? db.collection(COL.notifications).find({ recipientId: String(employeeId), entity: 'service-result' }, { projection: { title: 1, body: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
       employeeId ? [] : db.collection(process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls').find({ assignmentStatus: 'requested' }, { projection: { customerName: 1, equipmentName: 1, requestedAssigneeName: 1, requestedAt: 1, createdAt: 1 } }).sort({ requestedAt: -1 }).limit(30).toArray(),
+      !employeeId ? db.collection(COL.notifications).find({ recipientId: { $exists: false }, status: { $in: ['pending', 'unread'] }, category: { $nin: Object.keys(notif).filter(key => !on(key)) } }, { projection: { title: 1, body: 1, createdAt: 1 } }).sort({ createdAt: -1 }).limit(30).toArray() : [],
     ]);
     const state = await db.collection('notificationstates').findOne({ _id: req.accountUserId });
-    res.json({ ok: true, leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests, dismissedIds: state?.dismissedIds || [] });
+    res.json({ ok: true, leaves, visits, enquiries, tasks, leaveDecisions, expenses, serviceResults, serviceRequests, notices, dismissedIds: state?.dismissedIds || [] });
   } catch { res.status(500).json({ ok: false, error: 'Could not load notifications' }); }
 });
 
@@ -1952,9 +1953,10 @@ router.get('/visits/leads', async (req, res) => {
     const db = await getDb();
     if (!(await collectionExists(db, COL.visits))) return res.json({ ok: true, rows: [] });
     const type = req.query.type === 'lost' ? 'lost' : 'interested';
-    const scope = isEmployee(req.accountRole) ? { employeeId: { $in: [new ObjectId(req.accountUserId), String(req.accountUserId)] } } : {};
-    const emp = req.query.employeeId && ObjectId.isValid(String(req.query.employeeId)) ? { employeeId: new ObjectId(String(req.query.employeeId)) } : {};
-    const base = { customerName: { $exists: true, $nin: ['', null] }, ...scope, ...emp };
+    const employeeId = String(isEmployee(req.accountRole) ? req.accountUserId : req.query.employeeId || '');
+    if (employeeId && !ObjectId.isValid(employeeId)) return res.status(400).json({ ok: false, error: 'Invalid salesperson' });
+    const scope = employeeId ? { employeeId: { $in: [new ObjectId(employeeId), employeeId] } } : {};
+    const base = { customerName: { $exists: true, $nin: ['', null] }, ...scope };
     const filter = type === 'lost'
       ? { ...base, leadStatus: 'lost' }
       : { ...base, interested: 'yes', leadStatus: { $nin: ['lost', 'won'] } };
@@ -2461,8 +2463,15 @@ router.post('/sales-orders', async (req, res) => {
     const doc = buildEmployeeOrder({ ...body, items }, { id: req.accountUserId, name: employee?.username || employee?.name || (isEmployee(req.accountRole) ? 'Employee' : 'Admin') });
     if (!isEmployee(req.accountRole)) {
       doc.source = 'admin';
-      doc.salesPersonId = '';
-      doc.salesPersonName = '';
+      const employeeId = String(body.employeeId || '').trim();
+      let assignee;
+      if (employeeId) {
+        if (!ObjectId.isValid(employeeId)) throw new Error('Select a valid salesperson.');
+        assignee = await db.collection(COL.employees).findOne({ _id: new ObjectId(employeeId) }, { projection: { username: 1, name: 1, fullName: 1 } });
+        if (!assignee) throw new Error('Salesperson not found.');
+      }
+      doc.salesPersonId = assignee ? String(assignee._id) : '';
+      doc.salesPersonName = assignee?.username || assignee?.fullName || assignee?.name || '';
     }
     const coll = db.collection(COL.salesOrders);
     await coll.updateOne({ _id: doc._id }, { $setOnInsert: doc }, { upsert: true });

@@ -40,7 +40,7 @@ self.addEventListener('push', (event) => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const visible = windows.filter(client => client.visibilityState === 'visible');
         const target = visible.find(client => client.focused) || visible[0];
-        target?.postMessage({ type: 'criticare:push-received', id: String(data.receipt?.id || data.tag || '') + ':' + String(data.title || '') + ':' + String(data.body || '') });
+        target?.postMessage({ type: 'criticare:push-received', id: String(data.tag || data.receipt?.id || data.title || 'erp-update').replace(/^enquiry-/, 'enq-') });
       } catch { /* System notification delivery does not depend on an open window. */ }
     }
     await acknowledge(stage);

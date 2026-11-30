@@ -229,7 +229,7 @@ const toNum = (v: unknown): number | null => { const n = Number(v); return v !==
 function pointsOf(v: Visit): { markers: MapPoint[]; path: MapPoint[] } {
   const mk = (lat: unknown, lon: unknown, label: string, color: string): MapPoint | null => {
     const la = toNum(lat), lo = toNum(lon);
-    return la != null && lo != null ? { lat: la, lon: lo, label, color } : null;
+    return la != null && lo != null && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? { lat: la, lon: lo, label, color } : null;
   };
   const d = mk(v.departLatitude, v.departLongitude, 'Departed', '#0ea5e9');
   const a = mk(v.arriveLatitude, v.arriveLongitude, 'Reached', '#8b5cf6');
@@ -581,6 +581,15 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const [live, setLive] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [query, setQuery] = useState('');
+  const [employeeFilter, setEmployeeFilter] = useState('');
+  const [employeeOptions, setEmployeeOptions] = useState<EmployeeOption[]>([]);
+  const [mapPersonKey, setMapPersonKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!admin) return;
+    let active = true;
+    erpApi.employees().then(({ rows }) => { if (active) setEmployeeOptions(rows || []); }).catch(() => {});
+    return () => { active = false; };
+  }, [admin]);
   const [tab, setTab] = useState<'summary' | 'all' | 'interested' | 'lost'>('summary');
   const [layout, setLayout] = useState<'grid' | 'list'>(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'list' : 'grid',
@@ -600,7 +609,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 15;
-  useEffect(() => { setPage(1); }, [query, date, shift, live, tab]);
+  useEffect(() => { setPage(1); }, [query, date, shift, live, tab, employeeFilter]);
 
   // Export every checked-out visit for the selected date's month, including the Interested answer.
   const exportVisits = async () => {
@@ -651,8 +660,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
           discussionPoint: v.discussionPoint || c.discussionPoint,
           outDateTime: v.outDateTime || c.checkoutDateTime,
           outAddress: v.outAddress || c.address,
-          outLatitude: v.outLatitude ?? c.latitude,
-          outLongitude: v.outLongitude ?? c.longitude,
+          outLatitude: v.outLatitude === '' ? c.latitude : v.outLatitude ?? c.latitude,
+          outLongitude: v.outLongitude === '' ? c.longitude : v.outLongitude ?? c.longitude,
         };
       });
       setVisits(rows);
@@ -684,11 +693,12 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
       ? visits.filter((v) => v.status === 'started' || v.status === 'arrived')
       : visits.filter((v) => (v.shift || 'morning') === shift);
     return base.filter((v) => {
+      if (admin && employeeFilter && v.employeeId !== employeeFilter) return false;
       if (!q) return true;
       return [v.employeeName, v.salesPersonName, v.doctorName, v.customerName, v.city, v.address, v.arriveAddress, v.departAddress]
         .some((x) => x && String(x).toLowerCase().includes(q));
     });
-  }, [visits, shift, live, query]);
+  }, [visits, shift, live, query, admin, employeeFilter]);
 
   const persons = useMemo<Person[]>(() => {
     const map = new Map<string, Person>();
@@ -701,6 +711,17 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
   }, [filtered]);
 
   const detailPerson = detailKey ? persons.find((p) => p.key === detailKey) || null : null;
+
+  const mapPerson = admin && mapPersonKey ? persons.find(person => person.key === mapPersonKey) : null;
+  const visitLocations = mapPerson ? visits.filter(visit => (visit.employeeId || visit.salesPersonName || '—') === mapPerson.key).map(visit => {
+    const { markers, path } = pointsOf(visit);
+    return { path, markers: markers.map(marker => ({ ...marker, label: (visit.customerName || 'Visit') + ' — ' + marker.label })) };
+  }) : [];
+  const locationMarkers = visitLocations.flatMap(location => location.markers);
+  const filterChoices = new Map(employeeOptions.map(employee => [employee._id, employee.name + (employee.empCode ? ' (' + employee.empCode + ')' : '')]));
+  visits.forEach(visit => {
+    if (visit.employeeId && !filterChoices.has(visit.employeeId)) filterChoices.set(visit.employeeId, visit.employeeName || visit.salesPersonName || 'Employee');
+  });
 
   // employeeId → approved leave covering the selected date (compared as local YYYY-MM-DD)
   const leaveByEmp = useMemo(() => {
@@ -718,9 +739,10 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
     if (live) return [];
     const q = query.trim().toLowerCase();
     return [...leaveByEmp.entries()]
+      .filter(([id]) => !admin || !employeeFilter || id === employeeFilter)
       .filter(([id]) => !persons.some((p) => p.employeeId === id))
       .filter(([, l]) => !q || String(l.employeeName || '').toLowerCase().includes(q));
-  }, [leaveByEmp, persons, live, query]);
+  }, [leaveByEmp, persons, live, query, admin, employeeFilter]);
   const leaveTitle = (l: Record<string, unknown>) => (l.halfDay ? 'Half Day Leave' : 'On Leave');
   const leaveType = (l: Record<string, unknown>) => `${String(l.type || 'Leave')}${l.halfDay ? ` · ${String(l.session || 'First Half')}` : ''}`;
   const leaveRange = (l: Record<string, unknown>) => {
@@ -765,6 +787,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
           <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-base font-semibold sm:w-auto sm:text-sm text-slate-700 shadow-sm outline-none focus:border-cyan-400" />
         </div>
+        {admin && <div className="min-w-44 flex-1 sm:flex-none"><CustomSelect ariaLabel="Filter by salesperson" value={employeeFilter} onChange={setEmployeeFilter} options={[{ value: '', label: 'All salespeople' }, ...Array.from(filterChoices, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))]} /></div>}
         {/* morning / live meeting toggle */}
         <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto">
           <button onClick={() => { setShift('morning'); setLive(false); }}
@@ -813,7 +836,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
 
       {/* Body */}
       {tab === 'interested' || tab === 'lost' ? (
-        <SalesLeadsPanel type={tab} layout={layout} query={query} employeeId={admin ? undefined : user.id || undefined} onChanged={load} />
+        <SalesLeadsPanel type={tab} layout={layout} query={query} employeeId={admin ? employeeFilter || undefined : user.id || undefined} onChanged={load} />
       ) : loading ? <LoadingSkeleton layout="cards" rows={3} label="Loading visit plans" /> : totalCompanies === 0 && (leaveOnly.length === 0 || tab === 'all') ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white px-3 py-8 text-center sm:py-16 shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
@@ -864,6 +887,7 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
                       <td data-label="Pending" className="px-4 py-3 text-center font-semibold text-amber-600"><div className="erp-mobile-value">{p.visits.length - done}</div></td>
                       <td data-label="Status" className="px-4 py-3"><div className="erp-mobile-value">{status}</div></td>
                       <td data-label="Action" className="px-4 py-3 text-right"><div className="erp-mobile-value">
+                        {admin && <button type="button" onClick={event => { event.stopPropagation(); setMapPersonKey(p.key); }} className="mr-3 min-h-9 font-semibold text-cyan-800">Visit locations</button>}
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700">View <ChevronRight className="h-3.5 w-3.5" /></span>
                       </div></td>
                     </tr>
@@ -916,7 +940,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
             const done = p.visits.filter((v) => v.status === 'completed').length;
             const leave = live ? undefined : leaveByEmp.get(p.employeeId);
             return (
-              <motion.button key={p.key} onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
+              <div key={p.key} className="min-w-0">
+              <motion.button onClick={() => setDetailKey(p.key)} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}
                 className="group block w-full min-w-0 max-w-full rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-lg">
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2b2b2b] to-black text-sm font-bold text-white">{initialsOf(p.name)}</span>
@@ -961,6 +986,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
                   </div>
                 )}
               </motion.button>
+              {admin && <button type="button" onClick={() => setMapPersonKey(p.key)} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-cyan-800"><MapPin className="h-4 w-4" /> Visit locations</button>}
+              </div>
             );
           })}
         </div>
@@ -1075,6 +1102,15 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
 
       <AnimatePresence>
         {planOpen && <NewPlanModal user={user} admin={admin} shift={shift} date={date} onClose={() => setPlanOpen(false)} onSaved={() => { setPlanOpen(false); load(); }} />}
+        {mapPerson && <div className="fixed inset-0 z-[180] flex items-center justify-center bg-black/50 p-4" onClick={() => setMapPersonKey(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="visit-locations-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setMapPersonKey(null); }} className="max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="visit-locations-title" className="font-semibold text-slate-900">{mapPerson.name} &middot; Visit locations &middot; {date}</h2>
+              <button type="button" autoFocus onClick={() => setMapPersonKey(null)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-slate-700">Close</button>
+            </div>
+            {locationMarkers.length ? <TrackMap markers={locationMarkers} paths={visitLocations.map(location => location.path)} /> : <p className="py-5 text-sm text-slate-600">No GPS locations recorded for these visits.</p>}
+          </section>
+        </div>}
         {detailPerson && <DetailModal person={detailPerson} shift={shift} onClose={() => setDetailKey(null)} onChanged={load} />}
       </AnimatePresence>
 

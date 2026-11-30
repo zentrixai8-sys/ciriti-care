@@ -51,9 +51,11 @@ export const TrackMap: React.FC<{ markers: MapPoint[]; path?: MapPoint[]; paths?
         lines.forEach(line => { if (line.length > 1) L.polyline(line, { color: '#0ea5e9', weight: 3, opacity: 0.75 }).addTo(group); });
 
         markers.filter(valid).forEach((p) => {
+          const tooltip = document.createElement('span');
+          tooltip.textContent = p.label || p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
           L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: p.color || '#0ea5e9', fillOpacity: 1 })
             .addTo(group)
-            .bindTooltip(p.label || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`, { direction: 'top' });
+            .bindTooltip(tooltip, { direction: 'top' });
         });
 
         const bounds = (!paths && latlngs.length ? latlngs : markers.filter(valid).map((m) => [m.lat, m.lon] as [number, number]));

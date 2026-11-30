@@ -488,7 +488,9 @@ export function targetActualPipeline(metric, start, end, employeeId) {
   const date = { $convert: { input: { $ifNull: ['$orderDate', '$createdAt'] }, to: 'date', onError: null, onNull: null } };
   const conditions = [
     { $gte: [date, start] }, { $lt: [date, end] },
-    { $not: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['cancelled', 'canceled']] }] },
+    ...['$status', '$approvalStatus', '$workflowStage'].map(field => ({
+      $not: [{ $in: [{ $toLower: { $ifNull: [field, ''] } }, ['cancelled', 'canceled', 'rejected']] }],
+    })),
   ];
   if (employeeId) conditions.push({ $eq: [{ $convert: { input: '$salesPersonId', to: 'string', onError: '', onNull: '' } }, String(employeeId)] });
   const pipeline = [{ $match: { $expr: { $and: conditions } } }];

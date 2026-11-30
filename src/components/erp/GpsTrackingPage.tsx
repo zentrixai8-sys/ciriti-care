@@ -291,7 +291,7 @@ export const GpsTrackingPage: React.FC<{ user: ErpUser }> = ({ user }) => {
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/70 bg-white py-16 text-center shadow-sm">
           <Inbox className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-          <p className="text-sm text-slate-400">No visit GPS yet. Check In / Check Out locations from Sales Follow-up show here.</p>
+          <p className="text-sm text-slate-400">No visit GPS yet. Departure, arrival, checkout, and recorded route locations from Sales Follow-up show here.</p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">

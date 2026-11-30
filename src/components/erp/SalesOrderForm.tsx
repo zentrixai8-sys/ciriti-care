@@ -2,7 +2,7 @@ import { lockScroll } from '../../utils/smoothScroll';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X, Trash2, Loader2, Truck, Check, Banknote, Landmark, Clock } from 'lucide-react';
-import { erpApi, fmtMoney, type ProductOption, type CustomerOption } from './erpApi';
+import { erpApi, fmtMoney, type ProductOption, type CustomerOption, type EmployeeOption } from './erpApi';
 import { OrderProductPicker } from './OrderProductPicker';
 
 type Item = { key: string; productId: string; productName: string; quantity: string; unitPrice: string; gstRate: string };
@@ -10,12 +10,22 @@ const newItem = (): Item => ({ key: crypto.randomUUID(), productId: '', productN
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const field = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-400 bg-white px-3 py-2 text-base font-medium text-slate-900 placeholder:text-slate-600 placeholder:opacity-100 hover:border-slate-500 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 sm:text-sm';
 
-export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function SalesOrderForm({ onClose, onSaved, allowAssignment = false }: { onClose: () => void; onSaved: () => void; allowAssignment?: boolean }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [customer, setCustomer] = useState({ name: '', phone: '', city: '', address: '' });
   const [suggestions, setSuggestions] = useState<CustomerOption[]>([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [items, setItems] = useState<Item[]>(() => [newItem()]);
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [employeeId, setEmployeeId] = useState('');
+  const [assignmentError, setAssignmentError] = useState('');
+  useEffect(() => {
+    if (!allowAssignment) return;
+    let active = true;
+    erpApi.employees().then(({ rows }) => { if (active) setEmployees(rows || []); })
+      .catch(() => { if (active) setAssignmentError('Could not load salespeople.'); });
+    return () => { active = false; };
+  }, [allowAssignment]);
   const [paymentMethod, setPaymentMethod] = useState('credit');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +39,7 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !savingRef.current) closeRef.current();
       if (event.key !== 'Tab') return;
-      const nodes = formRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+      const nodes = formRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled)');
       if (!nodes?.length) return;
       const first = nodes[0], last = nodes[nodes.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -58,7 +68,7 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
     if (items.some((item) => !item.productId)) { setError('Select a product for every item.'); return; }
     setSaving(true); setError('');
     try {
-      await erpApi.createSalesOrder({ requestId, customer, paymentMethod, items: items.map((item) => ({ productId: item.productId, productName: item.productName, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice), gstRate: Number(item.gstRate) })) });
+      await erpApi.createSalesOrder({ requestId, employeeId: employeeId || undefined, customer, paymentMethod, items: items.map((item) => ({ productId: item.productId, productName: item.productName, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice), gstRate: Number(item.gstRate) })) });
       onSaved();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not create order.'); }
     finally { setSaving(false); }
@@ -90,6 +100,13 @@ export function SalesOrderForm({ onClose, onSaved }: { onClose: () => void; onSa
             <button type="button" disabled={items.length >= 100} onClick={() => setItems([...items, newItem()])} className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#9a7b26] text-[11px] font-semibold text-[#73530d] disabled:opacity-40"><Plus className="h-3.5 w-3.5" />Add another item</button>
           </section>
 
+          {allowAssignment && <label className="block space-y-1 text-xs font-semibold text-slate-700">Salesperson
+            <select className={field} value={employeeId} onChange={event => setEmployeeId(event.target.value)}>
+              <option value="">Unassigned</option>
+              {employees.map(employee => <option key={employee._id} value={employee._id}>{employee.name}{employee.empCode ? ' (' + employee.empCode + ')' : ''}</option>)}
+            </select>
+            {assignmentError && <span role="alert" className="block text-red-700">{assignmentError}</span>}
+          </label>}
           <section aria-labelledby="so-payment-label"><h3 id="so-payment-label" className="mb-2 text-xs font-semibold text-slate-700">Payment method</h3><div role="group" aria-labelledby="so-payment-label" className="grid grid-cols-3 gap-2">{[{ value: 'credit', label: 'Credit', icon: Clock }, { value: 'cash', label: 'Cash', icon: Banknote }, { value: 'bank_transfer', label: 'Bank transfer', icon: Landmark }].map(({ value, label, icon: Icon }) => <button type="button" key={value} onClick={() => setPaymentMethod(value)} aria-pressed={paymentMethod === value} className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-1.5 text-[11px] font-semibold ${paymentMethod === value ? 'border-[#d9be59] bg-[#fff3ca] text-[#735917]' : 'border-slate-400 bg-white text-slate-700'}`}><Icon className="h-3.5 w-3.5 shrink-0" />{label}</button>)}</div></section>
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</p>}
         </fieldset>

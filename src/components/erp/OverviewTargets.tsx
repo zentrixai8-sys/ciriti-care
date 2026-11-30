@@ -76,3 +76,79 @@ function PlanVsActualBar({ target, actual, format, onOpen }: { target: number; a
       </svg>
     </button>);
 }
+
+const salesPeriods = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' } as const;
+const orderAmount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+
+export function SalesTargetOverview({ onOpen }: { onOpen: () => void }) {
+  const [rows, setRows] = useState<Target[] | null>(null);
+  const [period, setPeriod] = useState<Target['period']>('monthly');
+  const [metric, setMetric] = useState<Target['metric']>('amount');
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    const load = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const result = await erpApi.targets();
+        if (active) {
+          setRows(result.rows.filter(row => row.employeeId));
+          setError(false);
+        }
+      } catch { if (active) setError(true); }
+      finally { pending = false; }
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [retry]);
+
+  const comparable = rows?.filter(row => row.metric === metric);
+  const available = (Object.keys(salesPeriods) as Target['period'][]).filter(key => comparable?.some(row => row.period === key));
+  const selected = available.includes(period) ? period : available[0] || period;
+  const format = (value: number) => metric === 'amount' ? orderAmount.format(value) : value.toLocaleString('en-IN');
+  const visible = comparable?.filter(row => row.period === selected).sort((a, b) => (a.employeeName || '').localeCompare(b.employeeName || ''));
+  return <section aria-labelledby="sales-target-overview" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h3 id="sales-target-overview" className="font-semibold text-slate-900">Sales targets by salesperson</h3>
+      <div className="flex flex-wrap items-center gap-3">
+        <CustomSelect ariaLabel="Sales target metric" value={metric} onChange={value => setMetric(value as Target['metric'])}
+          options={[{ value: 'amount', label: 'Order amount' }, { value: 'clients', label: 'New clients' }]} />
+        {available.length > 1 && <CustomSelect ariaLabel="Sales target period" value={selected} onChange={value => setPeriod(value as Target['period'])}
+          options={available.map(value => ({ value, label: salesPeriods[value] }))} />}
+        {available.length === 1 && <span className="text-sm text-slate-600">{salesPeriods[selected]}</span>}
+        <button type="button" onClick={onOpen} className="min-h-10 text-sm font-semibold text-teal-700">View targets</button>
+      </div>
+    </div>
+    {error && <p role="alert" className="text-sm text-red-700">Could not refresh sales targets. <button type="button" onClick={() => setRetry(value => value + 1)} className="font-semibold underline">Retry</button></p>}
+    {!rows && !error && <SkeletonBlock className="h-16 w-full" />}
+    {visible && !visible.length && <p className="text-sm text-slate-600">No salesperson targets are assigned for this metric.</p>}
+    {!!visible?.length && <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm tabular-nums">
+        <caption className="sr-only">{salesPeriods[selected]} {metric === 'amount' ? 'order amount' : 'new client'} targets</caption>
+        <thead className="border-b border-slate-200 text-xs text-slate-600"><tr>
+          <th scope="col" className="py-2 pr-3">Salesperson</th>
+          <th scope="col" className="p-2 text-right">Target</th>
+          <th scope="col" className="p-2 text-right">Achievement</th>
+          <th scope="col" className="p-2 text-right">Remaining</th>
+        </tr></thead>
+        <tbody>{visible.map(row => <tr key={row._id} className="border-b border-slate-100 last:border-0">
+          <th scope="row" className="py-2 pr-3 font-semibold">{row.employeeName || 'Employee'}</th>
+          <td className="whitespace-nowrap p-2 text-right">{format(row.target)}</td>
+          <td className="whitespace-nowrap p-2 text-right text-emerald-800">{format(row.actual)}</td>
+          <td className="whitespace-nowrap p-2 text-right">{format(Math.max(0, row.target - row.actual))}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </section>;
+}

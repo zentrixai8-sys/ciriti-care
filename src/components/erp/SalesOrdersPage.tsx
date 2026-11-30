@@ -378,7 +378,7 @@ export function SalesOrdersPage({
 
       {/* Stage 1: Create Sales Order Modal */}
       {createOpen && (
-        <SalesOrderForm
+        <SalesOrderForm allowAssignment
           onClose={() => setCreateOpen(false)}
           onSaved={() => {
             setCreateOpen(false);

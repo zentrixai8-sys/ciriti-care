@@ -110,3 +110,23 @@ test('identical and antipodal GPS points remain finite and zero coordinates rema
   assert.equal(result.cursor.firstBatch[1].distanceKm, 0);
   assert.ok(Math.abs(result.cursor.firstBatch[2].distanceKm - 20015.114) < 0.002);
 });
+
+test('visit normalization adds arrival and in-transit samples to the daily route', { skip: !databaseAvailable }, async () => {
+  const pipeline = visitGpsPipeline(visitGpsQuery({}), { visits: 'visits', employees: 'employees' }, {});
+  const start = pipeline.findIndex(stage => stage.$set?._checkout);
+  const at = minute => new Date(Date.UTC(2026, 10, 17, 4, minute));
+  const db = await getDb();
+  const result = await db.command({ aggregate: 1, pipeline: [{ $documents: [{
+    _id: new ObjectId(), employeeId: new ObjectId(), customerName: 'Test visit', salesPersonName: 'Test employee',
+    departDateTime: at(0), departLatitude: 0, departLongitude: 0,
+    arriveDateTime: at(20), arriveLatitude: 0, arriveLongitude: 1,
+    outDateTime: at(30), outLatitude: 0, outLongitude: 1,
+    track: [
+      { at: at(10), lat: 1, lon: 0 },
+      { at: at(25), lat: 50, lon: 50 },
+    ],
+  }] }, ...pipeline.slice(start)], cursor: {}, maxTimeMS: 15000 });
+  const [route] = result.cursor.firstBatch;
+  assert.deepEqual(route.rows.map(row => row.source), ['Check Out', 'Arrival', 'Route GPS', 'Check In']);
+  assert.ok(Math.abs(route.summary[0].distanceKm - 268.445) < 0.002);
+});

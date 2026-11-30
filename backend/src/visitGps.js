@@ -74,28 +74,44 @@ export function visitGpsPipeline(options, { visits, employees }, scope) {
   const mobile = options.mobile && options.mobile !== 'all' ? { mobileNumber: options.mobile } : {};
   const search = options.q ? { $expr: { $or: ['mobileNumber', 'name', 'customerName', 'address'].map(field => ({ $gte: [{ $indexOfCP: [{ $toLower: string('$' + field) }, options.q] }, 0] })) } } : {};
   const listing = { ...mobile, ...search, _valid: true };
-  const point = (kind, lat, lon, address, at) => ({
-    _id: { $concat: [{ $toString: '$_id' }, '-' + kind] }, visitId: { $toString: '$_id' },
+  const point = (kind, lat, lon, address, at, source, order, index = '') => ({
+    _id: { $concat: [{ $toString: '$_id' }, '-' + kind, index] }, visitId: { $toString: '$_id' },
     employeeKey: { $cond: [{ $ne: [string('$employeeId'), ''] }, string('$employeeId'), { $concat: ['unassigned-', { $toString: '$_id' }] }] },
     mobileNumber: string({ $arrayElemAt: ['$_e.phone', 0] }),
     name: { $ifNull: [{ $arrayElemAt: ['$_e.username', 0] }, { $ifNull: ['$salesPersonName', ''] }] }, customerName: '$customerName',
     latitude: coordinate(lat), longitude: coordinate(lon), address: { $ifNull: [address, ''] }, dateTime: date(at),
-    source: kind === 'in' ? 'Check In' : 'Check Out', _sortOrder: kind === 'in' ? 0 : 1,
+    source, _sortOrder: order,
   });
   const checkout = (current, legacy) => ({ $cond: ['$outDateTime', current, legacy] });
+  const checkoutTime = checkout('$outDateTime', '$_checkout.checkoutDateTime');
+  const trackPoint = index => ({ $arrayElemAt: ['$_track', index] });
+  const trackPoints = { $map: {
+    input: { $range: [0, { $size: '$_track' }] }, as: 'index',
+    in: { $let: { vars: { ping: trackPoint('$index') }, in:
+      point('track-', '$ping.lat', '$ping.lon', '', '$ping.at', 'Route GPS', 1, string('$index')),
+    } },
+  } };
   return [
     { $match: scope },
-    { $project: { employeeId: 1, customerName: 1, salesPersonName: 1, departLatitude: 1, departLongitude: 1, departAddress: 1, departDateTime: 1, outDateTime: 1, outLatitude: 1, outLongitude: 1, outAddress: 1 } },
+    { $project: { employeeId: 1, customerName: 1, salesPersonName: 1, departLatitude: 1, departLongitude: 1, departAddress: 1, departDateTime: 1, outDateTime: 1, outLatitude: 1, outLongitude: 1, outAddress: 1, arriveDateTime: 1, arriveLatitude: 1, arriveLongitude: 1, arriveAddress: 1, track: 1 } },
     { $set: { _employeeObjectId: { $convert: { input: '$employeeId', to: 'objectId', onNull: null, onError: null } }, _legacyIds: ['$_id', { $toString: '$_id' }] } },
     { $lookup: { from: employees, localField: '_employeeObjectId', foreignField: '_id', pipeline: [{ $project: { username: 1, phone: 1 } }], as: '_e' } },
     { $lookup: { from: visits, localField: '_legacyIds', foreignField: 'visitId', pipeline: [
       { $match: { customerName: { $in: [null, ''] } } }, { $project: { latitude: 1, longitude: 1, address: 1, checkoutDateTime: 1 } }, { $sort: { _id: -1 } }, { $limit: 1 },
     ], as: '_legacy' } },
     { $set: { _checkout: { $arrayElemAt: ['$_legacy', 0] } } },
-    { $project: { points: [
-      point('in', '$departLatitude', '$departLongitude', '$departAddress', '$departDateTime'),
-      point('out', checkout('$outLatitude', '$_checkout.latitude'), checkout('$outLongitude', '$_checkout.longitude'), checkout('$outAddress', '$_checkout.address'), checkout('$outDateTime', '$_checkout.checkoutDateTime')),
-    ] } },
+    { $set: { _track: { $cond: [{ $isArray: '$track' }, '$track', []] } } },
+    { $set: { _track: { $filter: { input: '$_track', as: 'ping', cond: {
+      $let: { vars: { at: date('$ping.at'), depart: date('$departDateTime'), end: { $ifNull: [date('$arriveDateTime'), date(checkoutTime)] } },
+        in: { $and: [{ $ne: ['$at', null] }, { $ne: ['$depart', null] }, { $gt: ['$at', '$depart'] },
+          { $or: [{ $eq: ['$end', null] }, { $lt: ['$at', '$end'] }] }] },
+      },
+    } } } } },
+    { $project: { points: { $concatArrays: [[
+      point('in', '$departLatitude', '$departLongitude', '$departAddress', '$departDateTime', 'Check In', 0),
+      point('arrive', '$arriveLatitude', '$arriveLongitude', '$arriveAddress', '$arriveDateTime', 'Arrival', 2),
+      point('out', checkout('$outLatitude', '$_checkout.latitude'), checkout('$outLongitude', '$_checkout.longitude'), checkout('$outAddress', '$_checkout.address'), checkoutTime, 'Check Out', 3),
+    ], trackPoints] } } },
     { $unwind: '$points' }, { $replaceWith: '$points' },
     { $match: { dateTime: { $ne: null } } }, { $match: period },
     ...gpsDistanceStages(),
