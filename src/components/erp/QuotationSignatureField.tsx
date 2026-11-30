@@ -2,8 +2,9 @@ import React, { useRef, useState } from 'react';
 import { PenLine, Upload, Eraser, Loader2 } from 'lucide-react';
 import { signaturePng, type QuotationSignatureInput } from '../../utils/quotationSignature';
 
-export function QuotationSignatureField({ value, onChange, signerName, disabled, onBusyChange }: {
+export function QuotationSignatureField({ value, savedImage, onChange, signerName, disabled, onBusyChange }: {
   value: QuotationSignatureInput | null;
+  savedImage?: string;
   onChange: (value: QuotationSignatureInput | null) => void;
   signerName?: string;
   disabled?: boolean;
@@ -17,6 +18,7 @@ export function QuotationSignatureField({ value, onChange, signerName, disabled,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const locked = disabled || busy;
+  const preview = value?.imageData || savedImage;
   const clear = () => {
     const element = canvas.current;
     if (element) element.getContext('2d')?.clearRect(0, 0, element.width, element.height);
@@ -55,7 +57,7 @@ export function QuotationSignatureField({ value, onChange, signerName, disabled,
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" disabled={locked} onClick={() => { clear(); setDrawingMode(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:opacity-50"><PenLine className="h-4 w-4" /> Draw signature</button>
         <button type="button" disabled={locked} onClick={() => fileInput.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload image</button>
-        {(value || hasInk) && <button type="button" disabled={locked} onClick={clear} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"><Eraser className="h-4 w-4" /> Clear</button>}
+        {(preview || hasInk) && <button type="button" disabled={locked} onClick={clear} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"><Eraser className="h-4 w-4" /> Clear</button>}
       </div>
       <input ref={fileInput} aria-label="Upload signature image" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={locked} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
       {drawingMode ? <div className="relative overflow-hidden rounded-xl border border-dashed border-slate-400 bg-white">
@@ -69,7 +71,7 @@ export function QuotationSignatureField({ value, onChange, signerName, disabled,
           }}
           onPointerMove={(e) => { if (drawing.current !== e.pointerId) return; const ctx = e.currentTarget.getContext('2d'); const [x, y] = point(e); ctx?.lineTo(x, y); ctx?.stroke(); setHasInk(true); }}
           onPointerUp={finish} onPointerCancel={finish} />
-      </div> : value ? <div className="rounded-xl border border-slate-200 bg-white p-3"><img src={value.imageData} alt="Signature preview" className="mx-auto h-24 max-w-full object-contain" /></div> : null}
+      </div> : preview ? <div className="rounded-xl border border-slate-200 bg-white p-3"><img src={preview} alt="Signature preview" className="mx-auto h-24 max-w-full object-contain" /></div> : null}
       {value && <p className="mt-2 text-xs font-semibold text-emerald-700">Signature ready for the PDF.</p>}
       {error && <p role="alert" className="mt-2 text-xs font-medium text-red-700">{error}</p>}
     </section>

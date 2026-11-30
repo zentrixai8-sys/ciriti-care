@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { saveUploadedBuffer } from './fileStorage.js';
 
 const MAX_BYTES = 200 * 1024;
 
@@ -33,13 +34,17 @@ export async function resolveQuotationSalesperson(db, collection, employeeId, ac
   return { id, name: String(employee.username || employee.name || employee.fullName || employee.empCode || 'Salesperson') };
 }
 
-export function quotationSignatureSnapshot(validated, salesperson, now = new Date(), recordedBy = salesperson) {
+export async function quotationSignatureSnapshot(validated, salesperson, now = new Date(), recordedBy = salesperson, upload = saveUploadedBuffer) {
   if (!validated) return null;
   if (!salesperson?.id || !salesperson?.name) throw new Error('Select a salesperson before adding their signature.');
+  const { url: imageUrl } = await upload({
+    buffer: Buffer.from(validated.imageData.split(',')[1], 'base64'),
+    folder: 'quotation-signatures', originalName: 'signature.png', contentType: 'image/png',
+  });
   // The signature belongs to the assigned salesperson. Record the authenticated
   // uploader separately when an administrator adds it on the salesperson's behalf.
   return {
-    ...validated, signedById: String(salesperson.id), signedBy: String(salesperson.name), signedAt: now,
+    imageUrl, method: validated.method, signedById: String(salesperson.id), signedBy: String(salesperson.name), signedAt: now,
     recordedById: String(recordedBy.id), recordedBy: String(recordedBy.name),
   };
 }

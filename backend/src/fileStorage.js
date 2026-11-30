@@ -2,8 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
+import { getDb } from './db.js';
 
-// Root directory where all uploaded files live.
+// Legacy local files remain readable through the existing URLs.
 // On KVM1, set UPLOAD_DIR=/path/to/your/uploads/root in backend/.env
 // (the folder containing billImage, chalan, customerSignature, servicePdf, etc.).
 export function getUploadDir() {
@@ -13,6 +14,7 @@ export function getUploadDir() {
 
 // Existing folders on KVM1 + ERP folders
 export const KNOWN_UPLOAD_FOLDERS = [
+  'general',
   'billImage',
   'chalan',
   'companySeal',
@@ -28,6 +30,10 @@ export const KNOWN_UPLOAD_FOLDERS = [
   'parts',
   'quotations',
   'career-resumes',
+  'criticare/pms',
+  'criticare/store',
+  'criticare/training-manuals',
+  'ortho-handover',
 ];
 
 const FOLDER_ALIASES = {
@@ -93,7 +99,19 @@ export function publicBaseUrl(req) {
   return host ? `${proto}://${host}` : '';
 }
 
-export async function saveUploadedBuffer({ buffer, folder, originalName, contentType, pdfOnly = false }) {
+const UPLOAD_RECORDS = 'erp_upload_links';
+
+export function isCloudinaryAssetUrl(value, resourceType, cloudName = process.env.CLOUDINARY_CLOUD_NAME) {
+  try {
+    const url = new URL(value);
+    const [, account, type, delivery, ...asset] = url.pathname.split('/');
+    return url.origin === 'https://res.cloudinary.com' && !url.username && !url.password &&
+      !!cloudName && account === cloudName.trim() &&
+      (!resourceType || resourceType === type) && delivery === 'upload' && asset.some(Boolean);
+  } catch { return false; }
+}
+
+export async function saveUploadedBuffer({ buffer, folder, originalName, contentType, pdfOnly = false }, { request = fetch, env = process.env } = {}) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error('Empty file received.');
   }
@@ -108,24 +126,58 @@ export async function saveUploadedBuffer({ buffer, folder, originalName, content
   if (pdfOnly && ext !== '.pdf') {
     throw new Error('Only PDF files are allowed.');
   }
+  if (ext === '.pdf' && buffer.toString('ascii', 0, 5) !== '%PDF-') {
+    throw new Error('The file is not a valid PDF.');
+  }
 
   const safeFolder = resolveSafeFolder(folder);
   const safeName = buildSafeFilename(originalName, ext);
-  const rootDir = getUploadDir();
-  const targetDir = path.join(rootDir, safeFolder);
-  await fs.mkdir(targetDir, { recursive: true });
-  const fullPath = path.join(targetDir, safeName);
-  await fs.writeFile(fullPath, buffer);
+  const cloudName = String(env.CLOUDINARY_CLOUD_NAME || '').trim();
+  const key = String(env.CLOUDINARY_API_KEY || '').trim();
+  const secret = String(env.CLOUDINARY_API_SECRET || '').trim();
+  const preset = String(env.CLOUDINARY_UPLOAD_PRESET || '').trim();
+  if (!/^[a-z0-9_-]+$/i.test(cloudName) || (!(key && secret) && !preset)) {
+    throw Object.assign(new Error('Cloudinary uploads are not configured.'), { status: 503 });
+  }
+  const resourceType = ext === '.pdf' ? 'raw' : 'image';
+  const form = new FormData();
+  form.set('file', new Blob([buffer], { type: resourceType === 'raw' ? 'application/pdf' : `image/${ext === '.jpg' ? 'jpeg' : ext.slice(1)}` }), safeName);
+  form.set('folder', `criticare/${safeFolder.replace(/^criticare\//, '')}`);
+  const headers = {};
+  if (key && secret) {
+    headers.Authorization = 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64');
+  } else {
+    form.set('upload_preset', preset);
+  }
 
-  const relativePath = `/uploads/${safeFolder}/${safeName}`;
+  let result;
+  try {
+    const response = await request(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, {
+      method: 'POST', body: form, headers, signal: AbortSignal.timeout(30000), redirect: 'error',
+    });
+    result = await response.json();
+    if (!response.ok || !result?.public_id || !isCloudinaryAssetUrl(result.secure_url, resourceType, cloudName)) {
+      throw new Error('Invalid Cloudinary response');
+    }
+  } catch {
+    throw Object.assign(new Error('Could not upload the file to Cloudinary. Please try again.'), { status: 502 });
+  }
   return {
-    relativePath,
+    url: result.secure_url,
+    publicId: result.public_id,
     folder: safeFolder,
     filename: safeName,
     bytes: buffer.length,
-    format: ext.replace(/^\./, ''),
-    resourceType: ext === '.pdf' ? 'raw' : 'image',
+    format: result.format || ext.slice(1),
+    resourceType,
   };
+}
+
+export async function listCloudinaryFiles(folder, limit = 200) {
+  const db = await getDb();
+  const files = await db.collection(UPLOAD_RECORDS).find({ folder: resolveSafeFolder(folder) }, { projection: { _id: 0 } })
+    .sort({ modifiedAt: -1, _id: -1 }).limit(limit).toArray();
+  return files.map(file => ({ ...file, relativePath: file.url }));
 }
 
 export async function listFolderFiles(rawFolder, limit = 200) {
@@ -162,33 +214,31 @@ export const rawUploadParser = express.raw({
   limit: '12mb',
 });
 
-export function createUploadHandler({ defaultFolder = 'general', pdfOnly = false } = {}) {
+export function createUploadHandler({ defaultFolder = 'general', pdfOnly = false, database = getDb, upload = saveUploadedBuffer } = {}) {
   return async (req, res) => {
     try {
-      const folder = req.query.folder || defaultFolder;
+      const folder = pdfOnly ? defaultFolder : req.query.folder || defaultFolder;
       const originalName = req.query.filename || req.get('x-file-name') || 'upload';
       const contentType = req.get('content-type') || '';
-      const saved = await saveUploadedBuffer({
+      const db = await database();
+      const saved = await upload({
         buffer: req.body,
         folder,
         originalName,
         contentType,
         pdfOnly,
       });
-      const base = publicBaseUrl(req);
-      res.status(201).json({
-        ok: true,
-        url: `${base}${saved.relativePath}`,
-        path: saved.relativePath,
-        publicId: `${saved.folder}/${saved.filename}`,
-        folder: saved.folder,
-        filename: saved.filename,
-        bytes: saved.bytes,
-        format: saved.format,
-        resourceType: saved.resourceType,
-      });
+      try {
+        await db.collection(UPLOAD_RECORDS).insertOne({
+          url: saved.url, publicId: saved.publicId, folder: saved.folder, name: saved.filename,
+          bytes: saved.bytes, isPdf: saved.resourceType === 'raw', modifiedAt: new Date(),
+        });
+      } catch {
+        throw Object.assign(new Error('Could not save the file link. Please try again.'), { status: 500 });
+      }
+      res.status(201).json({ ok: true, ...saved });
     } catch (err) {
-      res.status(400).json({ ok: false, error: err.message || 'Upload failed.' });
+      res.status(err.status || 400).json({ ok: false, error: err.message || 'Upload failed.' });
     }
   };
 }

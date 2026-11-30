@@ -1,6 +1,4 @@
-// Server-backed file upload helper (stores directly on KVM1 / backend disk instead of Cloudinary).
-// Keeps the `uploadToCloudinary` & `cloudinaryConfigured` exports so all existing ERP and public
-// upload callers work seamlessly without needing per-component rewrites.
+// The backend uploads files to Cloudinary and returns the saved delivery URL.
 
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
@@ -10,7 +8,7 @@ export function setUploadAuthToken(token?: string) {
 }
 
 export interface CloudinaryUploadResult {
-  url: string;          // secure http(s) URL to the stored file on the server
+  url: string;
   publicId: string;
   resourceType: string; // 'image' | 'raw' | 'video'
   format?: string;
@@ -70,8 +68,10 @@ export async function uploadToCloudinary(
     xhr.send(file);
   });
 
+  const url = String(data.url || '');
+  if (!url.startsWith('https://res.cloudinary.com/')) throw new Error('The server did not return a Cloudinary file link.');
   return {
-    url: String(data.url || resolveServerFileUrl(String(data.path || ''))),
+    url,
     publicId: String(data.publicId || ''),
     resourceType: String(data.resourceType || (file.type === 'application/pdf' ? 'raw' : 'image')),
     format: data.format ? String(data.format) : undefined,

@@ -29,6 +29,8 @@ import customerEquipmentRoutes from './customerEquipment.js';
 import {
   KNOWN_UPLOAD_FOLDERS,
   createUploadHandler,
+  isCloudinaryAssetUrl,
+  listCloudinaryFiles,
   listFolderFiles,
   publicBaseUrl,
   rawUploadParser,
@@ -2329,7 +2331,7 @@ router.post('/quotations', async (req, res) => {
     doc.createdBy = actor;
     if (signatureInput) {
       const salesperson = await resolveQuotationSalesperson(db, COL.employees, doc.employeeId, actor, req.accountRole);
-      doc.signature = quotationSignatureSnapshot(signatureInput, salesperson, now, actor);
+      doc.signature = await quotationSignatureSnapshot(signatureInput, salesperson, now, actor);
     }
     doc.quotationNo = await nextQuotationNo(coll);
     const result = await coll.insertOne(doc);
@@ -2360,7 +2362,7 @@ router.patch('/quotations/:id/signature', async (req, res) => {
     }
     const actor = await resolveOrderActor(db, req);
     const salesperson = input ? await resolveQuotationSalesperson(db, COL.employees, row.employeeId || req.body.employeeId, actor, req.accountRole) : null;
-    const signature = quotationSignatureSnapshot(input, salesperson, new Date(), actor);
+    const signature = await quotationSignatureSnapshot(input, salesperson, new Date(), actor);
     // Invalidate the old uploaded PDF so it cannot retain an outdated signature.
     const update = { $set: { updatedAt: new Date() }, $unset: { quotationPdf: '' } };
     if (signature) {
@@ -2382,10 +2384,18 @@ router.patch('/quotations/:id/pdf', async (req, res) => {
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid quotation id' });
   const url = String(req.body?.quotationPdf || req.body?.url || '').trim();
-  if (!/^https?:\/\//i.test(url)) return res.status(400).json({ ok: false, error: 'A valid PDF URL is required' });
+  if (!isCloudinaryAssetUrl(url, 'raw') || !new URL(url).pathname.toLowerCase().endsWith('.pdf')) {
+    return res.status(400).json({ ok: false, error: 'A Cloudinary PDF URL is required' });
+  }
   try {
     const db = await getDb();
-    const r = await db.collection(COL.quotations).updateOne(
+    const quotations = db.collection(COL.quotations);
+    const row = await quotations.findOne({ _id: new ObjectId(id) }, { projection: { employeeId: 1, createdBy: 1 } });
+    if (!row) return res.status(404).json({ ok: false, error: 'Quotation not found' });
+    if (!canSignQuotation(row, req.accountRole, req.accountUserId)) {
+      return res.status(403).json({ ok: false, error: 'You can only upload PDFs for your own quotations.' });
+    }
+    const r = await quotations.updateOne(
       { _id: new ObjectId(id) },
       { $set: { quotationPdf: url, updatedAt: new Date() } }
     );
@@ -4434,7 +4444,7 @@ router.patch('/broadcasts/:id', async (req, res) => {
   }
 });
 
-// ───────────────────────── KVM1 / LOCAL FILE UPLOAD & BROWSER ─────────────────────────
+// Cloudinary uploads and legacy file listing.
 router.post('/upload', rawUploadParser, createUploadHandler({ defaultFolder: 'general' }));
 
 router.get('/uploads/folders', (_req, res) => {
@@ -4444,12 +4454,14 @@ router.get('/uploads/folders', (_req, res) => {
 router.get('/uploads/list', async (req, res) => {
   try {
     const folder = String(req.query.folder || 'billImage');
-    const files = await listFolderFiles(folder);
+    const [cloudFiles, legacyFiles] = await Promise.all([listCloudinaryFiles(folder), listFolderFiles(folder)]);
     const base = publicBaseUrl(req);
+    const files = [...cloudFiles, ...legacyFiles.map(file => ({ ...file, url: base + file.relativePath }))]
+      .sort((a, b) => new Date(b.modifiedAt) - new Date(a.modifiedAt)).slice(0, 200);
     res.json({
       ok: true,
       folder,
-      files: files.map((f) => ({ ...f, url: `${base}${f.relativePath}` })),
+      files,
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || 'Could not list files.' });

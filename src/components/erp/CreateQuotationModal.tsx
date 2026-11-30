@@ -4,8 +4,9 @@ import {
   X, Plus, Trash2, Search, Loader2, Check, Building2, UserRound, Percent, CalendarClock, Package, ChevronDown, UserPlus,
 } from 'lucide-react';
 import { erpApi, fmtMoney, type CustomerOption, type EmployeeOption, type ProductOption, type ErpUser, type TermItem } from './erpApi';
-import { uploadToCloudinary } from '../../utils/cloudinary';
 import { generateQuotationPdf } from '../../utils/quotationPdf';
+import { QuotationCompanyDetails } from './QuotationCompanyDetails';
+import { storeQuotationPdf } from './quotationFiles';
 import { QuotationSignatureField } from './QuotationSignatureField';
 import type { QuotationSignatureInput } from '../../utils/quotationSignature';
 import { OrderProductPicker } from './OrderProductPicker';
@@ -114,7 +115,7 @@ export const SalesPersonSelect: React.FC<{ employees: EmployeeOption[]; value: s
   );
 };
 
-export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => void; onCreated: (row: Record<string, unknown>) => void }> = ({ user, onClose, onCreated }) => {
+export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => void; onCreated: (row: Record<string, unknown>, pdfError?: string) => void }> = ({ user, onClose, onCreated }) => {
   const still = useReducedMotion();
 
   // customer
@@ -243,21 +244,21 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         signature,
       });
       let row = res.row || {};
+      let pdfError: string | undefined;
       // Generate a PDF, store it on Cloudinary and save its URL on the quotation.
       try {
         setStep('Generating PDF…');
         const salesPerson = employees.find((e) => e._id === employeeId)?.name || '';
         const blob = await generateQuotationPdf({ ...(row as object), salesPerson } as Parameters<typeof generateQuotationPdf>[0]);
-        const file = new File([blob], `${(row as { quotationNo?: string }).quotationNo || 'quotation'}.pdf`, { type: 'application/pdf' });
         setStep('Uploading PDF…');
-        const { url } = await uploadToCloudinary(file, { folder: 'criticare/quotations' });
         const id = (row as { _id?: string })._id;
-        if (id) await erpApi.saveQuotationPdf(String(id), url);
+        if (!id) throw new Error('Quotation identifier is missing.');
+        const url = await storeQuotationPdf(String(id), (row as { quotationNo?: string }).quotationNo, blob);
         row = { ...row, quotationPdf: url };
-      } catch {
-        // Quotation is already created; PDF step failed — continue without blocking.
+      } catch (err) {
+        pdfError = 'Quotation saved. The PDF could not be stored. ' + (err instanceof Error ? err.message : '');
       }
-      onCreated(row);
+      onCreated(row, pdfError);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create quotation.');
     } finally {
@@ -292,6 +293,8 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
         </div>
 
         <div data-lenis-prevent className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <QuotationCompanyDetails />
+
           {/* customer + employee */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="relative">

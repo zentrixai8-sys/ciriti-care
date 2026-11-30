@@ -141,9 +141,9 @@ export function UploadedFilesPage() {
             <FolderOpen className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Server Uploaded Files</h2>
+            <h2 className="text-lg font-bold text-slate-900">Uploaded Files</h2>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
-              Browse, preview, and upload files directly in KVM1 storage folders
+              Browse and preview files, or upload new files to Cloudinary
             </p>
           </div>
         </div>
@@ -283,7 +283,7 @@ export function UploadedFilesPage() {
           <FolderOpen className="mx-auto h-10 w-10 text-slate-400" />
           <h3 className="mt-3 text-sm font-bold text-slate-900">No files in {FOLDER_LABELS[activeFolder] || activeFolder}</h3>
           <p className="mt-1 text-xs text-slate-600">
-            {query ? 'No files matched your search.' : 'Files uploaded to this folder on KVM1 will appear here automatically.'}
+            {query ? 'No files matched your search.' : 'Files uploaded to this folder will appear here.'}
           </p>
         </div>
       ) : (

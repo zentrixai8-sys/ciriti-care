@@ -4,10 +4,12 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, Inbox, FileText, IndianRupee, CalendarRange, CalendarDays,
   LayoutGrid, List, Building2, MapPin, Eye, X, Clock, Package, ReceiptText, Plus,
-  ChevronLeft, ChevronRight, Download, PenLine, Loader2,
+  ChevronLeft, ChevronRight, Download, PenLine, Loader2, Upload,
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, get, type ErpUser, type EmployeeOption } from './erpApi';
 import { generateQuotationPdf, type QuotationPdfData } from '../../utils/quotationPdf';
+import { QuotationCompanyDetails } from './QuotationCompanyDetails';
+import { storeQuotationPdf } from './quotationFiles';
 import { DataTable, StatusPill, type Column } from './DataTable';
 import { CreateQuotationModal, SalesPersonSelect } from './CreateQuotationModal';
 import { QuotationSignatureField } from './QuotationSignatureField';
@@ -145,7 +147,8 @@ const QuotationCard: React.FC<{ q: Quotation; index: number; onView: (q: Quotati
 const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => void; onUpdated: (row: Quotation) => void }> = ({ q, user, onClose, onUpdated }) => {
   const still = useReducedMotion();
   const [editingSignature, setEditingSignature] = useState(false);
-  const [signature, setSignature] = useState<QuotationSignatureInput | null>(q.signature || null);
+  const [signature, setSignature] = useState<QuotationSignatureInput | null>();
+  const savedImage = q.signature?.imageUrl || q.signature?.imageData;
   const [signatureBusy, setSignatureBusy] = useState(false);
   const [savingSignature, setSavingSignature] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -167,7 +170,7 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
   }, [editingSignature, q.employeeId, isAdmin]);
   const close = () => { if (!savingSignature && !signatureBusy) onClose(); };
   const saveSignature = async () => {
-    if (!q._id) return;
+    if (!q._id || signature === undefined) return;
     setSavingSignature(true); setActionError('');
     try {
       const result = await erpApi.saveQuotationSignature(q._id, signature, q.employeeId || signatureEmployeeId || undefined);
@@ -180,6 +183,15 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
     setPdfBusy(true); setActionError('');
     try { await downloadQuotationPdf(q); }
     catch (err) { setActionError(err instanceof Error ? err.message : 'Could not generate the PDF.'); }
+    finally { setPdfBusy(false); }
+  };
+  const savePdf = async () => {
+    if (!q._id) return;
+    setPdfBusy(true); setActionError('');
+    try {
+      const quotationPdf = await storeQuotationPdf(q._id, q.quotationNo, await buildPdf(q));
+      onUpdated({ ...q, quotationPdf });
+    } catch (err) { setActionError(err instanceof Error ? err.message : 'Could not store the quotation PDF.'); }
     finally { setPdfBusy(false); }
   };
   const t = q.taxSummary || {};
@@ -215,6 +227,14 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
         </div>
 
         <div data-lenis-prevent className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <QuotationCompanyDetails />
+          {canSign && !q.quotationPdf?.startsWith('https://res.cloudinary.com/') && (
+            <button type="button" onClick={savePdf} disabled={pdfBusy || savingSignature || signatureBusy}
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-50">
+              <Upload className="h-4 w-4" /> Store PDF on Cloudinary
+            </button>
+          )}
+
           {/* customer + validity */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
@@ -287,18 +307,18 @@ const QuotationModal: React.FC<{ q: Quotation; user?: ErpUser; onClose: () => vo
               <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-700">Salesperson</p>
               <SalesPersonSelect employees={signatureEmployees} value={signatureEmployeeId} onChange={(id) => { setSignatureEmployeeId(id); setSignature(null); }} disabled={savingSignature || signatureBusy || employeesLoading} />
             </div>}
-            <QuotationSignatureField key={signatureEmployeeId} value={signature} onChange={setSignature} signerName={signatureName} disabled={savingSignature || !signatureEmployeeId} onBusyChange={setSignatureBusy} />
+            <QuotationSignatureField key={signatureEmployeeId} value={signature ?? null} savedImage={signature === undefined ? savedImage : undefined} onChange={setSignature} signerName={signatureName} disabled={savingSignature || !signatureEmployeeId} onBusyChange={setSignatureBusy} />
             <div className="flex justify-end gap-2">
-              <button type="button" disabled={savingSignature || signatureBusy} onClick={() => { setEditingSignature(false); setSignature(q.signature || null); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Cancel</button>
-              <button type="button" disabled={savingSignature || signatureBusy || (!!signature && !signatureEmployeeId)} onClick={saveSignature} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingSignature && <Loader2 className="h-4 w-4 animate-spin" />} Save signature</button>
+              <button type="button" disabled={savingSignature || signatureBusy} onClick={() => { setEditingSignature(false); setSignature(undefined); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              <button type="button" disabled={savingSignature || signatureBusy || signature === undefined || (!!signature && !signatureEmployeeId)} onClick={saveSignature} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingSignature && <Loader2 className="h-4 w-4 animate-spin" />} Save signature</button>
             </div>
           </div> : <div className="rounded-xl border border-slate-300 bg-slate-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-700">Salesperson signature</p>
-              {canSign && <button type="button" onClick={() => { setSignature(q.signature || null); setEditingSignature(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"><PenLine className="h-4 w-4" /> {q.signature ? 'Change signature' : 'Add signature'}</button>}
+              {canSign && <button type="button" onClick={() => { setSignature(undefined); setEditingSignature(true); }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"><PenLine className="h-4 w-4" /> {q.signature ? 'Change signature' : 'Add signature'}</button>}
             </div>
             {q.signature ? <div className="mt-3 rounded-lg bg-white p-3">
-              <img src={q.signature.imageData} alt={`Signature of ${q.signature.signedBy}`} className="h-20 max-w-full object-contain" />
+              {savedImage && <img src={savedImage} alt={`Signature of ${q.signature.signedBy}`} className="h-20 max-w-full object-contain" />}
               <p className="mt-2 text-sm font-semibold text-slate-900">{q.signature.signedBy}</p>
               <p className="text-xs text-slate-600">Signed {fmtDate(q.signature.signedAt)}</p>
             </div> : <p className="mt-2 text-xs text-slate-600">No signature added.</p>}
@@ -511,7 +531,7 @@ export const QuotationPage: React.FC<{ user?: ErpUser }> = ({ user }) => {
           <CreateQuotationModal
             user={user}
             onClose={() => setCreating(false)}
-            onCreated={() => { setCreating(false); if (page === 1) load(); else setPage(1); }}
+            onCreated={(_row, warning) => { setCreating(false); setPdfError(warning || ''); if (page === 1) load(); else setPage(1); }}
           />
         )}
       </AnimatePresence>

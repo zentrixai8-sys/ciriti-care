@@ -3,7 +3,10 @@ export interface QuotationSignatureInput {
   method: 'drawn' | 'uploaded';
 }
 
-export interface QuotationSignature extends QuotationSignatureInput {
+export interface QuotationSignature {
+  imageUrl?: string;
+  imageData?: string;
+  method: QuotationSignatureInput['method'];
   signedBy: string;
   signedById: string;
   signedAt: string | Date;

@@ -7,22 +7,31 @@ import { quotationMasterSnapshots } from './quotationMaster.js';
 import { validateQuotationSignature, quotationSignatureSnapshot, canSignQuotation, resolveQuotationSalesperson } from './quotationSignature.js';
 
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZ0AAAAASUVORK5CYII=';
+const imageUrl = 'https://res.cloudinary.com/example-account/image/upload/v1/criticare/quotation-signatures/signature.png';
+const upload = async ({ buffer, folder, contentType }) => {
+  assert.equal(buffer.toString('base64'), png.split(',')[1]);
+  assert.equal(folder, 'quotation-signatures');
+  assert.equal(contentType, 'image/png');
+  return { url: imageUrl };
+};
+const snapshot = (data, salesperson, now, recorder) => quotationSignatureSnapshot(data, salesperson, now, recorder, upload);
 const actor = { id: new ObjectId().toString(), name: 'Quotation creator' };
 const input = { imageData: png, method: 'drawn', signedBy: 'Someone else', signedById: 'forged', signedAt: '2020-01-01' };
 
-test('signature snapshots show the selected salesperson and record the administrator separately', () => {
+test('signature snapshots show the selected salesperson and record the administrator separately', async () => {
   const now = new Date('2026-11-19T10:00:00Z');
   const salesperson = { id: new ObjectId().toString(), name: 'Assigned salesperson' };
-  const saved = quotationSignatureSnapshot(validateQuotationSignature(input), salesperson, now, actor);
-  assert.equal(saved.imageData, png);
+  const saved = await snapshot(validateQuotationSignature(input), salesperson, now, actor);
+  assert.equal(saved.imageUrl, imageUrl);
+  assert.equal(saved.imageData, undefined);
   assert.equal(saved.method, 'drawn');
   assert.equal(saved.signedBy, salesperson.name);
   assert.equal(saved.signedById, salesperson.id);
   assert.equal(saved.recordedById, actor.id);
   assert.equal(saved.recordedBy, actor.name);
   assert.equal(saved.signedAt, now);
-  assert.equal(quotationSignatureSnapshot(validateQuotationSignature(null), actor), null);
-  assert.throws(() => quotationSignatureSnapshot(validateQuotationSignature(input), {}));
+  assert.equal(await snapshot(validateQuotationSignature(null), actor), null);
+  await assert.rejects(() => snapshot(validateQuotationSignature(input), {}));
 });
 
 test('signature validation rejects URLs, executable image types, oversized and malformed files', () => {
@@ -56,7 +65,7 @@ function signatureRoute(row, role = 'employee', employee = { _id: new ObjectId(a
   let update;
   vm.runInNewContext(source.slice(start, end), {
     router: { patch: (path, handler) => { routes[path] = handler; } }, ObjectId,
-    validateQuotationSignature, quotationSignatureSnapshot, canSignQuotation, resolveQuotationSalesperson,
+    validateQuotationSignature, quotationSignatureSnapshot: snapshot, canSignQuotation, resolveQuotationSalesperson,
     getDb: async () => ({ collection: name => name === 'employees'
       ? { findOne: async filter => String(filter._id) === String(employee._id) ? employee : null }
       : { findOne: async () => row, updateOne: async (_filter, change) => { update = change; return { matchedCount: 1 }; } } }),
@@ -123,7 +132,7 @@ test('creating a quotation stores an optional signature and the creator, preserv
   let handler, inserted;
   vm.runInNewContext(source.slice(start, end), {
     router: { post: (_path, callback) => { handler = callback; } }, ObjectId,
-    validateQuotationSignature, quotationSignatureSnapshot, resolveQuotationSalesperson, quotationMasterSnapshots, Date, console,
+    validateQuotationSignature, quotationSignatureSnapshot: snapshot, resolveQuotationSalesperson, quotationMasterSnapshots, Date, console,
     isEmployee: role => ['employee', 'user', 'sales'].includes(role),
     asObjectId: value => ObjectId.isValid(value) ? new ObjectId(value) : null,
     getDb: async () => ({ collection: name => name === 'employees' ? { findOne: async () => ({ _id: new ObjectId(actor.id), username: actor.name }) } : ({
@@ -142,6 +151,8 @@ test('creating a quotation stores an optional signature and the creator, preserv
   const signed = await call(input);
   assert.equal(signed.code, 201);
   assert.equal(inserted.signature.signedById, actor.id);
+  assert.equal(inserted.signature.imageUrl, imageUrl);
+  assert.equal(inserted.signature.imageData, undefined);
   assert.equal(inserted.createdBy.id, actor.id);
   assert.equal(inserted.taxSummary.grandTotal, 2360);
   assert.equal((await call(null)).code, 201);
