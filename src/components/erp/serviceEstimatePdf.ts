@@ -112,7 +112,7 @@ async function reportImage(url?: string, format?: 'jpg' | 'png'): Promise<string
   return null;
 }
 
-export async function downloadServiceClosurePdf(
+export async function createServiceClosurePdf(
   call: CallRecord,
   opts: ServiceReportDetails & {
     problemObserved?: string;
@@ -317,5 +317,5 @@ export async function downloadServiceClosurePdf(
   }
 
   const customer = (call.customerName || 'Client').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70);
-  doc.save(`Service-Report-${reportNo}-${customer}.pdf`);
+  return { blob: doc.output('blob'), filename: `Service-Report-${reportNo}-${customer}.pdf` };
 }

@@ -1,13 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-  Camera, Check, CheckCircle2, ChevronDown, Download, Eraser, Loader2, MapPin, Package,
+  ArrowLeft, Camera, Check, CheckCircle2, ChevronDown, Download, Eraser, FileText, Loader2, MapPin, Package,
   Phone, Plus, Receipt, Share2, Trash2, Upload,
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type CallRecord } from './erpApi';
 import { ModuleDialog, moduleField } from './ModuleDialog';
 import { CallEquipmentDetails } from './CallEquipmentDetails';
 import { resolveServerFileUrl, uploadToCloudinary } from '../../utils/cloudinary';
-import { downloadServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLineItem } from './serviceEstimatePdf';
+import { createServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLineItem } from './serviceEstimatePdf';
 
 type Mode = 'choose' | 'phone' | 'schedule' | 'visit_planned' | 'onsite' | 'close_onsite' | 'material';
 const serviceStatusOptions = [
@@ -20,7 +20,7 @@ const reportChargeFields = [
   { key: 'otherCharges', label: 'Other charges' },
 ] as const;
 
-export function CallProgressDialog({ call, userId, inline = false, onClose, onSaved }: { call: CallRecord; userId?: string; inline?: boolean; onClose: () => void; onSaved: (acceptedCall?: CallRecord) => void }) {
+export function CallProgressDialog({ call, userId, inline = false, standalone = false, onClose, onSaved }: { call: CallRecord; userId?: string; inline?: boolean; standalone?: boolean; onClose: () => void; onSaved: (acceptedCall?: CallRecord) => void }) {
   const canUpdate = !!call.canUpdate && call.assignmentStatus !== 'pending_acceptance';
   const dialNumber = call.phone?.trim().replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
   const isPendingAcceptance = call.assignmentStatus === 'pending_acceptance' && (!userId || String(call.pendingAssigneeId || '') === String(userId));
@@ -42,7 +42,7 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
   const [editingMedia, setEditingMedia] = useState(false);
   const [error, setError] = useState('');
   const inlineHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (inline) inlineHeading.current?.focus(); }, [inline]);
+  useEffect(() => { if (inline || standalone) inlineHeading.current?.focus(); }, [inline, standalone]);
 
   // Phone closure state
   const [phoneNote, setPhoneNote] = useState(wf.phone?.resolutionNote || call.notes || '');
@@ -275,12 +275,23 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
     }
   };
 
-  const shareReportToClient = async (share = true) => {
+  const savedPdfUrl = call.servicePdf ? resolveServerFileUrl(call.servicePdf.includes('/') ? call.servicePdf : `servicePdf/${call.servicePdf}`) : '';
+  const shareReportToClient = async (action: 'preview' | 'download' | 'share' = 'share') => {
     if (busy || uploading) return;
+    const useSavedPdf = !!savedPdfUrl && !wf.report?.closedAt && !wf.phone?.closedAt && action !== 'share';
+    if (useSavedPdf && action === 'preview') {
+      window.open(savedPdfUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const preview = action === 'preview' ? window.open('about:blank', '_blank') : null;
+    if (preview) preview.opener = null;
     const sig = signatureUrl || captureCanvasSignature();
     setBusy(true); setError('');
     try {
-      await downloadServiceClosurePdf(call, {
+      const pdf = useSavedPdf ? await fetch(savedPdfUrl).then(async response => {
+        if (!response.ok) throw new Error('Could not download the saved report PDF.');
+        return { blob: await response.blob(), filename: `Service-Report-${call._id?.slice(-4) || 'saved'}.pdf` };
+      }) : await createServiceClosurePdf(call, {
         ...(call.status === 'Resolved' ? {} : reportDetails),
         problemObserved,
         closureNote,
@@ -288,13 +299,23 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
         signatureUrl: sig,
         signedByName,
       });
+      const url = URL.createObjectURL(pdf.blob);
+      if (preview) preview.location.replace(url);
+      else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = pdf.filename;
+        link.click();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
+      preview?.close();
       setError(err instanceof Error ? err.message : 'Could not generate the service report.');
       return;
     } finally {
       setBusy(false);
     }
-    if (!share) return;
+    if (action !== 'share') return;
     const text = `Criti Care Service Report - ${call.customerName}\nEquipment: ${call.equipmentName} (${call.serialNumber || 'N/A'})\nStatus: ${call.status}\nSummary: ${closureNote || wf.phone?.resolutionNote || call.notes || call.description}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'Criti Care Service Report', text }); } catch { /* ignore */ }
@@ -313,10 +334,17 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
     ['Raised by', call.createdByName],
     ['Raised on', call.ticketRaisedAt || (call.source === 'servicetasks' ? undefined : call.createdAt)],
     ['Assigned to', call.assignedTo],
+    ['Closed by', wf.report?.closedBy || wf.phone?.closedBy],
     ['Scheduled visit', [fmtDate(wf.onsite?.visitDate || call.scheduledDate), wf.onsite?.visitTime || call.taskTime].filter(Boolean).join(' ')],
     ['Closed on', closedAt],
     ['Priority', call.priority],
     ['Category', call.category],
+    ['Customer address', call.customerAddress],
+    ['Customer email', call.customerEmail],
+    ...reportChargeFields.map(({ key, label }) => {
+      const amount = wf.report?.[key] ?? call[key];
+      return [label, amount == null ? undefined : fmtMoney(amount)];
+    }),
     ['Defective components', wf.report?.defectiveComponents],
     ['Replaced components', wf.report?.replacedComponents],
     ['Engineer remarks', wf.report?.engineerRemarks],
@@ -682,7 +710,7 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
                 </details>
 
                 <div className="grid gap-2 sm:flex sm:flex-wrap sm:justify-between pt-1">
-                  <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+                  <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('download')} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
                     <Download className="h-4 w-4" /> Download Draft PDF
                   </button>
                   <button type="button" disabled={busy || uploading} onClick={() => void closeWithProofAndSignature()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-teal-600 px-4 font-bold text-white shadow hover:bg-teal-700 disabled:opacity-50">
@@ -723,20 +751,20 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
             {wf.observation?.problemObserved && <p className="whitespace-pre-wrap break-words text-slate-700"><b>Observation:</b> {wf.observation.problemObserved}</p>}
             <p className="text-slate-700">{wf.report?.closureNote || wf.phone?.resolutionNote || call.notes || 'Completed'}</p>
             {!wf.phone?.canClosePhone && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className={standalone ? 'grid gap-3 sm:grid-cols-2' : 'grid grid-cols-2 gap-2'}>
                 <div className="min-w-0 rounded-lg bg-white p-2">
                   <p className="mb-1 font-semibold">Machine photo</p>
-                  {photoProofUrl ? <img src={photoProofUrl} alt="Machine photo" className="h-20 w-full object-contain" /> : <p className="text-slate-600">Not attached</p>}
+                  {photoProofUrl ? <a href={resolveServerFileUrl(photoProofUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open machine photo"><img src={resolveServerFileUrl(photoProofUrl)} alt="Machine photo" className={standalone ? 'max-h-72 w-full rounded-lg object-contain' : 'h-20 w-full object-contain'} /></a> : <p className="text-slate-600">Not attached</p>}
                 </div>
                 <div className="min-w-0 rounded-lg bg-white p-2">
                   <p className="mb-1 font-semibold">Customer signature</p>
-                  {signatureUrl ? <img src={signatureUrl} alt="Customer signature" className="h-20 w-full object-contain" /> : <p className="text-slate-600">Not attached</p>}
+                  {signatureUrl ? <a href={resolveServerFileUrl(signatureUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open customer signature"><img src={resolveServerFileUrl(signatureUrl)} alt="Customer signature" className={standalone ? 'max-h-44 w-full rounded-lg object-contain' : 'h-20 w-full object-contain'} /></a> : <p className="text-slate-600">Not attached</p>}
                 </div>
               </div>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
-              {call.servicePdf && (
-                <a href={resolveServerFileUrl(call.servicePdf.includes('/') ? call.servicePdf : `servicePdf/${call.servicePdf}`)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-bold text-slate-800">
+              {savedPdfUrl && (
+                <a href={savedPdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-bold text-slate-800">
                   <Download aria-hidden="true" className="h-4 w-4" /> Saved Report PDF
                 </a>
               )}
@@ -750,14 +778,14 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
                   Add / replace report attachments
                 </button>
               )}
-              <button type="button" disabled={busy} onClick={() => void shareReportToClient()} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-slate-900 px-3 font-bold text-white disabled:opacity-50">
+              {!standalone && <button type="button" disabled={busy} onClick={() => void shareReportToClient()} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-slate-900 px-3 font-bold text-white disabled:opacity-50">
                 <Share2 className="h-3.5 w-3.5" /> Share / Download Report
-              </button>
+              </button>}
             </div>
           </div>
         )}
         {call.equipmentDetails && (
-          <details className="group rounded-xl border border-slate-200 bg-white">
+          <details open={standalone || undefined} className="group rounded-xl border border-slate-200 bg-white">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
               Registered equipment
               <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
@@ -766,6 +794,26 @@ export function CallProgressDialog({ call, userId, inline = false, onClose, onSa
           </details>
         )}
       </div>
+  );
+  if (standalone) return (
+    <section aria-label={title} aria-busy={busy || uploading} className="min-w-0 space-y-4">
+      <button type="button" onClick={onClose} disabled={busy || uploading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold disabled:opacity-50">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to Service Calls
+      </button>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 ref={inlineHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-bold text-slate-900">{title}</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('preview')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold disabled:opacity-50">
+            <FileText aria-hidden="true" className="h-4 w-4" /> View PDF
+          </button>
+          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('download')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-50">
+            <Download aria-hidden="true" className="h-4 w-4" /> Download PDF
+          </button>
+        </div>
+      </header>
+      {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {content}
+    </section>
   );
   return inline ? (
     <section aria-label={title} aria-busy={busy || uploading} className="space-y-3">

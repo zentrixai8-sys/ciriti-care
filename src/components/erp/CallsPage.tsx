@@ -65,6 +65,14 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     catch (e) { setError(e instanceof Error ? e.message : 'Could not update assignment.'); }
     finally { setDeciding(''); }
   };
+  if (closedDetails) return <CallProgressDialog
+    standalone
+    call={closedDetails}
+    userId={user.id}
+    onClose={() => setClosedDetails(null)}
+    onSaved={updated => { setClosedDetails(updated || null); setRevision(v => v + 1); }}
+  />;
+
   return <section className="min-w-0 space-y-5">
     <div className={'flex flex-wrap items-center gap-3 ' + (service ? 'justify-end sm:justify-between' : 'justify-between')}>
       <div className={(service ? 'hidden sm:flex' : 'flex') + ' items-center gap-3'}>
@@ -198,6 +206,5 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     </tr>; })}</tbody></table></div>}
     {total > 25 && <div className="flex items-center justify-between text-xs"><button disabled={page === 1 || loading} onClick={() => setPage(p => p - 1)} className="min-h-10 disabled:opacity-40">Previous</button><span>Page {page} of {Math.ceil(total / 25)}</span><button disabled={page * 25 >= total || loading} onClick={() => setPage(p => p + 1)} className="min-h-10 disabled:opacity-40">Next</button></div>}
     {form && (service && !manage && form._id ? <CallProgressDialog call={form} userId={user.id} onClose={() => setForm(null)} onSaved={saved} /> : <CallForm kind={kind} canManage={!service || manage} initial={form} onClose={() => setForm(null)} onSaved={saved} />)}
-    {closedDetails && <CallProgressDialog call={closedDetails} userId={user.id} onClose={() => setClosedDetails(null)} onSaved={updated => { setClosedDetails(updated || null); setRevision(v => v + 1); }} />}
   </section>;
 }
