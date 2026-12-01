@@ -2,7 +2,29 @@ import type { ReportData } from './reportTypes';
 import { reportValue } from './reportTypes';
 import { exportSheets } from './xlsxExport';
 
-export async function downloadReport(data: ReportData, format: 'pdf' | 'xlsx', employeeLabel: string) {
+async function fetchSignatureDataUrl(url?: string): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function downloadReport(
+  data: ReportData,
+  format: 'pdf' | 'xlsx',
+  employeeLabel: string,
+  signature?: { signatureUrl?: string; signerName?: string }
+) {
   const filename = `criticare-${data.kind}-${data.month}${data.employeeId ? '-' + data.employeeId : ''}`;
   if (format === 'xlsx') {
     await exportSheets(filename + '.xlsx', [
@@ -59,6 +81,18 @@ export async function downloadReport(data: ReportData, format: 'pdf' | 'xlsx', e
     }
   });
   if (!data.rows.length) doc.text('No records for this period.', margin, tableTop + 8);
+  const sigDataUrl = await fetchSignatureDataUrl(signature?.signatureUrl);
+  if (sigDataUrl) {
+    if (y + 28 > bottom) { doc.addPage(); header(false); }
+    const sigW = 38, sigH = 14;
+    const sigX = width - margin - sigW;
+    const sigY = Math.max(y + 6, bottom - 24);
+    try { doc.addImage(sigDataUrl, 'PNG', sigX, sigY, sigW, sigH); } catch { /* ignore */ }
+    doc.setDrawColor(148, 163, 184);
+    doc.line(sigX, sigY + sigH + 1, sigX + sigW, sigY + sigH + 1);
+    doc.setFontSize(7.5); doc.setTextColor(15, 23, 42);
+    doc.text(signature?.signerName || employeeLabel || 'Authorized Signatory', sigX + sigW / 2, sigY + sigH + 5, { align: 'center' });
+  }
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFontSize(7); doc.setTextColor(71, 85, 105); doc.text(`Generated ${new Date(data.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`, margin, height - 6); doc.text(`Page ${p} of ${pages}`, width - margin, height - 6, { align: 'right' }); }
   doc.save(filename + '.pdf');

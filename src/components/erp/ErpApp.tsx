@@ -25,7 +25,7 @@ import {
   BarChart3, Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList, FolderOpen,
+  ArrowUpRight, Check, CheckCircle2, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList, FolderOpen,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -55,7 +55,7 @@ import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSe
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'interested-leads' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -93,10 +93,11 @@ const ADMIN_NAV: NavSection[] = [
         ],
       },
   ] },
-  { items: [{ key: 'followup', label: 'Sales Follow-up', icon: Navigation }] },
+  { items: [{ key: 'interested-leads', label: 'Interested Leads', icon: CheckCircle2 }] },
   {
     title: 'Sales',
     items: [
+      { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
       { key: 'enquiry', label: 'Enquiry', icon: MessageSquare },
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
@@ -108,7 +109,6 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'gps', label: 'GPS Tracking', icon: MapPin },
     ],
   },
-  { items: [{ key: 'delivery', label: 'Delivery', icon: Truck }] },
   { items: [{ key: 'orthopaedic-implant', label: 'Orthopaedic Implant', icon: ClipboardList }] },
   {
     title: 'Support',
@@ -132,7 +132,6 @@ const ADMIN_NAV: NavSection[] = [
     title: 'System',
     items: [
       { key: 'reports', label: 'Reports', icon: BarChart3 },
-      { key: 'files', label: 'Uploaded Files', icon: FolderOpen },
       { key: 'training', label: 'Training Videos', icon: Video },
       { key: 'terms', label: 'Terms Management', icon: FileText },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
@@ -148,6 +147,7 @@ const EMPLOYEE_NAV: NavSection[] = [
       { key: 'attendance', label: 'Attendance', icon: CalendarCheck },
       { key: 'targets', label: 'My Targets', icon: Target },
       { key: 'followup', label: 'Sales Follow-up', icon: Navigation },
+      { key: 'interested-leads', label: 'Interested Leads', icon: CheckCircle2 },
       { key: 'gps', label: 'GPS Tracking', icon: MapPin },
     ],
   },
@@ -157,7 +157,7 @@ const EMPLOYEE_NAV: NavSection[] = [
 // Primary items surfaced on the mobile floating tab bar; everything else stays reachable via "More".
 const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
   admin: ['dashboard', 'attendance', 'quotation', 'profile'],
-  employee: ['attendance', 'followup', 'gps', 'profile'],
+  employee: ['dashboard', 'attendance', 'followup', 'profile'],
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
@@ -185,6 +185,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   so: 'Sales Orders',
   product: 'Products',
   followup: 'Sales Follow-up',
+  'interested-leads': 'Interested Leads',
   gps: 'GPS Tracking',
   targets: 'Sales Targets',
   notices: 'Notifications',
@@ -393,6 +394,43 @@ const EmptyChart: React.FC<{ label: string }> = ({ label }) => (
     <p className="text-xs">{label}</p>
   </div>
 );
+
+// 7-day bar chart for Dashboard cards (Orthopaedic Implant & Service Calls)
+const DashboardBarChart: React.FC<{
+  rows: { date: string; count: number; value?: number }[];
+  mode: 'last7' | 'recent';
+  color: string;
+}> = ({ rows, mode, color }) => {
+  const max = Math.max(...rows.map((r) => r.count), 1);
+  return (
+    <div>
+      <div className="flex h-32 items-end gap-2.5 border-b border-slate-200/80 px-2 pb-1">
+        {rows.map((r) => {
+          const pct = r.count > 0 ? Math.max(12, Math.round((r.count / max) * 100)) : 4;
+          return (
+            <div key={r.date} className="group flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <span className="text-[10px] font-bold tabular-nums text-slate-700">
+                {r.count > 0 ? r.count : ''}
+              </span>
+              <div
+                title={`${r.date}: ${r.count}`}
+                className={`w-full max-w-[34px] rounded-t-lg transition-all duration-300 ${r.count > 0 ? color : 'bg-slate-200/70'}`}
+                style={{ height: `${pct}%` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex justify-between">
+        {rows.map((r) => (
+          <span key={r.date} className="flex-1 text-center text-[10px] text-slate-500">
+            {new Date(`${r.date}T00:00:00`).toLocaleDateString('en-IN', mode === 'recent' ? { day: 'numeric', month: 'short' } : { weekday: 'short' })}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 // 7-day quotation value as a filled area chart
 const RevenueTrend: React.FC<{
@@ -1576,6 +1614,71 @@ const DashboardPage: React.FC<{ user: ErpUser; onGo: (p: PageKey, tab?: HrTab) =
           </div>
         </motion.div>
       </motion.div>
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* Orthopaedic Implant Bar Chart */}
+        <div className={`${GLASS} p-6`}>
+          <div className="flex items-start justify-between">
+            <div>
+              <h3 className="text-2xl font-light text-[#1f1f1f]">Orthopaedic Implant</h3>
+              <p className="text-xs text-slate-500">
+                {data?.implantWindow === 'recent' ? 'Cases · recent 7 active days' : 'Cases · last 7 days'}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-2xl font-light tabular-nums text-[#1f1f1f]">
+                  {data?.implantTotal ?? 0}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {compactINR(data?.implantValue ?? 0)} billed
+                </div>
+              </div>
+              <CornerLink onClick={() => onGo('orthopaedic-implant')} label="Open Orthopaedic Implant" />
+            </div>
+          </div>
+          <div className="mt-5">
+            {!data && !error ? (
+              <div className="flex h-32 items-end gap-3 px-2">{[40, 65, 30, 80, 50, 70, 45].map((h, i) => <div key={i} className="erp-skeleton flex-1 rounded-t-lg" style={{ height: `${h}%` }} />)}</div>
+            ) : !(data?.implantWeek?.length) ? (
+              <EmptyChart label="No orthopaedic implant cases yet" />
+            ) : (
+              <DashboardBarChart rows={data.implantWeek} mode={data.implantWindow ?? 'last7'} color="bg-teal-600 group-hover:bg-teal-700" />
+            )}
+          </div>
+        </div>
+
+        {/* Service Calls Bar Chart */}
+        <div className={`${GLASS} p-6`}>
+          <div className="flex items-start justify-between">
+            <div>
+              <h3 className="text-2xl font-light text-[#1f1f1f]">Service Calls</h3>
+              <p className="text-xs text-slate-500">
+                {data?.serviceCallWindow === 'recent' ? 'Calls · recent 7 active days' : 'Calls · last 7 days'}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-2xl font-light tabular-nums text-[#1f1f1f]">
+                  {data?.serviceCallTotal ?? 0}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  total service calls
+                </div>
+              </div>
+              <CornerLink onClick={() => onGo('service-calls')} label="Open Service Calls" />
+            </div>
+          </div>
+          <div className="mt-5">
+            {!data && !error ? (
+              <div className="flex h-32 items-end gap-3 px-2">{[55, 35, 75, 45, 90, 60, 40].map((h, i) => <div key={i} className="erp-skeleton flex-1 rounded-t-lg" style={{ height: `${h}%` }} />)}</div>
+            ) : !(data?.serviceCallWeek?.length) ? (
+              <EmptyChart label="No service calls logged yet" />
+            ) : (
+              <DashboardBarChart rows={data.serviceCallWeek} mode={data.serviceCallWindow ?? 'last7'} color="bg-indigo-600 group-hover:bg-indigo-700" />
+            )}
+          </div>
+        </div>
+      </div>
       <div className="mt-5"><SalesTargetOverview onOpen={() => onGo('targets')} /></div>
     </>
   );
@@ -1721,11 +1824,11 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr', 'expenses', 'training'],
-    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'gps'],
+    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'interested-leads', 'gps'],
     accounts: ['billing', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
     inventory: ['catalog', 'parts', 'store', 'delivery', 'orthopaedic-implant', 'training'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : [key]) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : key === 'followup' ? ['followup', 'interested-leads'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
       { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -1735,16 +1838,20 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       ...ADMIN_NAV.flatMap((section) => section.items).filter((item) => !['dashboard', 'attendance', 'leaves'].includes(item.key)),
     ].filter((item) => allowedPages?.includes(item.key as PageKey)) as NavItem[] },
   ] : allowedPages
-    ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => allowedPages.includes(item.key)) })).filter((section) => section.items.length)
-    : ADMIN_NAV.map(section => ({ ...section, items: section.items.filter(item => item.key !== 'master' || ['admin', 'superadmin'].includes(user.role)) }));
+    ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => item.key !== 'interested-leads' && allowedPages.includes(item.key)) })).filter((section) => section.items.length)
+    : ADMIN_NAV.map(section => ({ ...section, items: section.items.filter(item => item.key !== 'interested-leads' && (item.key !== 'master' || ['admin', 'superadmin'].includes(user.role))) })).filter((section) => section.items.length);
   const nav = navSections.flatMap((s) => s.items);
-  const quickActionPriority = ['quotation', 'so', 'equipment', 'tasks'];
+  const quickActionPriority = ['followup', 'quotation', 'so', 'equipment', 'tasks'];
   const quickActions = [...nav.filter((item) => !['dashboard', 'mark-attendance', 'attendance', 'leaves'].includes(item.key)), { key: 'profile' as PageKey, label: 'My Profile', icon: CircleUser }]
     .sort((a, b) => {
       const rank = (key: string) => { const index = quickActionPriority.indexOf(key); return index < 0 ? quickActionPriority.length : index; };
       return rank(a.key) - rank(b.key);
     });
-  const mobilePrimary = allowedPages ? allowedPages.slice(0, 4) : isEmployee ? MOBILE_PRIMARY.employee : MOBILE_PRIMARY.admin;
+  const mobilePrimary: PageKey[] = isEmployee
+    ? MOBILE_PRIMARY.employee.filter((key) => key === 'profile' || !allowedPages || allowedPages.includes(key))
+    : allowedPages
+      ? allowedPages.slice(0, 4)
+      : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
   const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage && Object.prototype.hasOwnProperty.call(PAGE_TITLE, entryPage) ? entryPage as PageKey : isEmployee ? 'attendance' : 'dashboard');
   const pageScrollRef = useRef<HTMLElement>(null);
@@ -1803,6 +1910,26 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       setExitToast(false);
     }
   };
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const msg = event.data;
+      if (!msg || msg.type !== 'criticare:notification-navigate' || !msg.page) return;
+      const target = msg.page as PageKey;
+      const canOpen = allowedPages
+        ? allowedPages.includes(target)
+        : Object.prototype.hasOwnProperty.call(PAGE_TITLE, target);
+      if (!canOpen) return;
+      if (msg.url) {
+        try { window.history.replaceState({ ...window.history.state, erpPage: target }, '', msg.url); } catch { /* ignore */ }
+      }
+      go(target, target === 'hr' ? ((msg.tab as HrTab | undefined) || 'leaves') : undefined);
+      setRefreshVersion((v) => v + 1);
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [allowedPages]);
 
   useEffect(() => {
     if (!window.history.state?.erpGuard) {
@@ -2178,7 +2305,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}
                 {page === 'expenses' && <ExpensesPage user={profile} admin={!isEmployee} />}
-                {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
+                {page === 'followup' && <SalesPage user={profile} admin={!isEmployee} initialTab="summary" openNewPlan={newVisitRequested} onNewPlanOpened={() => setNewVisitRequested(false)} />}
+                {page === 'interested-leads' && <SalesPage user={profile} admin={!isEmployee} initialTab="interested" />}
                 {page === 'gps' && <GpsTrackingPage user={profile} />}
                 {page === 'targets' && <TargetsPage user={profile} admin={!isEmployee} />}
                 {page === 'tasks' && <TasksPage user={profile} admin={!isEmployee} />}
@@ -2275,11 +2403,20 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 />
               )}
               <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`} />
-              <span className={`relative z-10 w-full truncate text-center leading-tight ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`}>{key === 'dashboard' ? 'Home' : key === 'leaves' ? 'Leaves' : navItem.label}</span>
+              <span className={`relative z-10 w-full truncate text-center leading-tight ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`}>{key === 'dashboard' ? 'Home' : key === 'leaves' ? 'Leaves' : key === 'followup' ? 'Follow-up' : navItem.label}</span>
             </button>
             </React.Fragment>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open side menu"
+          className="relative flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2 text-[10px] font-medium text-slate-300 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300"
+        >
+          <Menu className="h-5 w-5 text-slate-300" />
+          <span className="w-full truncate text-center leading-tight">Menu</span>
+        </button>
       </nav>
 
       {/* hidden file input for profile photo */}

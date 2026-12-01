@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Loader2, Route, Target, Users, Wallet } from 'lucide-react';
-import { erpApi, type ErpUser } from './erpApi';
+import { BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, FileText, Loader2, Route, Send, Target, Users, Wallet } from 'lucide-react';
+import { erpApi, fmtDate, type ErpUser } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 import { DirectoryStat } from './DirectoryStat';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { downloadReport } from './reportExport';
 import { ReportCharts } from './ReportCharts';
-import { reportValue, type ReportChoices, type ReportData, type ReportKind } from './reportTypes';
+import { reportValue, type ReportChoices, type ReportData, type ReportKind, type VisitReportSubmission } from './reportTypes';
 
 const definitions = [
-  { key: 'travel', title: 'Travel', icon: Route }, { key: 'expenses', title: 'Expenses', icon: Wallet },
+  { key: 'travel', title: 'Travel', icon: Route },
+  { key: 'visits', title: 'Visits', icon: ClipboardCheck },
+  { key: 'expenses', title: 'Expenses', icon: Wallet },
   { key: 'sales', title: 'Sales', icon: BarChart3 }, { key: 'targets', title: 'Target vs achievement', icon: Target },
   { key: 'performance', title: 'Employee performance', icon: Users },
 ] as const;
@@ -21,6 +23,41 @@ export function ReportsPage({ user }: { user: ErpUser }) {
   const [choices, setChoices] = useState<ReportChoices | null>(null), [choiceError, setChoiceError] = useState('');
   const [data, setData] = useState<ReportData | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [exporting, setExporting] = useState<'pdf' | 'xlsx' | null>(null), [exportError, setExportError] = useState('');
   const [chartRows, setChartRows] = useState<ReportData['rows']>([]), [chartLoading, setChartLoading] = useState(false);
+  const [submissions, setSubmissions] = useState<VisitReportSubmission[]>([]);
+  const [submitNote, setSubmitNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitStatusMsg, setSubmitStatusMsg] = useState('');
+  const [mySigUrl, setMySigUrl] = useState('');
+  useEffect(() => { erpApi.mySignature().then(r => setMySigUrl(r.signatureUrl || '')).catch(() => {}); }, [user.id]);
+  useEffect(() => {
+    if (kind !== 'visits' || !month) { setSubmissions([]); return; }
+    let active = true;
+    erpApi.visitReportSubmissions({ month, ...(admin && employeeId ? { employeeId } : {}) })
+      .then(r => { if (active) setSubmissions(r.rows || []); })
+      .catch(() => { if (active) setSubmissions([]); });
+    return () => { active = false; };
+  }, [kind, month, employeeId, admin, revision]);
+  const handleSubmitToManagement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!month || submitting) return;
+    setSubmitting(true); setSubmitStatusMsg('');
+    try {
+      const res = await erpApi.submitVisitReport({ month, note: submitNote });
+      setSubmissions(prev => [res.row, ...prev.filter(x => x._id !== res.row._id)]);
+      setSubmitNote('');
+      setSubmitStatusMsg('Visit report submitted to management.');
+    } catch (err) {
+      setSubmitStatusMsg(err instanceof Error ? err.message : 'Failed to submit visit report.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const handleMarkReviewed = async (id: string) => {
+    try {
+      const res = await erpApi.reviewVisitReport(id);
+      setSubmissions(prev => prev.map(s => (s._id === id ? res.row : s)));
+    } catch { /* ignore */ }
+  };
   useEffect(() => { let active = true; setChoiceError(''); erpApi.reportOptions().then(result => { if (active) setChoices(result); }).catch(error => { if (active) setChoiceError(error.message); }); return () => { active = false; }; }, [revision, user.id]);
   useEffect(() => {
     let active = true; setLoading(true); setError(''); setExportError(''); setData(null);
@@ -43,7 +80,7 @@ export function ReportsPage({ user }: { user: ErpUser }) {
   const exportReport = async (format: 'pdf' | 'xlsx') => {
     if (exporting || loading || !data?.total) return;
     setExporting(format); setExportError('');
-    try { const report = await erpApi.report(kind, { month, employeeId: admin ? employeeId : '', export: 'true' }); await downloadReport(report, format, employeeLabel); }
+    try { const report = await erpApi.report(kind, { month, employeeId: admin ? employeeId : '', export: 'true' }); await downloadReport(report, format, employeeLabel, { signatureUrl: mySigUrl || undefined, signerName: user.name || employeeLabel }); }
     catch (error) { setExportError(error instanceof Error ? error.message : 'Could not download the report.'); }
     finally { setExporting(null); }
   };
@@ -59,6 +96,89 @@ export function ReportsPage({ user }: { user: ErpUser }) {
       {data.rows.length > 0 && <div className="space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-900">Visual summary</h3>{chartLoading && <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Loading charts…</span>}</div><ReportCharts kind={kind} rows={chartRows.length ? chartRows : data.rows} summary={data.summary} /></div>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-800"><h3 className="font-bold">{title}</h3><span className="text-xs font-semibold">{data.total.toLocaleString('en-IN')} records · {month}</span></div>
       <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium leading-5 text-slate-700">{data.notes.map(note => <p key={note}>{note}</p>)}</div>
+      {kind === 'visits' && !admin && (
+        <form onSubmit={handleSubmitToManagement} className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Submit Visit Report to Management</h3>
+              <p className="text-xs text-slate-600">Submit your {month} visit plan vs completion summary to management, or download PDF/Excel above.</p>
+            </div>
+            {submissions[0] && (
+              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${submissions[0].status === 'Reviewed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                <CheckCircle2 className="h-3.5 w-3.5" /> {submissions[0].status} on {fmtDate(submissions[0].submittedAt)}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={submitNote}
+              onChange={e => setSubmitNote(e.target.value)}
+              placeholder="Optional remark for management (e.g. pending visits reason)..."
+              className="min-h-10 min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 outline-none focus:border-teal-600"
+            />
+            <button type="submit" disabled={submitting} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-bold text-white shadow hover:bg-teal-800 disabled:opacity-60">
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              {submissions[0] ? 'Resubmit to Management' : 'Submit to Management'}
+            </button>
+          </div>
+          {submitStatusMsg && <p className="text-xs font-semibold text-teal-800">{submitStatusMsg}</p>}
+        </form>
+      )}
+      {kind === 'visits' && admin && (
+        <div className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">Employee Submitted Visit Reports ({submissions.length})</h3>
+            <span className="text-xs font-medium text-slate-500">{month}</span>
+          </div>
+          {!submissions.length ? (
+            <p className="text-xs text-slate-500">No employees have submitted their {month} visit report yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2">Employee</th>
+                    <th className="px-3 py-2 text-center">Planned</th>
+                    <th className="px-3 py-2 text-center">Completed</th>
+                    <th className="px-3 py-2 text-center">Pending</th>
+                    <th className="px-3 py-2 text-center">Rate</th>
+                    <th className="px-3 py-2">Note</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {submissions.map(s => (
+                    <tr key={s._id}>
+                      <td className="px-3 py-2 font-semibold text-slate-900">{s.employeeName}{s.empCode ? ` (${s.empCode})` : ''}</td>
+                      <td className="px-3 py-2 text-center font-bold">{s.planned}</td>
+                      <td className="px-3 py-2 text-center font-bold text-emerald-700">{s.completed}</td>
+                      <td className="px-3 py-2 text-center font-bold text-amber-700">{s.pending}</td>
+                      <td className="px-3 py-2 text-center font-bold">{s.completionRate}%</td>
+                      <td className="px-3 py-2 text-slate-600">{s.note || '—'}</td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${s.status === 'Reviewed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {s.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {s.status !== 'Reviewed' ? (
+                          <button type="button" onClick={() => void handleMarkReviewed(s._id)} className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-black">
+                            Mark Reviewed
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Done</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
       {!data.rows.length ? <div className="rounded-2xl border border-slate-300 bg-white p-10 text-center"><FileText className="mx-auto h-9 w-9 text-slate-500" /><p className="mt-3 font-bold text-slate-900">No records for this month</p><p className="mt-2 text-sm text-slate-700">Choose another month{admin ? ' or employee' : ''} to view activity.</p></div> : <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm"><table className="erp-mobile-table w-full text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs font-bold text-slate-950"><tr>{data.columns.map(c => <th key={c.key} className="px-4 py-3">{c.label}</th>)}</tr></thead><tbody>{data.rows.map((row, i) => <tr key={String(row._id || '') + '-' + i} className="border-b border-slate-200 last:border-0 even:bg-slate-50">{data.columns.map(c => <td key={c.key} data-label={c.label} className={'max-w-xs break-words px-4 py-3 text-slate-900 ' + (c.key === 'employee' ? 'font-semibold' : '')}><div className="erp-mobile-value">{reportValue(row[c.key], c.format)}</div></td>)}</tr>)}</tbody></table></div>}
       {data.total > 25 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-slate-700"><p>Page {page} of {Math.ceil(data.total / 25)}</p><div className="flex gap-2"><button type="button" className={button} disabled={loading || page === 1} onClick={() => setPage(v => v - 1)}><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" className={button} disabled={loading || page * 25 >= data.total} onClick={() => setPage(v => v + 1)}>Next<ChevronRight className="h-4 w-4" /></button></div></div>}
     </>}

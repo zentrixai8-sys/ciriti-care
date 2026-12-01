@@ -7,6 +7,7 @@ import {
   MapPin, Phone, Mail, Users, CircleCheck, CircleSlash, Download, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { erpApi, fmtDate, notifyActivity, type Customer } from './erpApi';
+import { CustomerDetailView } from './CustomerDetailView';
 import { CustomSelect } from './CustomSelect';
 import { exportSheets } from './xlsxExport';
 
@@ -327,6 +328,21 @@ export const CustomerPage: React.FC = () => {
     } finally { setExporting(false); }
   };
 
+  if (viewing) {
+    return (
+      <>
+        <CustomerDetailView
+          customer={viewing}
+          onBack={() => setViewing(null)}
+          onEdit={(c) => setEditing(c)}
+        />
+        <AnimatePresence>
+          {editing && <CustomerFormModal initial={editing} onClose={() => setEditing(null)} onSaved={() => { load(); setViewing(null); }} />}
+        </AnimatePresence>
+      </>
+    );
+  }
+
   return (
     <div className="customer-directory min-w-0 space-y-3 pb-24 sm:space-y-5 sm:pb-0">
       <div className="customer-directory-header flex flex-wrap items-center justify-between gap-3">
@@ -463,7 +479,6 @@ export const CustomerPage: React.FC = () => {
       )}
 
       <AnimatePresence>
-        {viewing && <CustomerDetailModal c={viewing} onClose={() => setViewing(null)} />}
         {adding && <CustomerFormModal onClose={() => setAdding(false)} onSaved={load} />}
         {editing && <CustomerFormModal initial={editing} onClose={() => setEditing(null)} onSaved={load} />}
         {removing && (

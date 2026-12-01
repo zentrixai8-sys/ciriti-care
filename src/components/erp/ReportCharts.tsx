@@ -132,6 +132,11 @@ export function ReportCharts({ kind, rows, summary }: { kind: ReportKind; rows: 
       <BarChart title="Travel by employee (straight-line km)" data={groupSum(rows, 'employee', 'distanceKm')} format="distance" />
       <BarChart title="Visits by employee" data={groupSum(rows, 'employee', 'visits')} format="number" />
     </>;
+  } else if (kind === 'visits') {
+    charts = <>
+      <BarChart title="Planned visits by employee" data={groupSum(rows, 'employee', 'planned')} format="number" />
+      <BarChart title="Completed visits by employee" data={groupSum(rows, 'employee', 'completed')} format="number" />
+    </>;
   } else if (kind === 'expenses') {
     const byStatus = summary.filter(s => ['paid', 'pending', 'rejected'].includes(s.key)).map(s => ({ label: s.label, value: Number(s.value) || 0 }));
     charts = <>

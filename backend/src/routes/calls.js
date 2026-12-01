@@ -8,6 +8,11 @@ export const CALL_CONFIG = {
   service: { collection: process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls', statuses: ['Open', 'Pending', 'Escalated', 'Resolved'] },
   workshop: { collection: process.env.MONGODB_WORKSHOP_CALLS_COLLECTION || 'workshopcalls', statuses: ['Waiting', 'Active', 'Hold', 'Completed'] },
 };
+// End-to-end service call workflow stages (matches the 12-step process flow).
+export const SERVICE_STAGES = [
+  'registered', 'assigned', 'accepted', 'closed_remote', 'onsite_planned',
+  'asset_confirmed', 'problem_observed', 'estimate', 'pending', 'photo_proof', 'signature', 'closed',
+];
 export function validateCall(body, kind) {
   const config = CALL_CONFIG[kind];
   if (!config) throw new Error('Invalid call type.');
@@ -162,6 +167,58 @@ export function callRouter(kind, { database = getDb } = {}) {
         res.json({ ok: true });
       } catch { res.status(500).json({ ok: false, error: 'Could not update the request. Please try again.' }); }
     });
+    // Assigned user accepts or declines an admin-assigned service call.
+    router.patch('/:id/accept-assignment', async (req, res) => {
+      if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
+      const decision = String(req.body?.decision || '');
+      if (!['accepted', 'declined'].includes(decision)) return res.status(400).json({ ok: false, error: 'Choose accept or decline.' });
+      try {
+        const db = await database(), collection = db.collection(config.collection), now = new Date();
+        const _id = new ObjectId(req.params.id);
+        const call = await collection.findOne({ _id });
+        if (!call) return res.status(404).json({ ok: false, error: 'Request not found.' });
+        if (call.assignmentStatus !== 'pending_acceptance' || !call.pendingAssigneeId) {
+          return res.status(409).json({ ok: false, error: 'This request has no pending assignment.' });
+        }
+        const isPendingUser = String(call.pendingAssigneeId) === String(req.accountUserId);
+        if (!isPendingUser && !callAdmin(req.accountRole)) {
+          return res.status(403).json({ ok: false, error: 'Only the assigned user can accept or decline this call.' });
+        }
+        const assignee = await callAccount(db, call.pendingAssigneeId);
+        const assigneeName = call.pendingAssigneeName || assignee?.name || req.accountName || 'User';
+        if (decision === 'accepted') {
+          const history = { assignedToId: String(call.pendingAssigneeId), assignedTo: assigneeName, assignedBy: call.pendingAssignedBy || call.createdBy, at: now, via: 'user-accepted' };
+          await collection.updateOne(
+            { _id },
+            {
+              $set: {
+                assignedToId: String(call.pendingAssigneeId),
+                assignedTo: assigneeName,
+                assignedAt: now,
+                assignedBy: call.pendingAssignedBy || call.createdBy,
+                assignmentStatus: 'accepted',
+                pendingAssigneeId: null,
+                pendingAssigneeName: '',
+                updatedAt: now,
+              },
+              $push: { assignmentHistory: { $each: [history], $slice: -100 } },
+            }
+          );
+          if (call.pendingAssignedBy) {
+            await notifyServiceUser(db, call.pendingAssignedBy, 'Service call accepted', `${assigneeName} accepted ${call.customerName || 'service call'}.`, _id);
+          }
+        } else {
+          await collection.updateOne(
+            { _id },
+            { $set: { assignmentStatus: 'declined', pendingAssigneeId: null, pendingAssigneeName: '', updatedAt: now } }
+          );
+          if (call.pendingAssignedBy) {
+            await notifyServiceUser(db, call.pendingAssignedBy, 'Service call declined', `${assigneeName} declined ${call.customerName || 'service call'}.`, _id);
+          }
+        }
+        res.json({ ok: true });
+      } catch { res.status(500).json({ ok: false, error: 'Could not update assignment.' }); }
+    });
     router.patch('/:id/progress', async (req, res) => {
       if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
       if (Object.keys(req.body || {}).some(key => !['status', 'notes'].includes(key))) return res.status(403).json({ ok: false, error: 'Only status and completion notes can be updated here.' });
@@ -182,6 +239,135 @@ export function callRouter(kind, { database = getDb } = {}) {
         if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Request not found or no longer assigned to you.' });
         res.json({ ok: true });
       } catch { res.status(500).json({ ok: false, error: 'Could not update request. Please try again.' }); }
+    });
+    // 12-step end-to-end service workflow (admin or the assigned engineer).
+    router.patch('/:id/stage', async (req, res) => {
+      if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
+      const b = req.body || {};
+      const s = (v, max = 300) => String(v ?? '').trim().slice(0, max);
+      const n = (v) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? x : 0; };
+      const stage = s(b.stage, 40);
+      if (!SERVICE_STAGES.includes(stage)) return res.status(400).json({ ok: false, error: 'Invalid workflow stage.' });
+      try {
+        const db = await database(), collection = db.collection(config.collection), now = new Date();
+        const _id = new ObjectId(req.params.id);
+        const scope = callAdmin(req.accountRole) ? {} : { assignedToId: { $in: [String(req.accountUserId), new ObjectId(String(req.accountUserId))] } };
+        const existing = await collection.findOne({ _id, ...scope });
+        if (!existing) return res.status(404).json({ ok: false, error: 'Call not found or not assigned to you.' });
+        const by = s(req.accountName || req.accountEmail || 'Staff', 120);
+        const workflow = { ...(existing.workflow || {}) };
+        let note = s(b.note, 300);
+
+        if (stage === 'accepted') {
+          workflow.accepted = { acceptedBy: s(b.acceptedBy, 120) || by, acceptedAt: now.toISOString() };
+          note = note || 'Engineer accepted the call';
+        } else if (stage === 'closed_remote') {
+          workflow.phone = { canClosePhone: true, resolutionNote: s(b.resolutionNote, 500), closedAt: now.toISOString(), closedBy: by };
+          note = note || 'Closed remotely over phone';
+        } else if (stage === 'onsite_planned') {
+          workflow.phone = { ...(workflow.phone || {}), canClosePhone: false };
+          workflow.onsite = { visitDate: s(b.visitDate, 20), visitTime: s(b.visitTime, 20), plannedBy: by, plannedAt: now.toISOString() };
+          note = note || 'Onsite visit planned';
+        } else if (stage === 'asset_confirmed') {
+          workflow.asset = { assetSerialNo: s(b.assetSerialNo, 120), warrantyStatus: s(b.warrantyStatus, 60), contractStatus: s(b.contractStatus, 60), confirmedAt: now.toISOString() };
+          note = note || 'Asset, warranty & contract confirmed';
+        } else if (stage === 'problem_observed') {
+          workflow.observation = { problemObserved: s(b.problemObserved, 1000), observedAt: now.toISOString() };
+          note = note || 'Problem observed onsite';
+        } else if (stage === 'estimate') {
+          const items = Array.isArray(b.estimateItems)
+            ? b.estimateItems.map((it) => ({
+                name: s(it?.name, 200),
+                qty: Math.max(1, n(it?.qty) || 1),
+                rate: n(it?.rate),
+                gstPercent: Math.min(28, n(it?.gstPercent)),
+              })).filter((it) => it.name)
+            : [];
+          const computedTotal = items.length
+            ? items.reduce((sum, it) => sum + it.qty * it.rate * (1 + it.gstPercent / 100), 0)
+            : n(b.estimateAmount);
+          if (b.visitDate) {
+            workflow.onsite = { ...(workflow.onsite || {}), visitDate: s(b.visitDate, 20), visitTime: s(b.visitTime, 20), plannedBy: by, plannedAt: workflow.onsite?.plannedAt || now.toISOString() };
+          }
+          if (b.problemObserved) {
+            workflow.observation = { problemObserved: s(b.problemObserved, 1000), observedAt: now.toISOString() };
+          }
+          workflow.estimate = {
+            required: Boolean(b.estimateRequired ?? (items.length > 0 || computedTotal > 0)),
+            estimateNo: workflow.estimate?.estimateNo || `EST-${new Date().getFullYear()}-${String(_id).slice(-4).toUpperCase()}`,
+            amount: Math.round(computedTotal * 100) / 100,
+            details: s(b.estimateDetails, 1000),
+            items,
+            preparedBy: by,
+            preparedAt: now.toISOString(),
+          };
+          note = note || (workflow.estimate.required ? `Estimate prepared (₹${workflow.estimate.amount})` : 'Onsite visit & problem logged');
+        } else if (stage === 'pending') {
+          const reason = s(b.pendingReason, 60) || 'Material Required';
+          if (!['Material Required', 'Part Order', 'Customer Approval', 'Taken to Workshop'].includes(reason)) return res.status(400).json({ ok: false, error: 'Choose a valid pending reason.' });
+          const matItems = Array.isArray(b.materialItems)
+            ? b.materialItems.map((it) => ({ name: s(it?.name, 200), qty: Math.max(1, n(it?.qty) || 1), note: s(it?.note, 200) })).filter((it) => it.name)
+            : [];
+          workflow.action = { jobDone: false, pendingReason: reason, pendingNote: s(b.pendingNote, 500), markedAt: now.toISOString() };
+          if (matItems.length > 0 || reason === 'Material Required' || reason === 'Part Order') {
+            workflow.materialRequest = {
+              items: matItems,
+              note: s(b.pendingNote, 500),
+              status: 'Pending',
+              requestedBy: by,
+              requestedById: String(req.accountUserId),
+              requestedAt: now.toISOString(),
+            };
+            await db.collection('service_material_requests').updateOne(
+              { callId: String(_id) },
+              {
+                $set: {
+                  callId: String(_id),
+                  customerName: existing.customerName || '',
+                  equipmentName: existing.equipmentName || '',
+                  serialNumber: existing.serialNumber || '',
+                  requestedBy: by,
+                  requestedById: String(req.accountUserId),
+                  items: matItems,
+                  note: s(b.pendingNote, 500),
+                  status: 'Pending',
+                  updatedAt: now,
+                },
+                $setOnInsert: { createdAt: now },
+              },
+              { upsert: true }
+            );
+          }
+          note = note || `Marked pending: ${reason}`;
+        } else if (stage === 'photo_proof') {
+          workflow.action = { ...(workflow.action || {}), jobDone: true, resolvedAt: now.toISOString() };
+          workflow.proof = { photoUrl: s(b.photoProofUrl, 600), capturedAt: now.toISOString() };
+          note = note || 'Photo proof of completed job captured';
+        } else if (stage === 'signature') {
+          workflow.signature = { signatureUrl: s(b.signatureUrl, 600), signedByName: s(b.signedByName, 120), signedAt: now.toISOString() };
+          note = note || `Customer signature obtained${b.signedByName ? ` (${s(b.signedByName, 120)})` : ''}`;
+        } else if (stage === 'closed') {
+          if (b.photoProofUrl) workflow.proof = { photoUrl: s(b.photoProofUrl, 600), capturedAt: now.toISOString() };
+          if (b.signatureUrl) workflow.signature = { signatureUrl: s(b.signatureUrl, 600), signedByName: s(b.signedByName, 120), signedAt: now.toISOString() };
+          workflow.action = { ...(workflow.action || {}), jobDone: true, resolvedAt: now.toISOString() };
+          workflow.report = { reportUrl: s(b.reportUrl, 600), closureNote: s(b.closureNote, 500), closedBy: by, closedAt: now.toISOString() };
+          note = note || 'Report shared & call closed';
+        } else if (stage === 'registered' || stage === 'assigned') {
+          note = note || (stage === 'assigned' ? 'Call assigned to engineer' : 'Call registered');
+        }
+
+        const status = stage === 'pending' ? 'Pending' : (stage === 'closed_remote' || stage === 'closed') ? 'Resolved' : existing.status === 'Resolved' ? 'Open' : existing.status || 'Open';
+        const timelineEntry = { stage, action: note || 'Stage updated', by, at: now.toISOString(), note: s(b.note, 200) };
+        await collection.updateOne(
+          { _id },
+          {
+            $set: { workflowStage: stage, workflow, status, updatedAt: now, updatedBy: req.accountUserId },
+            $push: { workflowTimeline: { $each: [timelineEntry], $slice: -200 } },
+          }
+        );
+        const row = await collection.findOne({ _id });
+        res.json({ ok: true, row: serviceCallView(row, req) });
+      } catch (err) { console.error('[service stage]', err); res.status(500).json({ ok: false, error: 'Could not update workflow stage.' }); }
     });
   }
   router.get('/customers', async (req, res) => {
@@ -297,8 +483,18 @@ export function callRouter(kind, { database = getDb } = {}) {
         const creator = kind === 'service' ? await callAccount(db, req.accountUserId) : null;
         await collection.updateOne({ _id }, { $setOnInsert: { ...data, createdBy: req.accountUserId, ...(kind === 'service' ? { createdByName: creator?.name || 'User', ...(assignment?.selfRequest ? { requestedAssigneeName: creator?.name || 'User' } : {}), assignmentHistory: assignment.history ? [assignment.history] : [] } : {}), createdAt: now, updatedAt: now } }, { upsert: true });
       } else { const result = await collection.updateOne({ _id }, { $set: { ...data, updatedAt: now }, ...(assignment?.history ? { $push: { assignmentHistory: { $each: [assignment.history], $slice: -100 } } } : {}) }); if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Call not found.' }); }
-      // Tell the assignee when an admin assigns them directly.
-      if (kind === 'service' && assignment?.history && assignment.fields?.assignedToId) await notifyServiceUser(db, assignment.fields.assignedToId, 'New service request assigned', `${data.customerName || 'Customer'} · ${data.equipmentName || 'Equipment'}`, _id);
+      // Tell the assignee when an admin assigns them (they must accept to confirm assignment).
+      if (kind === 'service' && assignment?.history && assignment.fields?.pendingAssigneeId) {
+        await notifyServiceUser(
+          db,
+          assignment.fields.pendingAssigneeId,
+          'New service call assigned — Please accept',
+          `${data.customerName || 'Customer'} · ${data.equipmentName || 'Equipment'}`,
+          _id
+        );
+      } else if (kind === 'service' && assignment?.history && assignment.fields?.assignedToId) {
+        await notifyServiceUser(db, assignment.fields.assignedToId, 'New service request assigned', `${data.customerName || 'Customer'} · ${data.equipmentName || 'Equipment'}`, _id);
+      }
       res.json({ ok: true });
     } catch (error) { res.status(error.status || 500).json({ ok: false, error: error.status ? error.message : 'Could not save call.' }); }
   });

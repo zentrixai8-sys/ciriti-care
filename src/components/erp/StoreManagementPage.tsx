@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Download, Eye, History, Loader2, Package, Pencil, Plus, Printer, Search, ShoppingCart, Warehouse } from 'lucide-react';
-import { erpApi, fmtMoney, type ErpUser } from './erpApi';
+import { erpApi, fmtMoney, type ErpUser, type ServiceMaterialRequest } from './erpApi';
 import type { StockMovement, StoreHolderRow, StoreItem, StoreListResponse, StoreLookups, StorePurchaseRow } from './storeTypes';
 import { CustomSelect } from './CustomSelect';
 import { DirectoryStat } from './DirectoryStat';
@@ -34,6 +34,7 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
   const [list, setList] = useState<SecondaryList | null>(null), [listTotal, setListTotal] = useState(0), [listLoading, setListLoading] = useState(false), [listError, setListError] = useState('');
   const [lookups, setLookups] = useState<StoreLookups>(emptyLookups), [lookupError, setLookupError] = useState(''), [lookupRevision, setLookupRevision] = useState(0);
   const [modal, setModal] = useState<Modal | null>(null), [success, setSuccess] = useState(''), [exporting, setExporting] = useState(false);
+  const [serviceMatReqs, setServiceMatReqs] = useState<ServiceMaterialRequest[]>([]), [issuingMatId, setIssuingMatId] = useState('');
   const request = useRef(0);
   const stockPage = ['inventory', 'reorder'].includes(tab) ? page : 1;
   const effectiveLevel = tab === 'reorder' ? 'reorder' : tab === 'inventory' ? level : 'all';
@@ -45,6 +46,18 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
   useEffect(() => {
     let active = true; setLookupError(''); erpApi.storeLookups().then(result => { if (active) setLookups(result); }).catch(error => { if (active) setLookupError(storeError(error)); }); return () => { active = false; };
   }, [lookupRevision, revision]);
+  useEffect(() => {
+    let active = true; erpApi.storeServiceMaterialRequests().then(result => { if (active && Array.isArray(result.rows)) setServiceMatReqs(result.rows); }).catch(() => {}); return () => { active = false; };
+  }, [revision]);
+  const issueServiceMaterial = async (reqId: string) => {
+    if (!reqId || issuingMatId) return;
+    setIssuingMatId(reqId); setError(''); setSuccess('');
+    try {
+      await erpApi.issueServiceMaterialRequest(reqId);
+      setSuccess('Material marked as Issued. Engineer has been notified to proceed with job closure.');
+      setRevision(v => v + 1);
+    } catch (err) { setError(storeError(err)); } finally { setIssuingMatId(''); }
+  };
   useEffect(() => {
     if (tab === 'inventory' || tab === 'reorder') return;
     let active = true; setListLoading(true); setListError('');
@@ -86,6 +99,49 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
       <CustomSelect ariaLabel="Stock level" disabled={!stockView || tab === 'reorder'} value={effectiveLevel} onChange={value => { setLevel(value); setPage(1); }} options={[{ value: 'all', label: 'All stock levels' }, { value: 'low', label: '🔴 Low / out of stock' }, { value: 'medium', label: '🟡 Medium stock' }, { value: 'high', label: '🟢 High / sufficient' }, { value: 'reorder', label: 'Needs reordering' }]} />
       <div className="flex min-w-0 items-center gap-2"><input aria-label="Stock report month" type="month" min="1900-01" max="9998-12" value={month} onChange={event => { setMonth(event.target.value); setPage(1); }} className="min-h-11 min-w-0 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-amber-600" />{month && <button aria-label="All months" className="shrink-0 text-xs font-semibold text-slate-700 underline" onClick={() => { setMonth(''); setPage(1); }}>All</button>}</div>
     </div><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 flex-1 text-[11px] font-medium leading-relaxed text-slate-600">Stock levels show current available quantity. Month filters the IN/OUT totals and movement history. Expired, damaged and reserved quantities are excluded from available stock.</p><button type="button" className={storeButton + ' shrink-0'} onClick={() => { setQ(''); setCategory(''); setSupplier(''); setLevel('all'); setMonth(''); changeTab('inventory'); }}>Reset filters</button></div></div>
+    {serviceMatReqs.some(r => r.status === 'Requested') && (
+      <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-amber-950">Service Call Material Requests ({serviceMatReqs.filter(r => r.status === 'Requested').length} pending)</h3>
+            <p className="text-xs text-amber-900">Engineers requested these spare parts/materials for onsite service calls. Issue them so the engineer can complete &amp; close the call.</p>
+          </div>
+        </div>
+        <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+          {serviceMatReqs.filter(r => r.status === 'Requested').map(req => (
+            <div key={req._id || req.callId} className="flex flex-col justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-950">{req.customerName} {req.requestId ? <span className="font-mono text-[11px] text-slate-500">({req.requestId})</span> : null}</p>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Requested</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-600">Engineer: <strong className="text-slate-800">{req.engineerName}</strong>{req.equipmentName ? ` · ${req.equipmentName}` : ''}</p>
+                <ul className="mt-2 space-y-1 text-xs text-slate-800">
+                  {(req.items || []).map((it, idx) => (
+                    <li key={idx} className="flex items-center justify-between rounded bg-slate-50 px-2 py-1">
+                      <span className="font-medium">{it.name}</span>
+                      <span className="font-bold text-slate-950">{it.qty} {it.unit || 'pcs'}</span>
+                    </li>
+                  ))}
+                </ul>
+                {req.note && <p className="mt-1.5 text-[11px] italic text-slate-600">Note: {req.note}</p>}
+              </div>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  disabled={issuingMatId === req._id}
+                  onClick={() => req._id && issueServiceMaterial(req._id)}
+                  className={storePrimary + ' !min-h-9 !px-3 !text-xs'}
+                >
+                  {issuingMatId === req._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                  Mark Material Issued
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
     <div className="flex flex-wrap gap-2" role="group" aria-label="Store sections">{([{ key: 'inventory', label: 'Inventory', icon: Package }, { key: 'reorder', label: 'Reorder list', icon: ShoppingCart }] as const).map(({ key, label, icon: Icon }) => <button key={key} aria-pressed={tab === key} onClick={() => changeTab(key)} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold shadow-sm ${tab === key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}><Icon className="h-4 w-4" />{label}{key === 'reorder' && !loading && totals ? <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">{totals.reorder}</span> : null}</button>)}</div>
     {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">{success}</p>}
     {lookupError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Engineer/product choices could not load. <button onClick={() => setLookupRevision(value => value + 1)} className="font-bold underline">Retry</button></p>}

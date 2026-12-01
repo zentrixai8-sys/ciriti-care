@@ -1,6 +1,6 @@
 import React, { useCallback, useId, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
-import { erpApi, type CallRecord } from './erpApi';
+import { erpApi, type CallRecord, type ProductOption } from './erpApi';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
 import { ModuleDialog, moduleField } from './ModuleDialog';
 import { CustomSelect } from './CustomSelect';
@@ -24,6 +24,10 @@ export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind:
   const customers = useCallback((query: string) => erpApi.callCustomers(kind, query), [kind]);
   const assignees = useCallback((query: string) => erpApi.callAssignees(query), []);
   const equipment = useCallback((serialNumber: string) => erpApi.callEquipment(kind, { serialNumber, ...(form.customerId ? { customerId: form.customerId } : {}) }), [kind, form.customerId]);
+  const equipmentOptions = useCallback(async (query: string) => {
+    const res = await erpApi.searchProducts(query);
+    return { rows: res.rows || [] };
+  }, []);
   const set = (key: keyof CallRecord, value: string) => setForm(old => ({ ...old, [key]: value }));
   const changeCustomer = (customerName: string) => setForm(old => ({
     ...old, customerName, customerId: null, equipmentId: null, equipmentDetails: null,
@@ -64,7 +68,26 @@ export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind:
         <div className="min-w-0 sm:col-span-2"><CallLookup<CallCustomerOption> label="Customer / hospital" required value={form.customerName} onChange={changeCustomer} onSelect={pickCustomer} load={customers} disabled={busy} placeholder="Search or select a customer" emptyText="No matching customer. You can enter the customer name manually." optionLabel={customer => `${customer.name}${customer.city ? `, ${customer.city}` : ''}`} renderOption={customer => <><span className="block break-words text-sm font-semibold text-slate-900">{customer.name}</span><span className="mt-0.5 block text-xs text-slate-600">{[customer.city, customer.contactPerson, customer.phone].filter(Boolean).join(' · ')}</span></>} />{form.customerId && <button type="button" disabled={busy} onClick={() => changeCustomer('')} className="mt-1 min-h-7 text-[11px] font-semibold text-slate-600 underline">Clear customer</button>}</div>
         <div className="min-w-0 sm:col-span-2"><CallLookup<CallEquipmentOption> label="Serial number (S/N)" value={form.serialNumber} onChange={changeSerial} onSelect={pickEquipment} load={equipment} disabled={busy} maxLength={160} autoResolve lookupWhileClosed={!form.equipmentId} onSearching={setLookingUp} placeholder="Enter S/N to find registered equipment" emptyText={form.customerId ? 'No registered equipment matches this S/N for the selected customer. Enter equipment details manually, or clear the customer to search all records.' : 'No registered equipment matches this S/N. Enter the equipment details manually.'} optionLabel={item => `${item.serialNumber}: ${item.equipmentName}, ${item.customerName}`} renderOption={item => <div className="space-y-1"><div className="flex flex-wrap items-start justify-between gap-1.5"><span className="min-w-0 flex-1 break-all text-xs font-bold text-slate-900">S/N: {item.serialNumber}</span><CallCoverageBadge equipment={item} /></div><p className="break-words text-sm font-semibold text-slate-800">{item.equipmentName || 'Equipment'}</p><p className="break-words text-xs text-slate-600">{[item.customerName, item.brand].filter(Boolean).join(' · ')}</p></div>} /></div>
         {form.equipmentDetails && <div className="sm:col-span-2"><CallEquipmentDetails equipment={form.equipmentDetails} onClear={clearEquipment} disabled={busy} /></div>}
-        <label className="min-w-0 text-xs font-semibold text-slate-800">Equipment *<input required maxLength={250} value={form.equipmentName} readOnly={!!form.equipmentId && !!form.equipmentDetails?.equipmentName} onChange={event => set('equipmentName', event.target.value)} placeholder="Equipment / product name" className={moduleField + ' read-only:bg-slate-100'} /></label>
+        <div className="min-w-0 sm:col-span-2">
+          <CallLookup<ProductOption>
+            label="Equipment"
+            required
+            value={form.equipmentName}
+            onChange={value => set('equipmentName', value)}
+            onSelect={item => set('equipmentName', item.productName)}
+            load={equipmentOptions}
+            disabled={busy}
+            placeholder="Search or enter equipment / product name"
+            emptyText="No matching product found. You can enter the equipment name manually."
+            optionLabel={item => `${item.productName}${item.productCode ? ` (${item.productCode})` : ''}`}
+            renderOption={item => (
+              <>
+                <span className="block break-words text-sm font-semibold text-slate-900">{item.productName}</span>
+                {item.productCode && <span className="mt-0.5 block text-xs text-slate-600">Code: {item.productCode}</span>}
+              </>
+            )}
+          />
+        </div>
         {kind === 'workshop' ? <label className="min-w-0 text-xs font-semibold text-slate-800">Assigned engineer<input maxLength={160} value={form.assignedTo} onChange={event => set('assignedTo', event.target.value)} placeholder="Engineer name" className={moduleField} /></label> : canManage && <div className="min-w-0 sm:col-span-2"><CallLookup<CallAssignee> label="Assign sales person" value={form.assignedTo} onChange={assignedTo => setForm(old => ({ ...old, assignedTo, assignedToId: null }))} onSelect={person => setForm(old => ({ ...old, assignedTo: person.name, assignedToId: person._id }))} load={assignees} disabled={busy} placeholder="Search and select an employee / sales person" emptyText="No active employees match this search." optionLabel={person => person.name} renderOption={person => <><span className="block text-sm font-semibold text-slate-900">{person.name}</span><span className="mt-1 block text-xs text-slate-600">{[person.empCode, person.department].filter(Boolean).join(' · ')}</span></>} />{form.assignedTo && <button type="button" disabled={busy} onClick={() => setForm(old => ({ ...old, assignedTo: '', assignedToId: null }))} className="mt-1 min-h-7 text-xs font-semibold text-slate-600 underline">Clear assignment</button>}</div>}
         <label className="min-w-0 text-xs font-semibold text-slate-800">Contact person<input maxLength={160} value={form.contactPerson} onChange={event => set('contactPerson', event.target.value)} placeholder="Customer contact" className={moduleField} /></label>
         <label className="min-w-0 text-xs font-semibold text-slate-800">Phone<input type="tel" maxLength={30} value={form.phone} onChange={event => set('phone', event.target.value)} placeholder="Contact number" className={moduleField} /></label>
@@ -73,7 +96,7 @@ export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind:
         {kind === 'service' && <div><p className="mb-1 text-xs font-semibold text-slate-800">Category</p><CustomSelect ariaLabel="Service category" value={form.category || ''} onChange={value => set('category', value)} disabled={busy} options={CATEGORY_OPTIONS} placeholder="Select category" /></div>}
         <div><p className="mb-1 text-xs font-semibold text-slate-800">Priority</p><CustomSelect ariaLabel="Call priority" value={form.priority} onChange={value => set('priority', value)} disabled={busy} options={['Low', 'Normal', 'High', 'Urgent'].map(value => ({ value, label: value }))} /></div>
         <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Issue description *<textarea required maxLength={5000} rows={3} value={form.description} onChange={event => set('description', event.target.value)} placeholder="Describe the equipment issue" className={moduleField + ' resize-y'} /></label>
-        {canManage && <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Updates / completion notes<textarea maxLength={5000} rows={3} value={form.notes} onChange={event => set('notes', event.target.value)} placeholder="Service updates or completion details" className={moduleField + ' resize-y'} /></label>}
+        {canManage && !!initial._id && <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Updates / completion notes<textarea maxLength={5000} rows={3} value={form.notes} onChange={event => set('notes', event.target.value)} placeholder="Service updates or completion details" className={moduleField + ' resize-y'} /></label>}
       </fieldset>
     </form>
   </ModuleDialog>;

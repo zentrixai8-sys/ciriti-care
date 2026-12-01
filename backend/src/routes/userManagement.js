@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import bcrypt from 'bcryptjs';
 import { getDb } from '../db.js';
+import { validateQuotationSignature } from '../quotationSignature.js';
+import { saveUploadedBuffer } from '../fileStorage.js';
 const router = Router();
 const employees = process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees';
 const roles = ['user', 'admin', 'superadmin'];
@@ -38,7 +40,7 @@ router.get('/', async (req, res) => {
     const filter = text ? { $or: ['email', 'name', 'fullName', 'username', 'empCode', 'department', 'loginId'].map((key) => ({ [key]: { $regex: text, $options: 'i' } })) } : {};
     const [result] = await (await getDb()).collection(employees).aggregate([
       { $match: filter },
-      { $project: { email: 1, empCode: 1, department: 1, pageAccess: { $ifNull: ['$pageAccess', { $literal: DEFAULT_PAGE_ACCESS }] }, name: { $ifNull: ['$username', { $ifNull: ['$fullName', '$name'] }] }, userId: { $ifNull: ['$loginId', { $ifNull: ['$empCode', '$email'] }] }, role: { $ifNull: ['$role', 'employee'] }, status: { $ifNull: ['$status', 'active'] }, source: { $literal: 'employees' }, passwordSet: { $or: [{ $gt: [{ $strLenCP: { $ifNull: ['$password', ''] } }, 0] }, { $gt: [{ $strLenCP: { $ifNull: ['$passwordHash', ''] } }, 0] }] } } },
+      { $project: { email: 1, empCode: 1, department: 1, signatureUrl: { $ifNull: ['$signatureUrl', ''] }, pageAccess: { $ifNull: ['$pageAccess', { $literal: DEFAULT_PAGE_ACCESS }] }, name: { $ifNull: ['$username', { $ifNull: ['$fullName', '$name'] }] }, userId: { $ifNull: ['$loginId', { $ifNull: ['$empCode', '$email'] }] }, role: { $ifNull: ['$role', 'employee'] }, status: { $ifNull: ['$status', 'active'] }, source: { $literal: 'employees' }, passwordSet: { $or: [{ $gt: [{ $strLenCP: { $ifNull: ['$password', ''] } }, 0] }, { $gt: [{ $strLenCP: { $ifNull: ['$passwordHash', ''] } }, 0] }] } } },
       { $facet: { rows: [{ $sort: { empCode: 1, _id: 1 } }, { $skip: (page - 1) * 25 }, { $limit: 25 }], total: [{ $count: 'count' }] } },
     ]).toArray();
     res.json({ ok: true, rows: result?.rows || [], total: result?.total?.[0]?.count || 0 });
@@ -65,7 +67,22 @@ router.patch('/:source/:id', async (req, res) => {
     }
     const update = { pageAccess: [...new Set(pageAccess)], loginId, department, role, status, updatedAt: new Date() };
     if (password) update.password = await bcrypt.hash(password, 12);
-    await coll.updateOne({ _id: id }, { $set: update });
+    const ops = { $set: update };
+    if (req.body?.signature) {
+      const validatedSig = validateQuotationSignature(req.body.signature);
+      if (validatedSig) {
+        const { url } = await saveUploadedBuffer({
+          buffer: Buffer.from(validatedSig.imageData.split(',')[1], 'base64'),
+          folder: 'user-signatures',
+          originalName: 'signature.png',
+          contentType: 'image/png',
+        });
+        update.signatureUrl = url;
+      }
+    } else if (req.body?.signature === null) {
+      ops.$unset = { signatureUrl: '' };
+    }
+    await coll.updateOne({ _id: id }, ops);
     await db.collection('pushsessions').deleteMany({ userId: String(id) });
     res.json({ ok: true });
   } catch { res.status(500).json({ ok: false, error: 'Could not save employee login.' }); }

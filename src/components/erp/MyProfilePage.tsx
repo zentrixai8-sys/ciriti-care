@@ -7,6 +7,8 @@ import {
   CalendarCheck, Navigation, CalendarRange, Hourglass, Users, Radio, Pencil,
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type ErpUser } from './erpApi';
+import { QuotationSignatureField } from './QuotationSignatureField';
+import type { QuotationSignatureInput } from '../../utils/quotationSignature';
 
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
@@ -80,6 +82,28 @@ export const MyProfilePage: React.FC<{
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Stat[] | null>(null);
   const [viewing, setViewing] = useState(false);
+  const [sigUrl, setSigUrl] = useState('');
+  const [sigInput, setSigInput] = useState<QuotationSignatureInput | null>(null);
+  const [sigSaving, setSigSaving] = useState(false);
+  const [sigMsg, setSigMsg] = useState('');
+
+  useEffect(() => {
+    erpApi.mySignature().then((r) => setSigUrl(r.signatureUrl || '')).catch(() => {});
+  }, [user.id]);
+
+  const handleSaveSignature = async (nextSig: QuotationSignatureInput | null) => {
+    setSigSaving(true); setSigMsg('');
+    try {
+      const res = await erpApi.saveMySignature(nextSig);
+      setSigUrl(res.signatureUrl || '');
+      setSigInput(null);
+      setSigMsg(res.signatureUrl ? 'Signature saved! It will automatically appear in your Quotations & Reports.' : 'Signature removed.');
+    } catch (e) {
+      setSigMsg(e instanceof Error ? e.message : 'Could not save signature.');
+    } finally {
+      setSigSaving(false);
+    }
+  };
 
   useEffect(() => {
     const today = new Date().toLocaleDateString('en-CA');
@@ -262,6 +286,29 @@ export const MyProfilePage: React.FC<{
       )}
 
       {/* photo viewer */}
+      <motion.div initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.1, ease: EASE }}
+        className="rounded-3xl border border-slate-200/70 bg-white px-5 py-4 shadow-sm sm:px-7 sm:py-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h4 className="text-base font-bold text-slate-900">My Digital Signature</h4>
+            <p className="text-xs text-slate-500">Upload or draw your signature once — it automatically attaches to your Quotations and PDF Reports.</p>
+          </div>
+          {sigInput && (
+            <button type="button" disabled={sigSaving} onClick={() => void handleSaveSignature(sigInput)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-black disabled:opacity-50">
+              {sigSaving ? 'Saving...' : 'Save Signature'}
+            </button>
+          )}
+          {!sigInput && sigUrl && (
+            <button type="button" disabled={sigSaving} onClick={() => void handleSaveSignature(null)}
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
+              Remove Saved Signature
+            </button>
+          )}
+        </div>
+        <QuotationSignatureField value={sigInput} savedImage={sigUrl || undefined} onChange={setSigInput} signerName={name} disabled={sigSaving} />
+        {sigMsg && <p className="text-xs font-semibold text-emerald-700">{sigMsg}</p>}
+      </motion.div>
       <AnimatePresence>
         {viewing && user.profilePicture && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setViewing(false)}

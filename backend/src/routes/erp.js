@@ -34,6 +34,7 @@ import {
   listFolderFiles,
   publicBaseUrl,
   rawUploadParser,
+  saveUploadedBuffer,
 } from '../fileStorage.js';
 import amcManagementRoutes from './amcManagement.js';
 import orthopaedicImplantRoutes from './orthopaedicImplant.js';
@@ -488,6 +489,198 @@ router.get('/customers-list', async (req, res) => {
   } catch (err) {
     console.error('[erp customers-list] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load customers' });
+  }
+});
+
+router.get('/customers/:id/history', async (req, res) => {
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid customer id' });
+  try {
+    const db = await getDb();
+    const oid = new ObjectId(id);
+    const customer = await db.collection(COL.customers).findOne({ _id: oid });
+    if (!customer) return res.status(404).json({ ok: false, error: 'Customer not found' });
+
+    const custName = String(customer.name || customer.hospitalName || customer.fullName || '').trim();
+    const custMobile = String(customer.mobile || customer.phone || '').replace(/\D/g, '');
+    const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nameRx = custName ? { $regex: `^${esc(custName)}$`, $options: 'i' } : null;
+
+    const matchBy = (nameFields = [], phoneFields = []) => {
+      const or = [{ customerId: oid }, { customerId: id }, { 'customer.customerId': oid }, { 'customer.customerId': id }];
+      if (nameRx) for (const f of nameFields) or.push({ [f]: nameRx });
+      if (custMobile.length >= 7) {
+        const tail = custMobile.slice(-10);
+        const pRx = { $regex: `${esc(tail)}$` };
+        for (const f of phoneFields) or.push({ [f]: pRx });
+      }
+      return { $or: or };
+    };
+
+    const queryCol = async (colName, filter, sort = { createdAt: -1 }, limit = 200) => {
+      if (!(await collectionExists(db, colName))) return [];
+      return db.collection(colName).find(filter).sort(sort).limit(limit).toArray();
+    };
+
+    const [ordersRaw, billingsRaw, quotationsRaw, visitsRaw, followUpsRaw, equipmentRaw, callsRaw] = await Promise.all([
+      queryCol(COL.salesOrders, matchBy(['customerName', 'customer.name', 'shippingAddress.name'], ['shippingAddress.phone', 'customer.phone']), { orderDate: -1, createdAt: -1 }),
+      queryCol(COL.billings, matchBy(['customerName', 'hospitalName', 'customer.name'], ['phone', 'mobile']), { billDate: -1, createdAt: -1 }),
+      queryCol(COL.quotations, matchBy(['customer.name', 'customerName', 'hospitalName'], ['customer.phone', 'customer.mobile']), { quotationDate: -1, createdAt: -1 }),
+      queryCol(COL.visits, matchBy(['customerName', 'hospitalName'], ['contactNumber', 'phone']), { date: -1, createdAt: -1 }),
+      queryCol(COL.followUps, matchBy(['companyName', 'customerName', 'hospitalName'], ['contactNumber', 'phone']), { date: -1, createdAt: -1 }),
+      queryCol('customerequipments', matchBy(['hospitalName', 'customerName'], ['phone', 'mobile']), { endDate: -1, createdAt: -1 }),
+      queryCol(COL.serviceCalls || 'servicecalls', matchBy(['customerName', 'hospitalName'], ['phone']), { createdAt: -1 }),
+    ]);
+
+    const orders = ordersRaw
+      .filter((o) => !['cancelled', 'rejected'].includes(String(o.status || '').toLowerCase()) && o.approval?.status !== 'rejected')
+      .map((o) => ({
+        _id: String(o._id),
+        orderNo: o.orderNo || o.salesOrderNo || o.requestId || String(o._id).slice(-6).toUpperCase(),
+        date: o.orderDate || o.createdAt || null,
+        amount: Number(o.totalPrice ?? o.grandTotal ?? o.subtotal ?? 0) || 0,
+        status: o.status || o.workflowStage || 'Pending',
+        salesPerson: o.salesPersonName || o.createdByName || '',
+        items: Array.isArray(o.items) ? o.items : (Array.isArray(o.products) ? o.products : []),
+      }));
+
+    const billings = billingsRaw.map((b) => {
+      const total = Number(b.totalAmount ?? b.grandTotal ?? b.amount ?? 0) || 0;
+      const paid = Number(b.paidAmount ?? 0) || 0;
+      return {
+        _id: String(b._id),
+        billNo: b.billNo || b.invoiceNo || b.billingNo || String(b._id).slice(-6).toUpperCase(),
+        date: b.billDate || b.invoiceDate || b.createdAt || null,
+        totalAmount: total,
+        paidAmount: paid,
+        pendingAmount: Math.max(0, total - paid),
+        status: b.paymentStatus || b.status || (paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Pending'),
+        items: Array.isArray(b.items) ? b.items : (Array.isArray(b.products) ? b.products : []),
+      };
+    });
+
+    const quotations = quotationsRaw.map((q) => ({
+      _id: String(q._id),
+      quotationNo: q.quotationNo || String(q._id).slice(-6).toUpperCase(),
+      date: q.quotationDate || q.createdAt || null,
+      grandTotal: Number(q.taxSummary?.grandTotal ?? q.grandTotal ?? 0) || 0,
+      status: q.status || 'QUOTATION',
+      salesPerson: q.salesPerson || q.createdBy?.name || '',
+      itemsCount: Array.isArray(q.products) ? q.products.length : 0,
+      products: (q.products || []).map((p) => p.productName).filter(Boolean),
+    }));
+
+    const visits = [
+      ...visitsRaw.map((v) => ({
+        _id: `v-${v._id}`,
+        source: 'Visit',
+        date: v.date || v.departDateTime || v.createdAt || null,
+        salesPerson: v.salesPersonName || v.employeeName || '',
+        personMet: v.personName || v.doctorName || '',
+        phone: v.contactNumber || '',
+        purpose: v.purpose || '',
+        interested: v.interested || '',
+        discussionPoint: v.discussionPoint || v.remark || '',
+        nextMeetingDate: v.nextMeetingDate || '',
+        status: v.outDateTime || v.checkoutDateTime || String(v.status || '').toLowerCase() === 'completed' ? 'Completed' : (v.status || 'In Progress'),
+      })),
+      ...followUpsRaw.map((f) => ({
+        _id: `f-${f._id}`,
+        source: 'Plan',
+        date: f.date || f.createdAt || null,
+        salesPerson: f.salesPersonName || f.employeeName || '',
+        personMet: f.personName || f.doctorName || '',
+        phone: f.contactNumber || '',
+        purpose: f.purpose || f.visitType || 'Follow-up Plan',
+        interested: f.interested || '',
+        discussionPoint: f.discussionPoint || f.remark || f.notes || '',
+        nextMeetingDate: f.nextMeetingDate || '',
+        status: ['completed', 'done'].includes(String(f.status || '').toLowerCase()) || f.isCompleted ? 'Completed' : (f.status || 'Planned'),
+      })),
+    ].sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+
+    const equipment = equipmentRaw.map((e) => ({
+      _id: String(e._id),
+      equipmentName: e.equipment || e.equipmentName || 'Equipment',
+      brand: e.make || e.brand || '',
+      serialNumber: e.serialNumber || '',
+      contractType: e.contractType || '',
+      startDate: e.startDate || null,
+      endDate: e.endDate || null,
+    }));
+
+    const calls = callsRaw.map((c) => ({
+      _id: String(c._id),
+      requestId: c.requestId || '',
+      equipmentName: c.equipmentName || '',
+      serialNumber: c.serialNumber || '',
+      assignedTo: c.assignedTo || '',
+      status: c.status || 'Open',
+      priority: c.priority || 'Normal',
+      date: c.scheduledDate || c.createdAt || null,
+      description: c.description || '',
+    }));
+
+    // Aggregate purchased products from orders (and billings if orders empty)
+    const prodMap = new Map();
+    const collectItems = (rows, refKey, dateKey, amountKey) => {
+      for (const r of rows) {
+        for (const it of r.items || []) {
+          const pName = String(it.productName || it.name || it.description || '').trim();
+          if (!pName) continue;
+          const qty = Number(it.quantity ?? it.qty ?? 1) || 1;
+          const lineAmt = Number(it.total ?? it.totalPrice ?? it.amount ?? (qty * (Number(it.unitPrice ?? it.price ?? 0) || 0))) || 0;
+          const cur = prodMap.get(pName) || { productName: pName, qty: 0, revenue: 0, orderCount: 0, lastBoughtAt: r[dateKey] };
+          cur.qty += qty;
+          cur.revenue += lineAmt;
+          cur.orderCount += 1;
+          if (r[dateKey] && (!cur.lastBoughtAt || new Date(r[dateKey]) > new Date(cur.lastBoughtAt))) {
+            cur.lastBoughtAt = r[dateKey];
+          }
+          prodMap.set(pName, cur);
+        }
+      }
+    };
+    if (orders.length) collectItems(orders, 'orderNo', 'date', 'amount');
+    else collectItems(billings, 'billNo', 'date', 'totalAmount');
+
+    const productsPurchased = [...prodMap.values()].sort((a, b) => b.revenue - a.revenue || b.qty - a.qty);
+    const totalRevenue = orders.reduce((s, o) => s + o.amount, 0);
+    const totalBilled = billings.reduce((s, b) => s + b.totalAmount, 0);
+    const totalPaid = billings.reduce((s, b) => s + b.paidAmount, 0);
+    const totalPending = billings.reduce((s, b) => s + b.pendingAmount, 0);
+    const totalProductsQty = productsPurchased.reduce((s, p) => s + p.qty, 0);
+    const completedVisits = visits.filter((v) => v.status === 'Completed').length;
+
+    res.json({
+      ok: true,
+      customer: clean(customer),
+      summary: {
+        totalRevenue: +totalRevenue.toFixed(2),
+        totalBilled: +totalBilled.toFixed(2),
+        totalPaid: +totalPaid.toFixed(2),
+        totalPending: +totalPending.toFixed(2),
+        totalOrders: orders.length,
+        totalBills: billings.length,
+        totalProductsQty,
+        uniqueProductsCount: productsPurchased.length,
+        totalQuotations: quotations.length,
+        totalVisits: visits.length,
+        completedVisits,
+        totalEquipment: equipment.length,
+        totalServiceCalls: calls.length,
+      },
+      productsPurchased,
+      orders,
+      billings,
+      quotations,
+      visits,
+      equipment,
+      calls,
+    });
+  } catch (err) {
+    console.error('[erp customer history] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load customer history' });
   }
 });
 
@@ -2201,6 +2394,7 @@ router.get('/employees', async (_req, res) => {
     res.json({ ok: true, rows: rows.map((e) => ({
       _id: e._id, name: e.username || e.name || e.fullName || e.empCode || 'Employee', empCode: e.empCode || '', email: e.email || '',
       weekOff: e.weekOff || '', shiftStart: e.shiftStart || '', shiftEnd: e.shiftEnd || '',
+      signatureUrl: e.signatureUrl || '',
     })) });
   } catch (err) {
     console.error('[erp employees] error:', err);
@@ -2332,6 +2526,26 @@ router.post('/quotations', async (req, res) => {
     if (signatureInput) {
       const salesperson = await resolveQuotationSalesperson(db, COL.employees, doc.employeeId, actor, req.accountRole);
       doc.signature = await quotationSignatureSnapshot(signatureInput, salesperson, now, actor);
+    } else {
+      const targetEmpId = doc.employeeId || actor?.id;
+      if (targetEmpId && ObjectId.isValid(String(targetEmpId))) {
+        const empDoc = await db.collection(COL.employees).findOne(
+          { _id: new ObjectId(String(targetEmpId)) },
+          { projection: { username: 1, name: 1, fullName: 1, signatureUrl: 1 } }
+        );
+        if (empDoc?.signatureUrl) {
+          const signerName = String(empDoc.username || empDoc.name || empDoc.fullName || doc.salesPerson || actor?.name || 'Salesperson');
+          doc.signature = {
+            imageUrl: empDoc.signatureUrl,
+            method: 'saved',
+            signedById: String(empDoc._id),
+            signedBy: signerName,
+            signedAt: now,
+            recordedById: String(actor?.id || empDoc._id),
+            recordedBy: String(actor?.name || signerName),
+          };
+        }
+      }
     }
     doc.quotationNo = await nextQuotationNo(coll);
     const result = await coll.insertOne(doc);
@@ -3575,6 +3789,54 @@ router.get('/dashboard', async (req, res) => {
       }
     }
 
+    const build7DaySeries = async (colName, dateExpr, valueExpr) => {
+      if (!(await collectionExists(db, colName))) return { rows: [], window: 'last7', total: 0, totalValue: 0 };
+      const groupStage = {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: dateExpr } },
+          count: { $sum: 1 },
+          value: valueExpr ? { $sum: valueExpr } : { $sum: 0 },
+        },
+      };
+      const [inWindow, totalStats] = await Promise.all([
+        db.collection(colName).aggregate([{ $match: { $expr: { $gte: [dateExpr, since] } } }, groupStage]).toArray(),
+        db.collection(colName).aggregate([{ $group: { _id: null, total: { $sum: 1 }, totalValue: valueExpr ? { $sum: valueExpr } : { $sum: 0 } } }]).toArray(),
+      ]);
+      const total = totalStats[0]?.total || 0;
+      const totalValue = +(totalStats[0]?.totalValue || 0).toFixed(2);
+      if (inWindow.length > 0) {
+        const byDay = new Map(inWindow.map((r) => [r._id, r]));
+        return {
+          window: 'last7',
+          total,
+          totalValue,
+          rows: Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(since);
+            d.setDate(since.getDate() + i);
+            const hit = byDay.get(dayKey(d));
+            return { date: dayKey(d), count: hit ? hit.count : 0, value: hit ? +hit.value.toFixed(2) : 0 };
+          }),
+        };
+      }
+      const recent = await db.collection(colName).aggregate([
+        { $match: { $expr: { $ne: [dateExpr, null] } } },
+        groupStage,
+        { $sort: { _id: -1 } },
+        { $limit: 7 },
+      ]).toArray();
+      return {
+        window: 'recent',
+        total,
+        totalValue,
+        rows: recent.reverse().map((r) => ({ date: r._id, count: r.count, value: +r.value.toFixed(2) })),
+      };
+    };
+
+    const [implantTrend, serviceCallTrend] = await Promise.all([
+      build7DaySeries('ortho_implant_cases', { $ifNull: ['$createdAt', new Date()] }, { $ifNull: ['$billing.totalAmount', 0] }),
+      build7DaySeries(COL.serviceCalls || 'servicecalls', { $ifNull: ['$createdAt', new Date()] }, null),
+    ]);
+
     res.json({
       ok: true,
       counts: { enquiries, quotations, purchaseOrders, salesOrders, products, customers },
@@ -3583,6 +3845,13 @@ router.get('/dashboard', async (req, res) => {
       productMix,
       revenueWeek,
       revenueWindow,
+      implantWeek: implantTrend.rows,
+      implantWindow: implantTrend.window,
+      implantTotal: implantTrend.total,
+      implantValue: implantTrend.totalValue,
+      serviceCallWeek: serviceCallTrend.rows,
+      serviceCallWindow: serviceCallTrend.window,
+      serviceCallTotal: serviceCallTrend.total,
     });
   } catch (err) {
     console.error('[erp dashboard] error:', err);
@@ -4608,6 +4877,50 @@ router.get('/deliveries', async (req, res) => {
   } catch (err) {
     console.error('[erp deliveries] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to load deliveries.' });
+  }
+});
+
+// ── Per-user saved signature (self-service for every employee & admin) ──
+router.get('/profile/signature', async (req, res) => {
+  try {
+    const db = await getDb();
+    const uid = String(req.accountUserId || '');
+    if (!ObjectId.isValid(uid)) return res.json({ ok: true, signatureUrl: '' });
+    const emp = await db.collection(COL.employees).findOne({ _id: new ObjectId(uid) }, { projection: { signatureUrl: 1 } });
+    if (emp?.signatureUrl) return res.json({ ok: true, signatureUrl: emp.signatureUrl });
+    const adm = await db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins').findOne({ _id: new ObjectId(uid) }, { projection: { signatureUrl: 1 } });
+    res.json({ ok: true, signatureUrl: adm?.signatureUrl || '' });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Could not load signature.' });
+  }
+});
+
+router.patch('/profile/signature', async (req, res) => {
+  try {
+    const uid = String(req.accountUserId || '');
+    if (!ObjectId.isValid(uid)) return res.status(400).json({ ok: false, error: 'Invalid user account.' });
+    const db = await getDb();
+    const id = new ObjectId(uid);
+    const empCol = db.collection(COL.employees);
+    const admCol = db.collection(process.env.MONGODB_ADMINS_COLLECTION || 'admins');
+    const targetCol = (await empCol.findOne({ _id: id }, { projection: { _id: 1 } })) ? empCol : admCol;
+
+    if (req.body?.signature === null) {
+      await targetCol.updateOne({ _id: id }, { $unset: { signatureUrl: '' }, $set: { updatedAt: new Date() } });
+      return res.json({ ok: true, signatureUrl: '' });
+    }
+    const validated = validateQuotationSignature(req.body?.signature);
+    if (!validated) return res.status(400).json({ ok: false, error: 'Signature image is required.' });
+    const { url } = await saveUploadedBuffer({
+      buffer: Buffer.from(validated.imageData.split(',')[1], 'base64'),
+      folder: 'user-signatures',
+      originalName: 'signature.png',
+      contentType: 'image/png',
+    });
+    await targetCol.updateOne({ _id: id }, { $set: { signatureUrl: url, updatedAt: new Date() } });
+    res.json({ ok: true, signatureUrl: url });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Could not save signature.' });
   }
 });
 

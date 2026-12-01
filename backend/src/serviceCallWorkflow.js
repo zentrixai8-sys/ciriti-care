@@ -27,24 +27,50 @@ export function serviceCallScope(req) {
   if (callAdmin(req.accountRole)) return {};
   const id = String(req.accountUserId);
   if (!ObjectId.isValid(id)) fail(401, 'Please log in again.');
-  const owner = { createdBy: { $in: [id, new ObjectId(id)] } }, assigned = { assignedToId: { $in: [id, new ObjectId(id)] } };
+  const owner = { createdBy: { $in: [id, new ObjectId(id)] } };
+  const assigned = { $or: [{ assignedToId: { $in: [id, new ObjectId(id)] } }, { pendingAssigneeId: { $in: [id, new ObjectId(id)] } }] };
   return req.query.view === 'raised' ? owner : req.query.view === 'assigned' ? assigned : { $or: [owner, assigned] };
 }
 export function serviceCallView(row, req) {
   return { ...row, canManage: callAdmin(req.accountRole), canUpdate: callAdmin(req.accountRole) || (!!row.assignedToId && String(row.assignedToId) === String(req.accountUserId)) };
 }
 export async function serviceAssignment(db, body, existing, actor, now) {
-  const id = body.assignedToId === undefined ? String(existing?.assignedToId || '') : String(body.assignedToId || '').trim();
+  const currentTarget = String(existing?.assignedToId || existing?.pendingAssigneeId || '');
+  const id = body.assignedToId === undefined ? currentTarget : String(body.assignedToId || '').trim();
   if (!id && body.assignedTo && (!existing || body.assignedToId !== undefined)) fail(400, 'Select a sales person from the list.');
-  let assignedTo = body.assignedToId === undefined ? existing?.assignedTo || '' : '';
+  let assigneeName = body.assignedToId === undefined ? (existing?.assignedTo || existing?.pendingAssigneeName || '') : '';
   if (id) {
     const account = await callAccount(db, id);
     if (!account || !staffRoles.includes(account.role) || ['inactive', 'disabled'].includes(account.status)) fail(400, 'Choose an active employee or sales person.');
-    assignedTo = account.name;
+    assigneeName = account.name;
   }
-  const changed = id !== String(existing?.assignedToId || '');
+  const changed = id !== currentTarget;
+  if (!changed) {
+    return {
+      fields: {
+        assignedToId: existing?.assignedToId || null,
+        assignedTo: existing?.assignedTo || '',
+        ...(existing?.pendingAssigneeId ? { pendingAssigneeId: existing.pendingAssigneeId, pendingAssigneeName: existing.pendingAssigneeName || '', assignmentStatus: existing.assignmentStatus || 'pending_acceptance' } : {}),
+      },
+      history: null,
+    };
+  }
+  if (!id) {
+    return {
+      fields: { assignedToId: null, assignedTo: '', pendingAssigneeId: null, pendingAssigneeName: '', assignmentStatus: '' },
+      history: { assignedToId: null, assignedTo: '', assignedBy: actor, at: now },
+    };
+  }
   return {
-    fields: { assignedToId: id || null, assignedTo, ...(changed ? { assignedAt: id ? now : null, assignedBy: actor } : {}) },
-    history: changed ? { assignedToId: id || null, assignedTo, assignedBy: actor, at: now } : null,
+    fields: {
+      assignedToId: null,
+      assignedTo: '',
+      pendingAssigneeId: id,
+      pendingAssigneeName: assigneeName,
+      pendingAssignedAt: now,
+      pendingAssignedBy: actor,
+      assignmentStatus: 'pending_acceptance',
+    },
+    history: { pendingAssigneeId: id, pendingAssigneeName: assigneeName, assignedBy: actor, at: now, status: 'pending_acceptance' },
   };
 }

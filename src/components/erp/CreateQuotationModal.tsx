@@ -445,7 +445,7 @@ export const CreateQuotationModal: React.FC<{ user?: ErpUser; onClose: () => voi
           </div>
 
           {/* totals */}
-          <QuotationSignatureField key={employeeId} value={signature} onChange={setSignature} signerName={employees.find((employee) => employee._id === employeeId)?.name} disabled={saving || !employeeId} onBusyChange={setSignatureBusy} />
+          <QuotationSignatureField key={employeeId} value={signature} savedImage={employees.find((employee) => employee._id === employeeId)?.signatureUrl || undefined} onChange={setSignature} signerName={employees.find((employee) => employee._id === employeeId)?.name} disabled={saving || !employeeId} onBusyChange={setSignatureBusy} />
 
           <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
             <dl className="space-y-1 text-sm">

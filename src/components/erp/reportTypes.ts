@@ -1,4 +1,20 @@
-export type ReportKind = 'travel' | 'expenses' | 'performance' | 'sales' | 'targets';
+export type ReportKind = 'travel' | 'visits' | 'expenses' | 'performance' | 'sales' | 'targets';
+export interface VisitReportSubmission {
+  _id: string;
+  month: string;
+  employeeId: string;
+  employeeName: string;
+  empCode?: string;
+  planned: number;
+  completed: number;
+  pending: number;
+  completionRate: number;
+  note?: string;
+  status: 'Submitted' | 'Reviewed';
+  submittedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
 export type ReportFormat = 'text' | 'date' | 'money' | 'number' | 'decimal' | 'distance' | 'percent';
 export interface ReportColumn { key: string; label: string; format: ReportFormat }
 export interface ReportSummary extends ReportColumn { value: number }

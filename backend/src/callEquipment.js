@@ -33,13 +33,17 @@ export function callCoverage(record, today = amcToday()) {
 
 export function callCustomerPipeline(query = '') {
   const q = literal(query);
+  const rawMatch = q
+    ? { $match: { $or: ['hospitalName', 'name', 'fullName', 'contactPerson', 'mobile', 'phone', 'city'].map(key => ({ [key]: { $regex: q, $options: 'i' } })) } }
+    : null;
   return [
+    ...(rawMatch ? [rawMatch] : []),
     { $project: {
       name: string(first('$hospitalName', '$name', '$fullName', '')),
       contactPerson: string(first('$contactPerson', '$fullName', '')),
       phone: string(first('$mobile', '$phone', '')), city: string(first('$city', '')),
     } },
-    { $match: { name: { $ne: '' }, ...(q ? { $or: ['name', 'contactPerson', 'phone', 'city'].map(key => ({ [key]: { $regex: q, $options: 'i' } })) } : {}) } },
+    { $match: { name: { $ne: '' } } },
     { $sort: { name: 1, _id: 1 } }, { $limit: 20 },
   ];
 }
@@ -48,14 +52,24 @@ export function callEquipmentPipeline({ serialNumber = '', customerId, equipment
   const q = literal(serialNumber);
   const customer = callReference(customerId, 'customer');
   const id = callReference(equipmentId, 'equipment');
+  const snFilter = q
+    ? { serialNumber: { $regex: exact ? `^${q}$` : q, $options: 'i' } }
+    : { serialNumber: { $nin: ['', null] } };
+  const custFilter = customer
+    ? { $or: [{ customerId: customer }, { customerId: String(customer) }] }
+    : null;
   const pipeline = [
     ...(id ? [{ $match: { _id: id } }] : []),
+    ...(custFilter ? [{ $match: custFilter }] : []),
+    { $match: snFilter },
     { $project: {
       customerId: 1, hospitalName: 1, contactPerson: 1, phone: 1, mobile: 1, amcContactNumber: 1, salesOrderId: 1,
       equipmentName: string(first('$equipment', '$equipmentName', '')), brand: string(first('$make', '$brand', '')),
       serialNumber: string('$serialNumber'), contractType: 1, startDate: 1, endDate: 1,
+      _exact: { $cond: [{ $eq: [{ $toLower: string('$serialNumber') }, String(serialNumber).trim().toLowerCase()] }, 1, 0] },
     } },
-    { $match: { serialNumber: q ? { $regex: exact ? `^${q}$` : q, $options: 'i' } : { $ne: '' } } },
+    { $sort: { _exact: -1, serialNumber: 1, _id: 1 } },
+    { $limit: 21 },
     { $lookup: { from: customers, let: { id: string('$customerId'), hospital: { $toLower: string('$hospitalName') } }, pipeline: [
       { $match: { $expr: { $or: [
         { $and: [{ $ne: ['$$id', ''] }, { $eq: [string('$_id'), '$$id'] }] },
@@ -69,11 +83,8 @@ export function callEquipmentPipeline({ serialNumber = '', customerId, equipment
       customerName: string(first('$_customer.hospitalName', '$_customer.name', '$_customer.fullName', '$hospitalName', { $arrayElemAt: ['$_orders.shippingAddress.name', 0] }, '')),
       contactPerson: string(first('$contactPerson', '$_customer.contactPerson', '$_customer.fullName', '')),
       phone: string(first('$amcContactNumber', '$phone', '$mobile', '$_customer.mobile', '$_customer.phone', { $arrayElemAt: ['$_orders.shippingAddress.phone', 0] }, '')),
-      equipmentName: 1, brand: 1, serialNumber: 1, contractType: 1, startDate: 1, endDate: 1,
-      _exact: { $cond: [{ $eq: [{ $toLower: '$serialNumber' }, String(serialNumber).trim().toLowerCase()] }, 1, 0] },
+      equipmentName: 1, brand: 1, serialNumber: 1, contractType: 1, startDate: 1, endDate: 1, _exact: 1,
     } },
-    ...(customer ? [{ $match: { customerId: String(customer) } }] : []),
-    { $sort: { _exact: -1, serialNumber: 1, _id: 1 } }, { $limit: 21 },
   ];
   return pipeline;
 }

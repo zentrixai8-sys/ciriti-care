@@ -5,6 +5,7 @@ import { targetActualPipeline } from './salesOrders.js';
 export const REPORT_COLLECTIONS = {
   employees: process.env.MONGODB_EMPLOYEES_COLLECTION || 'employees',
   visits: process.env.MONGODB_VISITS_COLLECTION || 'visits',
+  followUps: process.env.MONGODB_FOLLOW_UPS_COLLECTION || 'followups',
   expenses: process.env.MONGODB_EXPENSES_COLLECTION || 'employeeexpenses',
   orders: process.env.MONGODB_SO_COLLECTION || 'orders',
   targets: process.env.MONGODB_TARGETS_COLLECTION || 'targets',
@@ -15,6 +16,7 @@ export const REPORT_COLLECTIONS = {
 const col = (key, label, format = 'text') => ({ key, label, format });
 export const REPORTS = {
   travel: { title: 'Travel report', notes: ['Daily GPS estimate uses departure, recorded route points, arrival and checkout. Different employees and India calendar days never connect.', 'Distance is a straight-line GPS estimate, not road mileage. Missing GPS fixes are flagged and break the route.'], columns: [col('date', 'Date', 'date'), col('employee', 'Employee'), col('empCode', 'Employee code'), col('distanceKm', 'Travel (straight-line km)', 'distance'), col('visits', 'Visits', 'number'), col('gpsPoints', 'GPS points', 'number'), col('skippedPoints', 'Missing GPS fixes', 'number'), col('coverage', 'GPS coverage')] },
+  visits: { title: 'Visit plan & completion report', notes: ['Shows planned customer visits, completed visits, pending/in-progress visits and completion rate for the selected month.', 'Employees can download this PDF/Excel report and submit it directly to management.'], columns: [col('date', 'Date', 'date'), col('employee', 'Employee'), col('empCode', 'Employee code'), col('planned', 'Visits planned', 'number'), col('completed', 'Completed', 'number'), col('pending', 'Pending', 'number'), col('completionRate', 'Completion %', 'percent'), col('customers', 'Hospitals / clients')] },
   expenses: { title: 'Expense report', notes: ['Includes submitted claims, including rejected claims. Paid, awaiting payment and rejected amounts are shown separately.'], columns: [col('date', 'Date', 'date'), col('employee', 'Employee'), col('empCode', 'Employee code'), col('items', 'Expense items'), col('amount', 'Amount (INR)', 'money'), col('status', 'Status'), col('paymentMethod', 'Payment method'), col('location', 'Location')] },
   sales: { title: 'Monthly sales report', notes: ['Sales means booked order value, including GST; pending approval is included. Cancelled and rejected orders are excluded.', 'Orders without a salesperson appear as Unassigned in the admin report.'], columns: [col('employee', 'Salesperson'), col('empCode', 'Employee code'), col('orders', 'Orders', 'number'), col('sales', 'Order value (INR)', 'money'), col('pending', 'Pending approval', 'number'), col('delivered', 'Delivered orders', 'number')] },
   targets: { title: 'Target vs achievement', notes: ['Current assigned target settings are applied to the selected period. Historical target revisions are not stored.', 'Actuals cover the full labelled target period. Daily / weekly / monthly / yearly targets remain separate. Future periods and periods before assignment are omitted.'], columns: [col('employee', 'Employee / scope'), col('metric', 'Metric'), col('period', 'Frequency'), col('from', 'Period from', 'date'), col('to', 'Period to', 'date'), col('target', 'Target', 'decimal'), col('actual', 'Achievement', 'decimal'), col('remaining', 'Remaining', 'decimal'), col('progress', 'Progress (%)', 'percent'), col('status', 'Status')] },
@@ -73,6 +75,7 @@ export function salesReportBase(options, collections = REPORT_COLLECTIONS) {
 }
 const summarySpec = {
   travel: [['distanceKm', 'Travel (straight-line km)', 'distance'], ['visits', 'Visits', 'number'], ['skippedPoints', 'Missing GPS fixes', 'number']],
+  visits: [['planned', 'Visits planned', 'number'], ['completed', 'Completed', 'number'], ['pending', 'Pending', 'number'], ['completionRate', 'Completion rate', 'percent']],
   expenses: [['amount', 'Total claimed', 'money'], ['paid', 'Paid', 'money'], ['pending', 'Awaiting payment', 'money'], ['rejected', 'Rejected', 'money']],
   sales: [['sales', 'Booked order value', 'money'], ['orders', 'Orders', 'number'], ['delivered', 'Delivered orders', 'number']],
   performance: [['employees', 'Employees', 'number'], ['sales', 'Booked order value', 'money'], ['distanceKm', 'Travel (straight-line km)', 'distance']],
@@ -170,8 +173,60 @@ export async function targetReport(db, options, c = REPORT_COLLECTIONS) {
   }).sort((a, b) => a.employee.localeCompare(b.employee) || a.from.localeCompare(b.from) || a.metric.localeCompare(b.metric));
   return arrayReport('targets', rows, options, { targets: rows.length, met: rows.filter(r => r.status === 'Achieved').length, progress: rows.length ? rows.reduce((n, r) => n + r.progress, 0) / rows.length : 0 });
 }
+export async function visitsReport(db, options, c = REPORT_COLLECTIONS) {
+  const rows = await aggregate(db, c.followUps, [
+    { $match: idMatch('employeeId', options) },
+    { $set: {
+      _date: date({ $ifNull: ['$date', '$createdAt'] }),
+      _completed: {
+        $or: [
+          { $in: [{ $toLower: str('$status') }, ['completed', 'done']] },
+          { $eq: ['$isCompleted', true] },
+          { $ne: [date('$completedAt'), null] },
+        ],
+      },
+      _empKey: str('$employeeId'),
+      _company: str({ $ifNull: ['$companyName', { $ifNull: ['$customerName', '$hospitalName'] }] }),
+    } },
+    { $match: periodMatch('_date', options) },
+    { $group: {
+      _id: { employee: '$_empKey', date: day('$_date') },
+      planned: { $sum: 1 },
+      completed: { $sum: { $cond: ['$_completed', 1, 0] } },
+      customerList: { $addToSet: '$_company' },
+      employee: { $first: { $ifNull: ['$salesPersonName', '$employeeName'] } },
+    } },
+    ...names('$_id.employee', c),
+    { $project: {
+      _id: 0,
+      employeeId: '$_id.employee',
+      date: '$_id.date',
+      employee: 1,
+      empCode: 1,
+      planned: 1,
+      completed: 1,
+      pending: { $max: [0, { $subtract: ['$planned', '$completed'] }] },
+      completionRate: { $cond: [{ $gt: ['$planned', 0] }, { $round: [{ $multiply: [{ $divide: ['$completed', '$planned'] }, 100] }, 1] }, 0] },
+      customers: {
+        $reduce: {
+          input: { $slice: [{ $filter: { input: '$customerList', cond: { $ne: ['$$this', ''] } } }, 6] },
+          initialValue: '',
+          in: { $concat: ['$$value', { $cond: [{ $eq: ['$$value', ''] }, '', ', '] }, '$$this'] },
+        },
+      },
+    } },
+    { $sort: { date: -1, employee: 1, employeeId: 1 } },
+    { $limit: 10001 },
+  ]);
+  const planned = rows.reduce((n, r) => n + (Number(r.planned) || 0), 0);
+  const completed = rows.reduce((n, r) => n + (Number(r.completed) || 0), 0);
+  const pending = Math.max(0, planned - completed);
+  const completionRate = planned > 0 ? Math.round((completed / planned) * 1000) / 10 : 0;
+  return arrayReport('visits', rows, options, { planned, completed, pending, completionRate });
+}
+
 export async function buildReport(db, kind, options, collections = REPORT_COLLECTIONS) {
-  const result = kind === 'performance' ? await performanceReport(db, options, collections) : kind === 'targets' ? await targetReport(db, options, collections) : await simpleReport(db, kind, options, collections);
+  const result = kind === 'performance' ? await performanceReport(db, options, collections) : kind === 'targets' ? await targetReport(db, options, collections) : kind === 'visits' ? await visitsReport(db, options, collections) : await simpleReport(db, kind, options, collections);
   if (options.export && result.total > 10000) fail('Export is limited to 10,000 rows. Select one employee.', 413);
   return { ok: true, kind, month: options.month, employeeId: options.employeeId, ...REPORTS[kind], ...result, page: options.page, limit: options.export ? 10000 : 25, generatedAt: new Date().toISOString() };
 }

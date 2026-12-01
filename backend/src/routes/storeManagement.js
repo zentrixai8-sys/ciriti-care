@@ -164,4 +164,71 @@ router.post('/:id/movements', async (req, res) => {
     res.json({ ok: true, ...row });
   } catch (error) { errorResponse(res, error); }
 });
+router.get('/service-material-requests', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const rows = await db.collection('service_material_requests').find({}).sort({ updatedAt: -1, createdAt: -1 }).limit(100).toArray();
+    res.json({ ok: true, rows });
+  } catch (error) { errorResponse(res, error); }
+});
+
+router.patch('/service-material-requests/:id/issue', async (req, res) => {
+  try {
+    if (!validId(req.params.id)) bad('Invalid request id.');
+    const db = await getDb();
+    const now = new Date();
+    const issuer = await actorName(db, req.accountUserId);
+    const reqDoc = await db.collection('service_material_requests').findOneAndUpdate(
+      { _id: new ObjectId(req.params.id) },
+      { $set: { status: 'Issued', issuedBy: issuer, issuedAt: now, updatedAt: now } },
+      { returnDocument: 'after' }
+    );
+    if (!reqDoc) bad('Material request not found.', 404);
+    if (reqDoc.callId && validId(reqDoc.callId)) {
+      await db.collection(process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls').updateOne(
+        { _id: new ObjectId(reqDoc.callId) },
+        {
+          $set: {
+            'workflow.materialRequest.status': 'Issued',
+            'workflow.materialRequest.issuedBy': issuer,
+            'workflow.materialRequest.issuedAt': now.toISOString(),
+            updatedAt: now,
+          },
+          $push: {
+            workflowTimeline: {
+              stage: 'pending',
+              action: `Material issued by Store (${issuer})`,
+              by: issuer,
+              at: now.toISOString(),
+              note: 'Engineer can now complete & close call',
+            },
+          },
+        }
+      );
+    }
+    if (reqDoc.requestedById) {
+      try {
+        const nid = new ObjectId();
+        await db.collection(process.env.MONGODB_NOTIFICATIONS_COLLECTION || 'notifications').insertOne({
+          _id: nid,
+          recipientId: String(reqDoc.requestedById),
+          entity: 'service-result',
+          title: 'Store issued requested material',
+          body: `${reqDoc.customerName || 'Service Call'} (${reqDoc.equipmentName || 'Equipment'}) material is ready.`,
+          callId: String(reqDoc.callId || ''),
+          createdAt: now,
+        });
+        const { queuePushEvent } = await import('../pushQueue.js');
+        await queuePushEvent('store-issue-' + nid.toString(), { userIds: [String(reqDoc.requestedById)] }, {
+          title: 'Store issued requested material',
+          body: `${reqDoc.customerName || 'Service Call'} material issued. You can now close the call.`,
+          tag: 'store-issue-' + nid,
+          page: 'service-calls',
+        });
+      } catch { /* best effort */ }
+    }
+    res.json({ ok: true, row: reqDoc });
+  } catch (error) { errorResponse(res, error); }
+});
+
 export default router;

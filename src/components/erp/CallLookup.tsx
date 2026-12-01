@@ -4,6 +4,9 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { moduleField } from './ModuleDialog';
 
 interface LookupResult<T> { rows: T[]; exactMatchId?: string | null; hasMore?: boolean }
+const lookupCache = new WeakMap<object, Map<string, { at: number; result: LookupResult<unknown> }>>();
+const CACHE_TTL_MS = 60_000;
+
 export function CallLookup<T extends { _id: string }>({ label, value, onChange, onSelect, load, renderOption, optionLabel, placeholder, emptyText, disabled, required, maxLength = 250, autoResolve = false, lookupWhileClosed = false, onSearching }: {
   label: string; value: string; onChange: (value: string) => void; onSelect: (option: T) => void;
   load: (query: string) => Promise<LookupResult<T>>; renderOption: (option: T) => React.ReactNode;
@@ -18,16 +21,30 @@ export function CallLookup<T extends { _id: string }>({ label, value, onChange, 
   useEffect(() => {
     if (disabled || (!open && !(lookupWhileClosed && value.trim()))) return;
     if (!open && completed.current?.value === value && completed.current.load === load && completed.current.retry === retry) return;
-    let alive = true; setLoading(true); setError(''); setRows([]); setActive(-1); onSearching?.(true);
+    const key = value.trim().toLowerCase();
+    const fnCache = lookupCache.get(load);
+    const cached = retry === 0 ? fnCache?.get(key) : undefined;
+    if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+      const result = cached.result as LookupResult<T>;
+      setRows(result.rows); setHasMore(!!result.hasMore); setError(''); setLoading(false); onSearching?.(false);
+      completed.current = { value, load, retry };
+      const exact = autoResolve && value.trim() && result.exactMatchId ? result.rows.find(row => row._id === result.exactMatchId) : undefined;
+      if (exact) select(exact);
+      return;
+    }
+    let alive = true; setLoading(true); setError(''); setActive(-1); onSearching?.(true);
     const timer = window.setTimeout(() => {
       load(value).then(result => {
         if (!alive) return;
+        let map = lookupCache.get(load);
+        if (!map) { map = new Map(); lookupCache.set(load, map); }
+        map.set(key, { at: Date.now(), result });
         setRows(result.rows); setHasMore(!!result.hasMore);
         const exact = autoResolve && value.trim() && result.exactMatchId ? result.rows.find(row => row._id === result.exactMatchId) : undefined;
         if (exact) select(exact);
       }).catch(err => { if (alive) setError(err instanceof Error ? err.message : 'Could not load matches. Please try again.'); })
         .finally(() => { if (alive) { completed.current = { value, load, retry }; setLoading(false); onSearching?.(false); } });
-    }, value.trim() ? 250 : 0);
+    }, value.trim() ? 120 : 0);
     return () => { alive = false; clearTimeout(timer); setLoading(false); onSearching?.(false); };
   }, [open, value, load, retry, disabled, autoResolve, lookupWhileClosed, onSearching]);
   useEffect(() => {

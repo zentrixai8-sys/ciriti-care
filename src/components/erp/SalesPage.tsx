@@ -575,7 +575,7 @@ const StatCard: React.FC<{ label: string; value: React.ReactNode; icon: React.Co
 };
 
 // ───────────────────────── Main page ─────────────────────────
-export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: boolean; onNewPlanOpened?: () => void }> = ({ user, admin, openNewPlan, onNewPlanOpened }) => {
+export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; initialTab?: 'summary' | 'all' | 'interested' | 'lost'; openNewPlan?: boolean; onNewPlanOpened?: () => void }> = ({ user, admin, initialTab, openNewPlan, onNewPlanOpened }) => {
   const still = useReducedMotion();
   const [shift, setShift] = useState<Shift>('morning');
   const [live, setLive] = useState(false);
@@ -590,7 +590,8 @@ export const SalesPage: React.FC<{ user: ErpUser; admin: boolean; openNewPlan?: 
     erpApi.employees().then(({ rows }) => { if (active) setEmployeeOptions(rows || []); }).catch(() => {});
     return () => { active = false; };
   }, [admin]);
-  const [tab, setTab] = useState<'summary' | 'all' | 'interested' | 'lost'>('summary');
+  const [tab, setTab] = useState<'summary' | 'all' | 'interested' | 'lost'>(initialTab || 'summary');
+  useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
   const [layout, setLayout] = useState<'grid' | 'list'>(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'list' : 'grid',
   );

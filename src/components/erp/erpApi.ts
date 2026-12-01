@@ -3,13 +3,13 @@ import { setUploadAuthToken } from '../../utils/cloudinary';
 import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput, AmcCreateInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
-import type { ReportKind, ReportData, ReportChoices } from './reportTypes';
+import type { ReportKind, ReportData, ReportChoices, VisitReportSubmission } from './reportTypes';
 export type { StoreItem, StockMovement } from './storeTypes';
 export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
 export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
 export interface VisitGpsResponse { ok: boolean; rows: Record<string, unknown>[]; mobiles: string[]; total: number; page: number; limit: number; summary: GpsDistanceSummary; employeeDistances: GpsEmployeeDistance[] }
 export interface TrainingVideo { _id?: string; type?: 'video' | 'manual'; title: string; module: string; description: string; url: string; }
-export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; }
+export interface ManagedUser { pageAccess?: string[]; empCode?: string; department?: string; userId?: string; passwordSet?: boolean; _id?: string; source?: string; name: string; email: string; role: string; status: string; password?: string; signatureUrl?: string; signature?: import('../../utils/quotationSignature').QuotationSignatureInput | null; }
 export interface CareerJob { applicationCount?: number; _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
 
@@ -80,6 +80,13 @@ export interface DashboardResponse {
   revenueWeek?: { date: string; revenue: number; count: number }[];
   /** 'last7' = trailing week; 'recent' = the last 7 days that actually have quotations. */
   revenueWindow?: 'last7' | 'recent';
+  implantWeek?: { date: string; count: number; value: number }[];
+  implantWindow?: 'last7' | 'recent';
+  implantTotal?: number;
+  implantValue?: number;
+  serviceCallWeek?: { date: string; count: number; value: number }[];
+  serviceCallWindow?: 'last7' | 'recent';
+  serviceCallTotal?: number;
   error?: string;
 }
 
@@ -176,7 +183,7 @@ export interface QuotationQuery {
 }
 
 export interface CustomerOption { _id: string; name: string; city?: string; mobile?: string }
-export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string }
+export interface EmployeeOption { _id: string; name: string; empCode?: string; email?: string; weekOff?: string; shiftStart?: string; shiftEnd?: string; signatureUrl?: string }
 export interface ProductOption { _id: string; productCode?: string; productName: string; hsnCode?: string; unitPrice?: number; gstRate?: number; productSource?: 'master'; specifications?: string[]; masterUpdatedAt?: string }
 export interface MasterProduct { _id?: string; productCode: string; productName: string; companyName?: string; hsnCode: string; purchasePrice: number; salePrice: number; gstRate: number; specifications: string[]; status: 'active' | 'inactive'; sourceFile?: string; sourceRow?: number; updatedAt?: string }
 
@@ -410,6 +417,33 @@ export interface CustomerListResponse {
   error?: string;
 }
 
+export interface CustomerHistoryResponse {
+  ok: boolean;
+  customer: Customer;
+  summary: {
+    totalRevenue: number;
+    totalBilled: number;
+    totalPaid: number;
+    totalPending: number;
+    totalOrders: number;
+    totalBills: number;
+    totalProductsQty: number;
+    uniqueProductsCount: number;
+    totalQuotations: number;
+    totalVisits: number;
+    completedVisits: number;
+    totalEquipment: number;
+    totalServiceCalls: number;
+  };
+  productsPurchased: { productName: string; qty: number; revenue: number; orderCount: number; lastBoughtAt?: string }[];
+  orders: { _id: string; orderNo: string; date?: string; amount: number; status: string; salesPerson?: string; items: Record<string, unknown>[] }[];
+  billings: { _id: string; billNo: string; date?: string; totalAmount: number; paidAmount: number; pendingAmount: number; status: string }[];
+  quotations: { _id: string; quotationNo: string; date?: string; grandTotal: number; status: string; salesPerson?: string; itemsCount: number; products: string[] }[];
+  visits: { _id: string; source: string; date?: string; salesPerson?: string; personMet?: string; phone?: string; purpose?: string; interested?: string; discussionPoint?: string; nextMeetingDate?: string; status: string }[];
+  equipment: { _id: string; equipmentName: string; brand?: string; serialNumber?: string; contractType?: string; startDate?: string; endDate?: string }[];
+  calls: { _id: string; requestId?: string; equipmentName?: string; serialNumber?: string; assignedTo?: string; status: string; priority?: string; date?: string; description?: string }[];
+}
+
 export interface CustomerDeleteResponse {
   ok: boolean;
   deleted?: number;
@@ -544,6 +578,9 @@ export const erpApi = {
     deleteJson<{ ok: boolean }>(`/orthopaedic-implants/cases/${id}`),
   reportOptions: () => getJson<ReportChoices>('/reports/options'),
   report: (kind: ReportKind, params: Record<string, string>) => getJson<ReportData>(`/reports/${kind}?${new URLSearchParams(params)}`),
+  visitReportSubmissions: (params: Record<string, string>) => getJson<{ ok: boolean; rows: VisitReportSubmission[] }>(`/reports/visits/submissions?${new URLSearchParams(params)}`),
+  submitVisitReport: (data: { month: string; note?: string }) => postJson<{ ok: boolean; row: VisitReportSubmission }>('/reports/visits/submit', data),
+  reviewVisitReport: (id: string) => patchJson<{ ok: boolean; row: VisitReportSubmission }>(`/reports/visits/submissions/${id}/review`, {}),
   amcRecords: (params: Record<string, string>) => getJson<AmcList>('/amc-management?' + new URLSearchParams(params)),
   amcHistory: (id: string, page: number) => getJson<AmcHistory>(`/amc-management/${id}/history?page=${page}`),
   saveAmcActivity: (id: string, data: AmcActivityInput) => patchJson<{ ok: boolean }>(`/amc-management/${id}/activity`, data),
@@ -576,6 +613,10 @@ export const erpApi = {
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
   decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
+  acceptServiceAssignment: (id: string, decision: 'accepted' | 'declined') => patchJson<{ ok: boolean }>(`/service-calls/${id}/accept-assignment`, { decision }),
+  storeServiceMaterialRequests: () => getJson<{ ok: boolean; rows: ServiceMaterialRequest[] }>('/store-management/service-material-requests'),
+  issueServiceMaterialRequest: (id: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, {}),
+  updateServiceCallStage: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/stage`, data),
   pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
   pmsEngineers: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/pms/engineers?${new URLSearchParams({ q })}`),
   savePmsTask: (data: PmsTask) => data._id ? patchJson<{ ok: boolean }>(`/pms/${data._id}`, data) : postJson<{ ok: boolean; id: string }>('/pms', data),
@@ -590,6 +631,8 @@ export const erpApi = {
   addUserDepartment: (name: string) => postJson<{ ok: boolean; row: { _id: string; name: string } }>('/user-management/departments', { name }),
   managedUsers: (q: string, page: number) => getJson<{ ok: boolean; rows: ManagedUser[]; total: number }>('/user-management?' + new URLSearchParams({ q, page: String(page) })),
   saveManagedUser: (user: ManagedUser) => user._id ? patchJson<{ ok: boolean }>('/user-management/' + user.source + '/' + user._id, user) : postJson<{ ok: boolean }>('/user-management', user),
+  mySignature: () => getJson<{ ok: boolean; signatureUrl: string }>('/profile/signature'),
+  saveMySignature: (signature: import('../../utils/quotationSignature').QuotationSignatureInput | null) => patchJson<{ ok: boolean; signatureUrl: string }>('/profile/signature', { signature }),
   dismissNotifications: (ids: string[]) => postJson<{ ok: boolean }>('/notification-summary/dismiss', { ids }),
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; notices?: { _id: string; title: string; body: string; createdAt: string }[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
@@ -624,6 +667,7 @@ export const erpApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return getJson<CustomerListResponse>(`/customers-list${suffix}`);
   },
+  customerHistory: (id: string) => getJson<CustomerHistoryResponse>(`/customers/${id}/history`),
   exportCustomers: (params: { q: string; city: string; status: string }) =>
     getJson<{ ok: boolean; rows: Customer[] }>(`/customers-list/export?${new URLSearchParams(params)}`),
   updateCustomer: (id: string, data: Partial<Omit<Customer, '_id'>>) =>
@@ -1213,4 +1257,62 @@ export interface OrthoImplantCase {
   updatedAt?: string;
 }
 
-export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string }
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; pendingAssigneeId?: string | null; pendingAssigneeName?: string; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string; workflowStage?: ServiceWorkflowStage; workflow?: ServiceWorkflow; workflowTimeline?: ServiceTimelineEntry[] }
+
+export type ServiceWorkflowStage =
+  | 'registered' | 'assigned' | 'accepted' | 'closed_remote' | 'onsite_planned'
+  | 'asset_confirmed' | 'problem_observed' | 'estimate' | 'pending' | 'photo_proof' | 'signature' | 'closed';
+
+export interface ServiceMaterialRequestItem {
+  name: string;
+  qty: number;
+  unit?: string;
+}
+
+export interface ServiceMaterialRequest {
+  _id?: string;
+  callId: string;
+  requestId?: string;
+  customerName: string;
+  equipmentName?: string;
+  engineerId?: string;
+  engineerName: string;
+  items: ServiceMaterialRequestItem[];
+  note?: string;
+  status: 'Requested' | 'Issued';
+  requestedAt?: string;
+  issuedBy?: string;
+  issuedAt?: string;
+}
+
+export interface ServiceWorkflow {
+  accepted?: { acceptedBy?: string; acceptedAt?: string };
+  phone?: { canClosePhone?: boolean; resolutionNote?: string; closedAt?: string; closedBy?: string };
+  onsite?: { visitDate?: string; visitTime?: string; plannedBy?: string; plannedAt?: string };
+  asset?: { assetSerialNo?: string; warrantyStatus?: string; contractStatus?: string; confirmedAt?: string };
+  observation?: { problemObserved?: string; observedAt?: string };
+  estimate?: {
+    required?: boolean;
+    estimateNo?: string;
+    amount?: number;
+    details?: string;
+    items?: { name: string; qty: number; rate: number; gstPercent: number; hsnCode?: string }[];
+    preparedAt?: string;
+  };
+  action?: { jobDone?: boolean; pendingReason?: string; pendingNote?: string; markedAt?: string; resolvedAt?: string };
+  materialRequest?: {
+    required?: boolean;
+    status?: 'Pending' | 'Requested' | 'Issued';
+    items?: ServiceMaterialRequestItem[];
+    note?: string;
+    requestedBy?: string;
+    requestedAt?: string;
+    issuedBy?: string;
+    issuedAt?: string;
+  };
+  proof?: { photoUrl?: string; capturedAt?: string };
+  signature?: { signatureUrl?: string; signedByName?: string; signedAt?: string };
+  report?: { reportUrl?: string; closureNote?: string; closedBy?: string; closedAt?: string };
+}
+
+export interface ServiceTimelineEntry { stage: string; action: string; by: string; at: string; note?: string }
