@@ -32,7 +32,9 @@ export function serviceCallScope(req) {
   return req.query.view === 'raised' ? owner : req.query.view === 'assigned' ? assigned : { $or: [owner, assigned] };
 }
 export function serviceCallView(row, req) {
-  return { ...row, canManage: callAdmin(req.accountRole), canUpdate: callAdmin(req.accountRole) || (!!row.assignedToId && String(row.assignedToId) === String(req.accountUserId)) };
+  const canManage = callAdmin(req.accountRole);
+  const canUpdate = row.assignmentStatus !== 'pending_acceptance' && (canManage || (!!row.assignedToId && String(row.assignedToId) === String(req.accountUserId)));
+  return { ...row, canManage, canUpdate };
 }
 export async function serviceAssignment(db, body, existing, actor, now) {
   const currentTarget = String(existing?.assignedToId || existing?.pendingAssigneeId || '');
@@ -44,7 +46,11 @@ export async function serviceAssignment(db, body, existing, actor, now) {
     if (!account || !staffRoles.includes(account.role) || ['inactive', 'disabled'].includes(account.status)) fail(400, 'Choose an active employee or sales person.');
     assigneeName = account.name;
   }
-  const changed = id !== currentTarget;
+  const unconfirmedAssignment = Boolean(
+    id && body.assignedToId !== undefined && existing?.assignedToId &&
+    existing.status !== 'Resolved' && !['accepted', 'approved'].includes(existing.assignmentStatus)
+  );
+  const changed = id !== currentTarget || unconfirmedAssignment;
   if (!changed) {
     return {
       fields: {

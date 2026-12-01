@@ -1,166 +1,120 @@
-import { fmtDate, type CallRecord } from './erpApi';
+import type { CallRecord } from './erpApi';
+import { resolveServerFileUrl } from '../../utils/cloudinary';
 
 export interface EstimateLineItem {
   name: string;
   qty: number;
   rate: number;
   gstPercent: number;
+  hsnCode?: string;
 }
 
 export async function downloadServiceEstimatePdf(
   call: CallRecord,
   opts: {
     estimateNo?: string;
+    preparedAt?: string;
     problemObserved?: string;
     items: EstimateLineItem[];
     notes?: string;
     preparedBy?: string;
   }
 ) {
-  const { jsPDF } = await import('jspdf');
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth();
-  const margin = 14;
-  const contentW = W - margin * 2;
-  const estNo = opts.estimateNo || `EST-${new Date().getFullYear()}-${String(call._id || '0001').slice(-4).toUpperCase()}`;
-
-  // Header band (Quotation style)
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, W, 30, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('CRITI CARE MEDICAL EQUIPMENTS', margin, 13);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text('A Complete Healthcare Solutions · Service & Biomedical Engineering', margin, 19);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('SERVICE ESTIMATE', W - margin, 14, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text(`Estimate No: ${estNo}`, W - margin, 20, { align: 'right' });
-  doc.text(`Date: ${fmtDate(new Date().toISOString())}`, W - margin, 25, { align: 'right' });
-
-  // Customer & Equipment box
-  let y = 38;
-  doc.setTextColor(15, 23, 42);
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(margin, y, contentW, 28, 2, 2, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('CUSTOMER / HOSPITAL', margin + 4, y + 6);
-  doc.text('EQUIPMENT DETAILS', margin + contentW / 2 + 2, y + 6);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text(String(call.customerName || '—'), margin + 4, y + 12);
-  doc.text(`Contact: ${call.contactPerson || '—'} ${call.phone ? `(${call.phone})` : ''}`, margin + 4, y + 17);
-  doc.text(String(call.equipmentName || '—'), margin + contentW / 2 + 2, y + 12);
-  doc.text(`Serial No: ${call.serialNumber || '—'}`, margin + contentW / 2 + 2, y + 17);
-  doc.text(`Prepared By: ${opts.preparedBy || call.assignedTo || 'Service Engineer'}`, margin + 4, y + 23);
-
-  y += 34;
-  if (opts.problemObserved || call.description) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.text('Problem Observed:', margin, y);
-    y += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    const lines = doc.splitTextToSize(opts.problemObserved || call.description || '', contentW);
-    doc.text(lines, margin, y);
-    y += lines.length * 4 + 4;
-  }
-
-  // Itemized Estimate Table
-  const cols = [
-    { label: '#', w: 10 },
-    { label: 'Spare Part / Service Description', w: 84 },
-    { label: 'Qty', w: 16 },
-    { label: 'Rate (INR)', w: 26 },
-    { label: 'GST %', w: 18 },
-    { label: 'Amount (INR)', w: 28 },
-  ];
-  doc.setFillColor(15, 23, 42);
-  doc.rect(margin, y, contentW, 8, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  let x = margin;
-  cols.forEach((c) => {
-    doc.text(c.label, x + 2, y + 5.3);
-    x += c.w;
-  });
-  y += 8;
-
-  doc.setTextColor(15, 23, 42);
-  doc.setFont('helvetica', 'normal');
+  const { generateQuotationPdf } = await import('../../utils/quotationPdf');
+  const savedEstimate = call.workflow?.estimate;
+  const issuedOn = opts.preparedAt || savedEstimate?.preparedAt || new Date();
+  const year = new Date(issuedOn).getFullYear();
+  const estNo = opts.estimateNo || savedEstimate?.estimateNo || `EST-${year}-${String(call._id || '0001').slice(-4).toUpperCase()}`;
+  const gstRates = new Set<number>();
   let subTotal = 0;
-  let gstTotal = 0;
-  opts.items.forEach((it, idx) => {
-    const base = it.qty * it.rate;
-    const gst = base * (it.gstPercent / 100);
-    const total = base + gst;
-    subTotal += base;
-    gstTotal += gst;
+  let taxAmount = 0;
 
-    if (idx % 2 === 0) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(margin, y, contentW, 8, 'F');
-    }
-    x = margin;
-    const vals = [
-      String(idx + 1),
-      it.name.slice(0, 48),
-      String(it.qty),
-      it.rate.toFixed(2),
-      `${it.gstPercent}%`,
-      total.toFixed(2),
-    ];
-    vals.forEach((v, i) => {
-      doc.text(v, x + 2, y + 5.3);
-      x += cols[i].w;
-    });
-    doc.setDrawColor(226, 232, 240);
-    doc.line(margin, y + 8, margin + contentW, y + 8);
-    y += 8;
+  const products = opts.items.map(item => {
+    const total = item.qty * item.rate;
+    subTotal += total;
+    taxAmount += total * item.gstPercent / 100;
+    gstRates.add(item.gstPercent);
+    return {
+      productName: item.name,
+      hsnCode: item.hsnCode,
+      quantity: item.qty,
+      price: item.rate,
+      total,
+      specifications: [`GST: ${item.gstPercent}%`],
+    };
   });
 
-  y += 6;
-  const grand = subTotal + gstTotal;
-  const sumX = margin + contentW - 68;
-  doc.setFontSize(9);
-  doc.text('Sub Total:', sumX, y);
-  doc.text(`INR ${subTotal.toFixed(2)}`, margin + contentW, y, { align: 'right' });
-  y += 5;
-  doc.text('GST Amount:', sumX, y);
-  doc.text(`INR ${gstTotal.toFixed(2)}`, margin + contentW, y, { align: 'right' });
-  y += 6;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.text('Estimated Total:', sumX, y);
-  doc.text(`INR ${grand.toFixed(2)}`, margin + contentW, y, { align: 'right' });
+  const pdf = await generateQuotationPdf({
+    quotationNo: estNo,
+    quotationDate: issuedOn,
+    customer: {
+      customerName: call.customerName,
+      city: [call.customerAddress, [call.contactPerson, call.phone].filter(Boolean).join(' | ')].filter(Boolean).join('\n'),
+    },
+    salesPerson: opts.preparedBy || call.assignedTo || 'Service Engineer',
+    service: {
+      ticketId: call._id,
+      equipment: call.equipmentName,
+      serialNumber: call.serialNumber,
+      problemObserved: opts.problemObserved || call.description,
+    },
+    products,
+    taxSummary: {
+      subTotal,
+      taxAmount,
+      gstPercentage: gstRates.values().next().value ?? 0,
+      mixedGstRates: gstRates.size > 1,
+      grandTotal: Math.round((subTotal + taxAmount) * 100) / 100,
+    },
+    termsAndConditions: opts.notes,
+  });
 
-  if (opts.notes) {
-    y += 10;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.text('Notes / Terms:', margin, y);
-    y += 4.5;
-    doc.setFont('helvetica', 'normal');
-    doc.text(doc.splitTextToSize(opts.notes, contentW), margin, y);
+  const url = URL.createObjectURL(pdf);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${estNo}.pdf`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+type ServiceReportDetails = Pick<NonNullable<NonNullable<CallRecord['workflow']>['report']>,
+  'defectiveComponents' | 'replacedComponents' | 'engineerRemarks' | 'charges' | 'labourCharges' | 'otherCharges'>;
+
+const reportDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeZone: 'Asia/Kolkata' });
+const reportTime = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+
+function reportTimestamp(value?: string | null, showTime = true) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  if (!showTime) return reportDate.format(date);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? `${reportDate.format(date)} (time unavailable)`
+    : `${reportDate.format(date)}  ${reportTime.format(date).toUpperCase()} IST`;
+}
+
+async function reportImage(url?: string, format?: 'jpg' | 'png'): Promise<string | ArrayBuffer | null> {
+  if (!url) return null;
+  if (url.startsWith('data:image/')) return url;
+  const original = format ? resolveServerFileUrl(url) : url;
+  const cloudinaryImage = /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i;
+  const standard = format && cloudinaryImage.test(original)
+    ? original.replace(cloudinaryImage, prefix => `${prefix}c_limit,w_1800,f_${format}/`)
+    : original;
+  for (const candidate of new Set([standard, original])) {
+    try {
+      const response = await fetch(candidate);
+      if (response.ok && response.headers.get('content-type')?.startsWith('image/')) return await response.arrayBuffer();
+    } catch {
+      // Try the original delivery URL if the image transformation failed.
+    }
   }
-
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text('This is a computer-generated service estimate from Criti Care Medical Equipments.', margin, 285);
-  doc.save(`${estNo}.pdf`);
+  return null;
 }
 
 export async function downloadServiceClosurePdf(
   call: CallRecord,
-  opts: {
+  opts: ServiceReportDetails & {
     problemObserved?: string;
     closureNote?: string;
     photoUrl?: string;
@@ -169,84 +123,199 @@ export async function downloadServiceClosurePdf(
     engineerName?: string;
   }
 ) {
-  const { jsPDF } = await import('jspdf');
+  const photoUrl = opts.photoUrl || call.workflow?.proof?.photoUrl;
+  const signatureUrl = opts.signatureUrl || call.workflow?.signature?.signatureUrl;
+  const [{ jsPDF }, logo, photo, signature] = await Promise.all([
+    import('jspdf'),
+    reportImage('/images/criti_care_emblem.jpg'),
+    reportImage(photoUrl, 'jpg'),
+    reportImage(signatureUrl, 'png'),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth();
-  const margin = 14;
-  const contentW = W - margin * 2;
+  const margin = 7;
+  const width = doc.internal.pageSize.getWidth();
+  const right = width - margin;
+  const content = width - 2 * margin;
+  const mid = width / 2;
+  const pageBottom = 283;
+  const wf = call.workflow;
+  const report = wf?.report;
+  const closedAt = report?.closedAt || wf?.phone?.closedAt;
+  const raisedAt = call.ticketRaisedAt ?? (call.source === 'servicetasks' ? null : call.createdAt);
+  const ticketId = call._id || call.requestId || '-';
+  const reportNo = ticketId.slice(-4);
+  const engineer = opts.engineerName || report?.closedBy || wf?.phone?.closedBy || call.assignedTo || '-';
+  const remote = wf?.phone?.canClosePhone;
+  let y = 0;
 
-  doc.setFillColor(15, 118, 110);
-  doc.rect(0, 0, W, 28, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('CRITI CARE MEDICAL EQUIPMENTS', margin, 12);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text('SERVICE CALL COMPLETION REPORT', margin, 19);
-  doc.text(`Date: ${fmtDate(new Date().toISOString())}`, W - margin, 19, { align: 'right' });
-
-  let y = 36;
-  doc.setTextColor(15, 23, 42);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text(`Customer: ${call.customerName || '—'}`, margin, y);
-  y += 6;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text(`Equipment: ${call.equipmentName || '—'}   |   S/N: ${call.serialNumber || '—'}`, margin, y);
-  y += 6;
-  doc.text(`Service Engineer: ${opts.engineerName || call.assignedTo || 'Engineer'}`, margin, y);
-  y += 8;
-
-  doc.setFont('helvetica', 'bold');
-  doc.text('Problem Reported & Observed:', margin, y);
-  y += 5;
-  doc.setFont('helvetica', 'normal');
-  const pLines = doc.splitTextToSize(opts.problemObserved || call.description || '—', contentW);
-  doc.text(pLines, margin, y);
-  y += pLines.length * 4.5 + 5;
-
-  doc.setFont('helvetica', 'bold');
-  doc.text('Action Taken / Closure Summary:', margin, y);
-  y += 5;
-  doc.setFont('helvetica', 'normal');
-  const cLines = doc.splitTextToSize(opts.closureNote || call.notes || 'Resolved & verified onsite.', contentW);
-  doc.text(cLines, margin, y);
-  y += cLines.length * 4.5 + 8;
-
-  const loadDataUrl = async (url?: string): Promise<string | null> => {
-    if (!url) return null;
-    if (url.startsWith('data:image/')) return url;
+  const font = (size = 9, bold = false) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+  };
+  const wrap = (value: string, maxWidth: number): string[] => doc.splitTextToSize(value, maxWidth);
+  const image = (data: string | ArrayBuffer | null, x: number, top: number, maxWidth: number, maxHeight: number) => {
+    if (!data) return false;
     try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const blob = await res.blob();
-      return await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(blob);
-      });
-    } catch { return null; }
+      const input = typeof data === 'string' ? data : new Uint8Array(data);
+      const properties = doc.getImageProperties(input);
+      const scale = Math.min(maxWidth / properties.width, maxHeight / properties.height);
+      const w = properties.width * scale;
+      const h = properties.height * scale;
+      doc.addImage(input, properties.fileType, x + (maxWidth - w) / 2, top, w, h);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-  const [photoData, sigData] = await Promise.all([loadDataUrl(opts.photoUrl), loadDataUrl(opts.signatureUrl)]);
-  if (photoData) {
-    doc.setFont('helvetica', 'bold');
-    doc.text('Job Photo Proof:', margin, y);
-    y += 4;
-    try { doc.addImage(photoData, 'JPEG', margin, y, 70, 48); } catch { /* ignore */ }
+  const header = (continued = false) => {
+    image(logo, margin + 7, 9, 25, 24);
+    const companyCenter = mid + 20;
+    font(15);
+    doc.text('CRITI CARE MEDICAL EQUIPMENTS', companyCenter, 17, { align: 'center' });
+    font();
+    doc.text('104, 1st Floor, Salasar Greens Commercial Complex Sarona, RAIPUR. (C.G.)', companyCenter, 23, { align: 'center' });
+    doc.text('Ph: 0771-7133811   Mobile: 09303455393, 09425504049', companyCenter, 28, { align: 'center' });
+    doc.text('Email: criticaremed@gmail.com', companyCenter, 33, { align: 'center' });
+    doc.line(margin, 41, right, 41);
+    font(16);
+    const suffix = continued ? ' (CONTINUED)' : call.status !== 'Resolved' ? ' (DRAFT)' : '';
+    doc.text('FIELD SERVICE REPORT' + suffix, mid, 51, { align: 'center' });
+    y = 58;
+  };
+
+  const fit = (height: number) => {
+    if (y + height <= pageBottom) return;
+    doc.addPage();
+    header(true);
+  };
+
+  const pair = (left: string[], rightSide: string[]) => {
+    font();
+    const col = content / 2;
+    const wrapCell = (entries: string[]) => entries.flatMap(entry => wrap(entry, col - 6));
+    const leftLines = wrapCell(left);
+    const rightLines = wrapCell(rightSide);
+    const height = 6 + Math.max(leftLines.length, rightLines.length) * 4.4;
+    fit(height);
+    doc.rect(margin, y, content, height);
+    doc.line(mid, y, mid, y + height);
+    leftLines.forEach((line, i) => doc.text(line, margin + 3, y + 5 + i * 4.4));
+    rightLines.forEach((line, i) => doc.text(line, mid + 3, y + 5 + i * 4.4));
+    y += height;
+  };
+
+  const ruled = (label: string, value?: string) => {
+    font();
+    const lines = wrap(value?.trim() || '-', content - 4);
+    fit(15);
+    font(9, true);
+    doc.text(label, margin, y + 4);
+    y += 8;
+    for (const line of lines) {
+      fit(5);
+      font();
+      doc.text(line, margin + 1, y);
+      doc.line(margin, y + 1.2, right, y + 1.2);
+      y += 4.8;
+    }
+    y += 2;
+  };
+
+  header();
+  pair([`Sr. No.: ${reportNo}`], [`Report date: ${reportTimestamp(closedAt, false)}`]);
+  pair([
+    'TICKET RAISED',
+    `Ticket ID: ${ticketId}`,
+    `Raised by: ${call.createdByName || '-'}`,
+    `Raised on: ${reportTimestamp(raisedAt)}`,
+  ], [
+    `Priority: ${call.priority || '-'}   |   Status: ${call.status || '-'}`,
+    `Category: ${call.category || '-'}`,
+    `Visit scheduled: ${reportTimestamp(wf?.onsite?.visitDate || call.scheduledDate, false)}${(wf?.onsite?.visitTime || call.taskTime) ? ` ${wf?.onsite?.visitTime || call.taskTime} IST` : ''}`,
+    `Closed on: ${reportTimestamp(closedAt)}`,
+  ]);
+  pair([
+    'NAME & ADDRESS OF CUSTOMER',
+    call.customerName || '-',
+    ...(call.contactPerson && call.contactPerson !== call.customerName && call.contactPerson !== call.customerAddress ? [call.contactPerson] : []),
+    ...(call.customerAddress ? [call.customerAddress.slice(0, 650)] : []),
+    `Ph: ${call.phone || '-'}`,
+    ...(call.customerEmail ? [`Email: ${call.customerEmail}`] : []),
+  ], [
+    `Model: ${call.equipmentName || '-'}`,
+    `Sr. No.: ${call.serialNumber || '-'}`,
+    ...(call.equipmentDetails?.brand ? [`Make: ${call.equipmentDetails.brand}`] : []),
+    `Warranty / Coverage: ${wf?.asset?.warrantyStatus || call.equipmentDetails?.coverageLabel || '-'}`,
+    `Repair At: ${remote ? 'Over the call' : call.siteType || (wf?.onsite?.visitDate ? 'Onsite' : '-')}`,
+  ]);
+  y += 2;
+  ruled('Problem Reported', call.description);
+  ruled('Problem Identified / Observation', opts.problemObserved || wf?.observation?.problemObserved);
+  ruled('Action Taken', opts.closureNote || report?.closureNote || wf?.phone?.resolutionNote);
+
+  const parts = opts.charges ?? report?.charges ?? call.charges;
+  const labour = opts.labourCharges ?? report?.labourCharges ?? call.labourCharges;
+  const other = opts.otherCharges ?? report?.otherCharges ?? call.otherCharges;
+  const hasReportAmounts = [opts.charges, opts.labourCharges, opts.otherCharges, report?.charges, report?.labourCharges, report?.otherCharges].some(amount => amount !== undefined);
+  const total = (hasReportAmounts ? undefined : call.grandTotal) ?? ([parts, labour, other].some(amount => amount !== undefined) ? (parts ?? 0) + (labour ?? 0) + (other ?? 0) : undefined);
+  const amounts = [
+    ['Spare Charges', parts],
+    ['Service Charges', labour],
+    ['Other Charges', other],
+    ['Total Amount', total],
+  ] as const;
+  const divider = margin + content * 0.60;
+  const components = [
+    ...wrap(`Defective Components: ${opts.defectiveComponents || report?.defectiveComponents || '-'}`, divider - margin - 6),
+    '',
+    ...wrap(`Replaced Components: ${opts.replacedComponents || report?.replacedComponents || '-'}`, divider - margin - 6),
+  ];
+  const boxHeight = Math.max(39, 7 + components.length * 4.4);
+  fit(boxHeight);
+  font();
+  doc.rect(margin, y, content, boxHeight);
+  doc.line(divider, y, divider, y + boxHeight);
+  components.forEach((line, i) => doc.text(line, margin + 3, y + 6 + i * 4.4));
+  font(9, true);
+  doc.text('Payment Details', divider + 2, y + 6);
+  doc.text('Amount (Rs.)', right - 2, y + 6, { align: 'right' });
+  doc.line(divider, y + 8, right, y + 8);
+  amounts.forEach(([label, amount], i) => {
+    const baseline = y + 14 + i * 6;
+    font(9, i === amounts.length - 1);
+    doc.text(label, divider + 2, baseline);
+    doc.text(amount === undefined ? '-' : amount.toFixed(2), right - 2, baseline, { align: 'right' });
+  });
+  y += boxHeight + 3;
+  ruled('Engineer Remarks', opts.engineerRemarks || report?.engineerRemarks || call.notes);
+
+  fit(36);
+  font(8.5, true);
+  doc.text('FOR CRITI CARE MEDICAL EQUIPMENTS', margin, y + 4);
+  if (!remote) {
+    doc.text(['I HAVE RECEIVED THE EQUIPMENT IN', 'SATISFACTORY WORKING CONDITION'], right, y + 4, { align: 'right' });
+    const signaturePrinted = image(signature, right - 48, y + 9, 45, 15);
+    font(8);
+    if (!signaturePrinted) doc.text(signatureUrl ? 'Signature unavailable' : 'Signature not attached', right, y + 18, { align: 'right' });
+    doc.text('SIGN & STAMP OF CUSTOMER', right, y + 28, { align: 'right' });
+    const signer = opts.signedByName || wf?.signature?.signedByName;
+    if (signer && signaturePrinted) doc.text(wrap(signer, content / 2 - 5), right, y + 33, { align: 'right' });
   }
-  if (sigData) {
-    const sx = W - margin - 60;
-    doc.setFont('helvetica', 'bold');
-    doc.text('Customer Signature:', sx, y);
-    try { doc.addImage(sigData, 'PNG', sx, y + 4, 55, 22); } catch { /* ignore */ }
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(opts.signedByName || call.customerName || 'Customer', sx, y + 30);
+  font(8);
+  doc.line(margin, y + 25, margin + 67, y + 25);
+  doc.text('ENGINEER NAME & SIGNATURE', margin, y + 28);
+  doc.text(wrap(engineer, content / 2 - 5), margin, y + 33);
+
+  if (photoUrl || (call.status === 'Resolved' && !remote)) {
+    doc.addPage();
+    font(15);
+    doc.text('MACHINE PHOTO', mid, 15, { align: 'center' });
+    font();
+    doc.text(`Field Service Report ${reportNo}`, mid, 22, { align: 'center' });
+    if (!image(photo, margin, 27, content, 248)) doc.text(photoUrl ? 'Machine photo unavailable.' : 'Machine photo not attached.', mid, 35, { align: 'center' });
   }
 
-  doc.save(`Service-Report-${String(call.customerName || 'Client').replace(/\s+/g, '-')}.pdf`);
+  const customer = (call.customerName || 'Client').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70);
+  doc.save(`Service-Report-${reportNo}-${customer}.pdf`);
 }

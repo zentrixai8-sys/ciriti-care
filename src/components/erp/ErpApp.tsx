@@ -154,10 +154,10 @@ const EMPLOYEE_NAV: NavSection[] = [
   { title: 'Time off', items: [{ key: 'leaves', label: 'My Leaves', icon: CalendarRange }] },
 ];
 
-// Primary items surfaced on the mobile floating tab bar; everything else stays reachable via "More".
+// Primary shortcuts for the mobile floating tab bar.
 const MOBILE_PRIMARY: { admin: PageKey[]; employee: PageKey[] } = {
-  admin: ['dashboard', 'attendance', 'quotation', 'profile'],
-  employee: ['dashboard', 'attendance', 'followup', 'profile'],
+  admin: ['dashboard', 'attendance', 'expenses', 'quotation'],
+  employee: ['dashboard', 'attendance', 'expenses', 'quotation'],
 };
 
 const PAGE_TITLE: Record<PageKey, string> = {
@@ -1848,9 +1848,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       return rank(a.key) - rank(b.key);
     });
   const mobilePrimary: PageKey[] = isEmployee
-    ? MOBILE_PRIMARY.employee.filter((key) => key === 'profile' || !allowedPages || allowedPages.includes(key))
+    ? MOBILE_PRIMARY.employee.filter((key) => allowedPages?.includes(key))
     : allowedPages
-      ? allowedPages.slice(0, 4)
+      ? [...new Set([...allowedPages.filter((key) => key !== 'followup').slice(0, 4), ...allowedPages.filter((key) => key === 'expenses' || key === 'quotation')])]
       : MOBILE_PRIMARY.admin;
   const entryPage = new URLSearchParams(window.location.search).get('erpPage');
   const [page, setPage] = useState<PageKey>(allowedPages ? (allowedPages.includes(entryPage as PageKey) ? entryPage as PageKey : allowedPages[0] || 'profile') : entryPage && Object.prototype.hasOwnProperty.call(PAGE_TITLE, entryPage) ? entryPage as PageKey : isEmployee ? 'attendance' : 'dashboard');
@@ -2372,13 +2372,13 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
         {mobilePrimary.map((key, index) => {
           const navItem = key === 'mark-attendance'
             ? { key, label: 'Mark', icon: CalendarCheck }
-            : nav.find((n) => n.key === key) ?? (key === 'attendance' ? { key, label: 'Attendance', icon: CalendarCheck } : key === 'profile' ? { key, label: 'My Profile', icon: CircleUser } : undefined);
+            : nav.find((n) => n.key === key) ?? (key === 'attendance' ? { key, label: 'Attendance', icon: CalendarCheck } : undefined);
           if (!navItem) return null;
           const Icon = navItem.icon;
           const active = page === key;
           return (
             <React.Fragment key={key}>
-              {index === 2 && (!allowedPages || allowedPages.includes('followup')) && (
+              {index === Math.min(2, mobilePrimary.length - 1) && (!allowedPages || allowedPages.includes('followup')) && (
                 <button
                   onClick={() => { setNewVisitRequested(true); go('followup'); }}
                   aria-label="New Visit Plan"
@@ -2393,7 +2393,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
               onClick={() => go(key)}
               aria-current={active ? 'page' : undefined}
               aria-label={key === 'mark-attendance' ? 'Mark Attendance' : key === 'dashboard' ? 'Home' : navItem.label}
-              className="relative flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2 text-[10px] font-medium transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300"
+              className="relative flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[18px] py-2 text-[9px] font-medium min-[360px]:text-[10px] transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300"
             >
               {active && (
                 <motion.span
@@ -2403,20 +2403,11 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 />
               )}
               <Icon className={`relative z-10 h-5 w-5 ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`} />
-              <span className={`relative z-10 w-full truncate text-center leading-tight ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`}>{key === 'dashboard' ? 'Home' : key === 'leaves' ? 'Leaves' : key === 'followup' ? 'Follow-up' : navItem.label}</span>
+              <span className={`relative z-10 w-full truncate text-center leading-tight ${active ? 'text-[#2b2b2b]' : 'text-slate-300'}`}>{key === 'dashboard' ? 'Home' : key === 'leaves' ? 'Leaves' : navItem.label}</span>
             </button>
             </React.Fragment>
           );
         })}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open side menu"
-          className="relative flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2 text-[10px] font-medium text-slate-300 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300"
-        >
-          <Menu className="h-5 w-5 text-slate-300" />
-          <span className="w-full truncate text-center leading-tight">Menu</span>
-        </button>
       </nav>
 
       {/* hidden file input for profile photo */}

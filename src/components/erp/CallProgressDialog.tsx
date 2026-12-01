@@ -1,36 +1,48 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-  Camera, CheckCircle2, Download, Eraser, Loader2, MapPin, Package,
+  Camera, Check, CheckCircle2, ChevronDown, Download, Eraser, Loader2, MapPin, Package,
   Phone, Plus, Receipt, Share2, Trash2, Upload,
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type CallRecord } from './erpApi';
 import { ModuleDialog, moduleField } from './ModuleDialog';
 import { CallEquipmentDetails } from './CallEquipmentDetails';
-import { uploadToCloudinary } from '../../utils/cloudinary';
+import { resolveServerFileUrl, uploadToCloudinary } from '../../utils/cloudinary';
 import { downloadServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLineItem } from './serviceEstimatePdf';
 
-type Mode = 'choose' | 'phone' | 'onsite' | 'close_onsite' | 'material';
+type Mode = 'choose' | 'phone' | 'schedule' | 'visit_planned' | 'onsite' | 'close_onsite' | 'material';
+const serviceStatusOptions = [
+  { value: 'phone', label: 'Closed Over the Call', icon: Phone },
+  { value: 'schedule', label: 'Plan Onsite Visit', icon: MapPin },
+] as const;
+const reportChargeFields = [
+  { key: 'charges', label: 'Spare charges' },
+  { key: 'labourCharges', label: 'Service charges' },
+  { key: 'otherCharges', label: 'Other charges' },
+] as const;
 
-export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: CallRecord; userId?: string; onClose: () => void; onSaved: () => void }) {
-  const canUpdate = !!call.canUpdate;
+export function CallProgressDialog({ call, userId, inline = false, onClose, onSaved }: { call: CallRecord; userId?: string; inline?: boolean; onClose: () => void; onSaved: (acceptedCall?: CallRecord) => void }) {
+  const canUpdate = !!call.canUpdate && call.assignmentStatus !== 'pending_acceptance';
+  const dialNumber = call.phone?.trim().replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
   const isPendingAcceptance = call.assignmentStatus === 'pending_acceptance' && (!userId || String(call.pendingAssigneeId || '') === String(userId));
   const wf = call.workflow || {};
-  const hasOnsiteOrEst = Boolean(wf.onsite?.visitDate || wf.observation?.problemObserved || wf.estimate?.preparedAt);
   const materialStatus = wf.materialRequest?.status;
-
-  const initialMode: Mode =
-    call.status === 'Resolved'
-      ? 'close_onsite'
-      : materialStatus === 'Pending'
-        ? 'material'
-        : hasOnsiteOrEst
-          ? 'close_onsite'
-          : 'choose';
+  const readyToClose = Boolean(wf.estimate?.preparedAt || materialStatus === 'Issued' || wf.proof || wf.signature);
+  const initialMode: Mode = call.status === 'Resolved' ? 'close_onsite'
+    : materialStatus === 'Pending' ? 'material'
+    : readyToClose ? 'close_onsite'
+      : wf.observation?.problemObserved ? 'onsite'
+        : wf.onsite?.visitDate ? 'visit_planned' : 'choose';
 
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const statusOptionsId = useId();
+  const statusTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [editingMedia, setEditingMedia] = useState(false);
   const [error, setError] = useState('');
+  const inlineHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (inline) inlineHeading.current?.focus(); }, [inline]);
 
   // Phone closure state
   const [phoneNote, setPhoneNote] = useState(wf.phone?.resolutionNote || call.notes || '');
@@ -38,6 +50,7 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
   // Onsite + Estimate state
   const [visitDate, setVisitDate] = useState(wf.onsite?.visitDate || call.scheduledDate || new Date().toISOString().slice(0, 10));
   const [visitTime, setVisitTime] = useState(wf.onsite?.visitTime || call.taskTime || '10:00');
+  const [plannedVisit, setPlannedVisit] = useState(wf.onsite);
   const [problemObserved, setProblemObserved] = useState(wf.observation?.problemObserved || '');
   const [estimateItems, setEstimateItems] = useState<EstimateLineItem[]>(
     wf.estimate?.items?.length ? wf.estimate.items : [{ name: '', qty: 1, rate: 0, gstPercent: 18 }]
@@ -55,8 +68,23 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
   const [signatureUrl, setSignatureUrl] = useState(wf.signature?.signatureUrl || '');
   const [signedByName, setSignedByName] = useState(wf.signature?.signedByName || call.contactPerson || call.customerName || '');
   const [closureNote, setClosureNote] = useState(wf.report?.closureNote || '');
+  const [defectiveComponents, setDefectiveComponents] = useState(wf.report?.defectiveComponents || '');
+  const [replacedComponents, setReplacedComponents] = useState(wf.report?.replacedComponents || '');
+  const [engineerRemarks, setEngineerRemarks] = useState(wf.report?.engineerRemarks || '');
+  const [reportCharges, setReportCharges] = useState(() => ({
+    charges: String(wf.report?.charges ?? call.charges ?? ''),
+    labourCharges: String(wf.report?.labourCharges ?? call.labourCharges ?? ''),
+    otherCharges: String(wf.report?.otherCharges ?? call.otherCharges ?? ''),
+  }));
+  const reportDetails = {
+    defectiveComponents, replacedComponents, engineerRemarks,
+    charges: reportCharges.charges === '' ? undefined : Number(reportCharges.charges),
+    labourCharges: reportCharges.labourCharges === '' ? undefined : Number(reportCharges.labourCharges),
+    otherCharges: reportCharges.otherCharges === '' ? undefined : Number(reportCharges.otherCharges),
+  };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
+  const signatureDrawnRef = useRef(false);
 
   const estimateTotal = estimateItems.reduce(
     (sum, it) => sum + (it.name.trim() ? it.qty * it.rate * (1 + it.gstPercent / 100) : 0),
@@ -78,18 +106,53 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
 
   const captureCanvasSignature = () => {
     const el = canvasRef.current;
-    if (!el) return '';
+    if (!el || !signatureDrawnRef.current) return '';
     return el.toDataURL('image/png');
   };
 
   const clearCanvas = () => {
     const el = canvasRef.current;
     if (el) el.getContext('2d')?.clearRect(0, 0, el.width, el.height);
+    signatureDrawnRef.current = false;
     setSignatureUrl('');
   };
 
+  const uploadSignature = async (signature: string) => {
+    if (!signature.startsWith('data:image/')) return signature;
+    const response = await fetch(signature);
+    const file = new File([await response.blob()], 'customer-signature.png', { type: 'image/png' });
+    return (await uploadToCloudinary(file, { folder: 'service-signatures' })).url;
+  };
+
+  const saveReportMedia = async () => {
+    if (!call._id || busy || uploading) return;
+    const photo = photoProofUrl !== wf.proof?.photoUrl ? photoProofUrl : '';
+    const signature = captureCanvasSignature();
+    if (!photo && !signature) {
+      setError('Upload a new machine photo or draw the customer signature.');
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      const { row } = await erpApi.updateServiceReportMedia(call._id, {
+        photoProofUrl: photo || undefined,
+        signatureUrl: signature ? await uploadSignature(signature) : undefined,
+        signedByName,
+      });
+      setPhotoProofUrl(row.workflow?.proof?.photoUrl || '');
+      setSignatureUrl(row.workflow?.signature?.signatureUrl || '');
+      signatureDrawnRef.current = false;
+      setEditingMedia(false);
+      onSaved(row);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the report attachments.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const closeOverPhone = async () => {
-    if (!call._id || busy) return;
+    if (!call._id || busy || uploading) return;
     setBusy(true); setError('');
     try {
       await erpApi.updateServiceCallStage(call._id, {
@@ -104,22 +167,46 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
     }
   };
 
-  const saveOnsiteAndEstimate = async () => {
+  const scheduleVisit = async () => {
     if (!call._id || busy) return;
+    if (!visitDate || !visitTime) {
+      setError('Select a visit date and time.');
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      const { row } = await erpApi.updateServiceCallStage(call._id, {
+        stage: 'onsite_planned',
+        visitDate,
+        visitTime,
+      });
+      setPlannedVisit(row.workflow?.onsite);
+      setMode('visit_planned');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not schedule the visit.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveOnsiteAndEstimate = async (next: 'close_onsite' | 'material' = 'close_onsite') => {
+    if (!call._id || busy) return;
+    if (!problemObserved.trim()) {
+      setError('Describe the problem identified onsite.');
+      return;
+    }
     setBusy(true); setError('');
     try {
       const cleanEst = estimateItems.filter((it) => it.name.trim());
       await erpApi.updateServiceCallStage(call._id, {
         stage: 'estimate',
-        visitDate,
-        visitTime,
         problemObserved,
         estimateRequired: cleanEst.length > 0,
         estimateItems: cleanEst,
         estimateAmount: estimateTotal,
         estimateDetails: estimateNotes,
       });
-      setMode('close_onsite');
+      setMode(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save onsite visit & estimate.');
     } finally {
@@ -151,7 +238,14 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
   };
 
   const closeWithProofAndSignature = async () => {
-    if (!call._id || busy) return;
+    if (!call._id || busy || uploading) return;
+    if (reportChargeFields.some(({ key }) => {
+      const amount = reportDetails[key];
+      return amount !== undefined && (!Number.isFinite(amount) || amount < 0 || amount > 999999999);
+    })) {
+      setError('Enter valid non-negative report charges.');
+      return;
+    }
     const sig = signatureUrl || captureCanvasSignature();
     if (!photoProofUrl) {
       setError('Please capture/upload job photo proof before closing.');
@@ -163,22 +257,17 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
     }
     setBusy(true); setError('');
     try {
-      let uploadedSig = sig;
-      if (sig.startsWith('data:image/')) {
-        const res = await fetch(sig);
-        const blob = await res.blob();
-        const file = new File([blob], 'customer-signature.png', { type: 'image/png' });
-        const up = await uploadToCloudinary(file, { folder: 'service-signatures' });
-        if (up.url) uploadedSig = up.url;
-      }
-      await erpApi.updateServiceCallStage(call._id, {
+      const uploadedSig = await uploadSignature(sig);
+      const { row } = await erpApi.updateServiceCallStage(call._id, {
         stage: 'closed',
         photoProofUrl,
         signatureUrl: uploadedSig,
         signedByName,
+        ...reportDetails,
         closureNote: closureNote || 'Service completed onsite with photo & signature.',
       });
-      onSaved();
+      setSignatureUrl(row.workflow?.signature?.signatureUrl || uploadedSig);
+      onSaved(row);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not close call.');
     } finally {
@@ -186,16 +275,27 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
     }
   };
 
-  const shareReportToClient = async () => {
+  const shareReportToClient = async (share = true) => {
+    if (busy || uploading) return;
     const sig = signatureUrl || captureCanvasSignature();
-    await downloadServiceClosurePdf(call, {
-      problemObserved,
-      closureNote,
-      photoUrl: photoProofUrl,
-      signatureUrl: sig,
-      signedByName,
-    });
-    const text = `Criti Care Service Report - ${call.customerName}\nEquipment: ${call.equipmentName} (${call.serialNumber || 'N/A'})\nStatus: Completed\nSummary: ${closureNote || 'Service job completed.'}`;
+    setBusy(true); setError('');
+    try {
+      await downloadServiceClosurePdf(call, {
+        ...(call.status === 'Resolved' ? {} : reportDetails),
+        problemObserved,
+        closureNote,
+        photoUrl: photoProofUrl,
+        signatureUrl: sig,
+        signedByName,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not generate the service report.');
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (!share) return;
+    const text = `Criti Care Service Report - ${call.customerName}\nEquipment: ${call.equipmentName} (${call.serialNumber || 'N/A'})\nStatus: ${call.status}\nSummary: ${closureNote || wf.phone?.resolutionNote || call.notes || call.description}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'Criti Care Service Report', text }); } catch { /* ignore */ }
     } else if (call.phone) {
@@ -206,39 +306,66 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
     }
   };
 
-  return (
-    <ModuleDialog
-      title={canUpdate ? 'Service Call Action & Resolution' : 'Service Request Details'}
-      busy={busy || uploading}
-      onClose={onClose}
-      footer={
-        <>
-          {error && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" disabled={busy || uploading} onClick={onClose} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-semibold">
-              Close
-            </button>
-          </div>
-        </>
-      }
-    >
+  const title = call.status === 'Resolved' ? 'Closed Service Call' : canUpdate ? 'Update progress' : 'Service Request Details';
+  const closedAt = wf.report?.closedAt || wf.phone?.closedAt;
+  const closedDetails = [
+    ['Ticket ID', call._id],
+    ['Raised by', call.createdByName],
+    ['Raised on', call.ticketRaisedAt || (call.source === 'servicetasks' ? undefined : call.createdAt)],
+    ['Assigned to', call.assignedTo],
+    ['Scheduled visit', [fmtDate(wf.onsite?.visitDate || call.scheduledDate), wf.onsite?.visitTime || call.taskTime].filter(Boolean).join(' ')],
+    ['Closed on', closedAt],
+    ['Priority', call.priority],
+    ['Category', call.category],
+    ['Defective components', wf.report?.defectiveComponents],
+    ['Replaced components', wf.report?.replacedComponents],
+    ['Engineer remarks', wf.report?.engineerRemarks],
+  ].map(([label, value]) => ({
+    label,
+    value: value && (label === 'Raised on' || label === 'Closed on')
+      ? new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+      : value,
+  })).filter(detail => detail.value && detail.value !== '—');
+  const footer = (
+    <>
+      {error && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800">{error}</p>}
+      <div className="flex justify-end">
+        <button type="button" disabled={busy || uploading} onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold disabled:opacity-50">
+          {inline ? 'Back to details' : 'Close'}
+        </button>
+      </div>
+    </>
+  );
+  const content = (
       <div className="space-y-4 text-xs">
         {/* Call Info */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-3.5">
+        <section className={inline ? 'rounded-xl bg-slate-50 px-3 py-2' : 'rounded-2xl border border-slate-200 bg-white p-3.5'}>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="font-bold text-sm text-slate-900">{call.customerName}</h3>
-              <p className="mt-0.5 font-semibold text-slate-700">{call.equipmentName} {call.serialNumber ? `· S/N: ${call.serialNumber}` : ''}</p>
-              <p className="mt-1 text-slate-500">{[call.contactPerson, call.phone].filter(Boolean).join(' · ')}</p>
+              {!inline && <>
+                <h3 className="font-bold text-sm text-slate-900">{call.customerName}</h3>
+                <p className="mt-0.5 font-semibold text-slate-700">{call.equipmentName} {call.serialNumber ? `· S/N: ${call.serialNumber}` : ''}</p>
+              </>}
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-slate-500">
+                {call.contactPerson && <span>{call.contactPerson}</span>}
+                {dialNumber && /\d/.test(dialNumber) ? (
+                  <a
+                    href={`tel:${dialNumber}`}
+                    aria-label={`Call ${call.phone}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 font-medium text-emerald-700 hover:bg-emerald-50 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-600"
+                  >
+                    <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    {call.phone}
+                  </a>
+                ) : call.phone && <span>{call.phone}</span>}
+              </p>
             </div>
-            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${call.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+            {!inline && <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${call.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
               {call.status}
-            </span>
+            </span>}
           </div>
           <p className="mt-2 rounded-lg bg-slate-50 p-2 text-slate-700"><b>Issue:</b> {call.description}</p>
         </section>
-
-        {call.equipmentDetails && <CallEquipmentDetails equipment={call.equipmentDetails} />}
 
         {/* Pending Acceptance Banner */}
         {isPendingAcceptance && !canUpdate && (
@@ -254,11 +381,11 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                 onClick={async () => {
                   if (!call._id || busy) return;
                   setBusy(true); setError('');
-                  try { await erpApi.acceptServiceAssignment(call._id, 'accepted'); onSaved(); }
+                  try { const { row } = await erpApi.acceptServiceAssignment(call._id, 'accepted'); onSaved(row); }
                   catch (e) { setError(e instanceof Error ? e.message : 'Could not accept assignment.'); }
                   finally { setBusy(false); }
                 }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
               >
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                 Accept Call
@@ -273,7 +400,7 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                   catch (e) { setError(e instanceof Error ? e.message : 'Could not decline assignment.'); }
                   finally { setBusy(false); }
                 }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
               >
                 Decline
               </button>
@@ -297,49 +424,75 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
           </div>
         )}
 
-        {canUpdate && call.status !== 'Resolved' && (
+        {canUpdate && (call.status !== 'Resolved' || editingMedia) && (
           <>
-            {/* Mode Switcher Pills */}
-            <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1">
-              {[
-                { key: 'choose', label: '1. Phone / Onsite' },
-                { key: 'onsite', label: '2. Onsite & Estimate' },
-                { key: 'close_onsite', label: '3. Photo, Sign & Close' },
-                { key: 'material', label: 'Material Required (Store)' },
-              ].map((t) => (
+            {(mode === 'choose' || mode === 'phone' || (mode === 'schedule' && !plannedVisit)) && (
+              <section className="min-w-0 space-y-2" onKeyDown={event => {
+                if (event.key !== 'Escape' || !statusOpen) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setStatusOpen(false);
+                statusTrigger.current?.focus({ preventScroll: true });
+              }}>
+                <h4 className="text-sm font-bold text-slate-900">Service Status</h4>
                 <button
-                  key={t.key}
+                  ref={statusTrigger}
                   type="button"
-                  onClick={() => setMode(t.key as Mode)}
-                  className={`flex-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                    mode === t.key ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:bg-white'
-                  }`}
+                  disabled={busy}
+                  aria-expanded={statusOpen}
+                  aria-controls={statusOptionsId}
+                  onClick={() => setStatusOpen(open => !open)}
+                  className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-600 disabled:opacity-50"
                 >
-                  {t.label}
+                  {serviceStatusOptions.find(option => option.value === mode)?.label || 'Select service status'}
+                  <ChevronDown aria-hidden="true" className={'h-4 w-4 shrink-0 text-slate-600' + (statusOpen ? ' rotate-180' : '')} />
                 </button>
-              ))}
-            </div>
+                <div id={statusOptionsId} hidden={!statusOpen} role="group" aria-label="Service status options" className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {serviceStatusOptions.map(({ value, label, icon: Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={mode === value}
+                      onClick={() => {
+                        setError('');
+                        setMode(value);
+                        setStatusOpen(false);
+                        statusTrigger.current?.focus({ preventScroll: true });
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-600 aria-pressed:bg-amber-50"
+                    >
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1">{label}</span>
+                      {mode === value && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700" />}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
-            {mode === 'choose' && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setMode('phone')}
-                  className="flex flex-col items-start gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-left hover:bg-emerald-50"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white"><Phone className="h-4 w-4" /></span>
-                  <span className="text-sm font-bold text-slate-900">Clear Over Phone</span>
-                  <span className="text-[11px] text-slate-600">Solved remotely over phone call? Close ticket immediately.</span>
+            {mode === 'schedule' && (
+              <form onSubmit={(e) => { e.preventDefault(); void scheduleVisit(); }} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <h4 className="font-bold text-slate-900">Schedule Onsite Visit</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="min-w-0 font-semibold text-slate-700">Visit Date<input required type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} className={moduleField} /></label>
+                  <label className="min-w-0 font-semibold text-slate-700">Visit Time<input required type="time" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} className={moduleField} /></label>
+                </div>
+                {plannedVisit && <button type="button" disabled={busy} onClick={() => { setError(''); setMode('visit_planned'); }} className="mr-2 min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-slate-800">Cancel</button>}
+                <button type="submit" disabled={busy} className="min-h-11 w-full rounded-xl bg-slate-900 px-4 font-bold text-white disabled:opacity-50 sm:w-auto">
+                  {busy ? 'Saving...' : 'Save Visit Schedule'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('onsite')}
-                  className="flex flex-col items-start gap-1.5 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 text-left hover:bg-sky-50"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white"><MapPin className="h-4 w-4" /></span>
-                  <span className="text-sm font-bold text-slate-900">Plan Onsite Visit</span>
-                  <span className="text-[11px] text-slate-600">Schedule visit, note problem observed, prepare Estimate PDF & close.</span>
-                </button>
+              </form>
+            )}
+
+            {mode === 'visit_planned' && (
+              <div className="space-y-3 rounded-2xl border border-sky-200 bg-white p-4">
+                <h4 className="flex items-center gap-2 font-bold text-slate-900"><MapPin className="h-4 w-4" /> Onsite Visit Scheduled</h4>
+                <p className="text-slate-700">{fmtDate(plannedVisit?.visitDate)} {plannedVisit?.visitTime}</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button type="button" onClick={() => setMode('onsite')} className="min-h-11 rounded-xl bg-slate-900 px-4 font-bold text-white">Identify Problem &amp; Prepare Estimate</button>
+                  <button type="button" onClick={() => setMode('schedule')} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-slate-800">Reschedule</button>
+                </div>
               </div>
             )}
 
@@ -350,6 +503,7 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                   rows={3}
                   value={phoneNote}
                   onChange={(e) => setPhoneNote(e.target.value)}
+                  aria-label="Phone resolution details"
                   placeholder="Enter phone resolution details..."
                   className={moduleField}
                 />
@@ -357,7 +511,7 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                   type="button"
                   disabled={busy}
                   onClick={() => void closeOverPhone()}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 font-bold text-white hover:bg-emerald-800 disabled:opacity-50 sm:w-auto"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                   Close Ticket Over Phone
@@ -367,13 +521,10 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
 
             {mode === 'onsite' && (
               <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <h4 className="font-bold text-slate-900">Onsite Visit, Problem Observed & Estimate</h4>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <label className="font-semibold text-slate-700">Visit Date<input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} className={moduleField} /></label>
-                  <label className="font-semibold text-slate-700">Visit Time<input type="time" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} className={moduleField} /></label>
-                </div>
+                <h4 className="font-bold text-slate-900">Identify Problem &amp; Prepare Estimate</h4>
+                {plannedVisit?.visitDate && <p className="text-slate-600">Visit scheduled for {fmtDate(plannedVisit.visitDate)} {plannedVisit.visitTime}</p>}
                 <label className="block font-semibold text-slate-700">
-                  Problem Observed Onsite
+                  Problem Observed Onsite *
                   <textarea rows={2} value={problemObserved} onChange={(e) => setProblemObserved(e.target.value)} placeholder="Describe fault / observation..." className={moduleField} />
                 </label>
 
@@ -389,15 +540,15 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                     </button>
                   </div>
                   {estimateItems.map((it, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-1.5">
-                      <input value={it.name} onChange={(e) => { const n = [...estimateItems]; n[idx].name = e.target.value; setEstimateItems(n); }} placeholder="Part / Service" className="col-span-5 h-8 rounded-lg border border-slate-200 bg-white px-2" />
-                      <input type="number" min={1} value={it.qty} onChange={(e) => { const n = [...estimateItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setEstimateItems(n); }} placeholder="Qty" className="col-span-2 h-8 rounded-lg border border-slate-200 bg-white px-2 text-center" />
-                      <input type="number" min={0} value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="Rate" className="col-span-2 h-8 rounded-lg border border-slate-200 bg-white px-2" />
-                      <input type="number" min={0} max={28} value={it.gstPercent} onChange={(e) => { const n = [...estimateItems]; n[idx].gstPercent = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="GST%" className="col-span-2 h-8 rounded-lg border border-slate-200 bg-white px-2" />
-                      <button type="button" onClick={() => setEstimateItems(estimateItems.filter((_, i) => i !== idx))} className="col-span-1 flex h-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <div key={idx} className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+                      <input value={it.name} onChange={(e) => { const n = [...estimateItems]; n[idx].name = e.target.value; setEstimateItems(n); }} placeholder="Part / Service" className="col-span-6 min-w-0 min-h-11 sm:col-span-5 rounded-lg border border-slate-200 bg-white px-2" />
+                      <input type="number" aria-label="Quantity" inputMode="numeric" min={1} value={it.qty} onChange={(e) => { const n = [...estimateItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setEstimateItems(n); }} placeholder="Qty" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-center" />
+                      <input type="number" aria-label="Rate" inputMode="decimal" min={0} value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="Rate" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      <input type="number" aria-label="GST percent" inputMode="decimal" min={0} max={28} value={it.gstPercent} onChange={(e) => { const n = [...estimateItems]; n[idx].gstPercent = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="GST%" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      <button type="button" aria-label="Remove estimate item" onClick={() => setEstimateItems(estimateItems.filter((_, i) => i !== idx))} className="col-span-6 flex min-h-11 sm:col-span-1 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   ))}
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="font-bold text-slate-800">Estimated Total: {fmtMoney(estimateTotal)}</span>
                     <button
                       type="button"
@@ -410,13 +561,13 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                   <input value={estimateNotes} onChange={(e) => setEstimateNotes(e.target.value)} placeholder="Estimate remarks / terms..." className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2" />
                 </div>
 
-                <div className="flex flex-wrap justify-between gap-2">
-                  <button type="button" onClick={() => setMode('material')} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-3 font-bold text-amber-800">
+                <div className="grid gap-2 sm:flex sm:flex-wrap sm:justify-between">
+                  <button type="button" disabled={busy} onClick={() => void saveOnsiteAndEstimate('material')} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-3 font-bold text-amber-800">
                     <Package className="h-3.5 w-3.5" /> Material Required (Store)
                   </button>
-                  <button type="button" disabled={busy} onClick={() => void saveOnsiteAndEstimate()} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-black disabled:opacity-50">
+                  <button type="button" disabled={busy} onClick={() => void saveOnsiteAndEstimate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-black disabled:opacity-50">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                    Save Onsite & Proceed to Close
+                    Save Estimate & Continue
                   </button>
                 </div>
               </div>
@@ -434,16 +585,17 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                   </button>
                 </div>
                 {materialItems.map((m, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-1.5">
-                    <input value={m.name} onChange={(e) => { const n = [...materialItems]; n[idx].name = e.target.value; setMaterialItems(n); }} placeholder="Spare part / material name" className="col-span-6 h-8 rounded-lg border border-slate-200 px-2" />
-                    <input type="number" min={1} value={m.qty} onChange={(e) => { const n = [...materialItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setMaterialItems(n); }} placeholder="Qty" className="col-span-2 h-8 rounded-lg border border-slate-200 px-2 text-center" />
-                    <input value={m.note || ''} onChange={(e) => { const n = [...materialItems]; n[idx].note = e.target.value; setMaterialItems(n); }} placeholder="Spec / note" className="col-span-3 h-8 rounded-lg border border-slate-200 px-2" />
-                    <button type="button" onClick={() => setMaterialItems(materialItems.filter((_, i) => i !== idx))} className="col-span-1 flex h-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <div key={idx} className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+                    <input value={m.name} onChange={(e) => { const n = [...materialItems]; n[idx].name = e.target.value; setMaterialItems(n); }} placeholder="Spare part / material name" className="col-span-6 min-w-0 min-h-11 rounded-lg border border-slate-200 px-2" />
+                    <input type="number" aria-label="Material quantity" inputMode="numeric" min={1} value={m.qty} onChange={(e) => { const n = [...materialItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setMaterialItems(n); }} placeholder="Qty" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 px-2 text-center" />
+                    <input value={m.note || ''} onChange={(e) => { const n = [...materialItems]; n[idx].note = e.target.value; setMaterialItems(n); }} placeholder="Spec / note" className="col-span-4 min-w-0 min-h-11 sm:col-span-3 rounded-lg border border-slate-200 px-2" />
+                    <button type="button" aria-label="Remove material item" onClick={() => setMaterialItems(materialItems.filter((_, i) => i !== idx))} className="col-span-6 flex min-h-11 sm:col-span-1 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 ))}
                 <input value={materialNote} onChange={(e) => setMaterialNote(e.target.value)} placeholder="Urgency / store remark..." className={moduleField} />
-                <div className="flex justify-end gap-2">
-                  <button type="button" disabled={busy} onClick={() => void submitMaterialRequest()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 font-bold text-white hover:bg-amber-700 disabled:opacity-50">
+                <div className="flex flex-wrap justify-end gap-2">
+                  {materialStatus !== 'Pending' && <button type="button" disabled={busy} onClick={() => { setError(''); setMode('close_onsite'); }} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">Back</button>}
+                  <button type="button" disabled={busy} onClick={() => void submitMaterialRequest()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-600 px-4 font-bold text-white hover:bg-amber-700 disabled:opacity-50">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
                     Send Material Request to Store
                   </button>
@@ -451,16 +603,19 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
               </div>
             )}
 
-            {mode === 'close_onsite' && (
+            {(mode === 'close_onsite' || editingMedia) && (
               <div className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4">
-                <h4 className="font-bold text-slate-900">Final Closure: Photo Proof, Signature & Share Report</h4>
+                <h4 className="font-bold text-slate-900">{editingMedia ? 'Report Attachments' : 'Final Closure: Photo Proof, Signature & Report'}</h4>
+                {!editingMedia && estimateItems.some((item) => item.name.trim()) && (
+                  <button type="button" onClick={() => void downloadServiceEstimatePdf(call, { estimateNo: wf.estimate?.estimateNo, problemObserved, items: estimateItems.filter((item) => item.name.trim()), notes: estimateNotes })} className="min-h-11 rounded-xl border border-slate-300 px-3 font-bold text-slate-800">Download Estimate PDF</button>
+                )}
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">1. Job Photo Proof *</label>
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 font-bold text-slate-800 hover:bg-slate-100">
                       {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                      {photoProofUrl ? 'Change Photo' : 'Take / Upload Photo'}
-                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void uploadPhoto(e.target.files?.[0])} />
+                      {photoProofUrl ? 'Change Photo' : 'Upload Photo'}
+                      <input type="file" accept="image/*" disabled={busy || uploading} className="hidden" onChange={(e) => { void uploadPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
                     </label>
                     {photoProofUrl && <img src={photoProofUrl} alt="Job proof" className="h-14 w-20 rounded-lg border border-slate-200 object-cover" />}
                   </div>
@@ -496,48 +651,131 @@ export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: C
                         const ctx = e.currentTarget.getContext('2d');
                         ctx?.lineTo((e.clientX - r.left) * 520 / r.width, (e.clientY - r.top) * 140 / r.height);
                         ctx?.stroke();
+                        if (ctx) signatureDrawnRef.current = true;
                       }}
                       onPointerUp={() => { drawingRef.current = false; }}
+                      onPointerCancel={() => { drawingRef.current = false; }}
                     />
                   )}
                 </div>
 
+                {!editingMedia && <>
                 <label className="block font-semibold text-slate-700">
-                  Closure Note
+                  Action Taken
                   <textarea rows={2} value={closureNote} onChange={(e) => setClosureNote(e.target.value)} placeholder="Work completed summary..." className={moduleField} />
                 </label>
 
-                <div className="flex flex-wrap justify-between gap-2 pt-1">
-                  <button type="button" onClick={() => void shareReportToClient()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 font-bold text-slate-800 hover:bg-slate-50">
-                    <Share2 className="h-4 w-4" /> Download & Share Report
+                <details className="rounded-xl border border-slate-200 bg-slate-50">
+                  <summary className="flex min-h-11 cursor-pointer items-center px-3 font-bold text-slate-800">Report Details &amp; Charges</summary>
+                  <div className="space-y-3 px-3 pb-3">
+                    <label className="block font-semibold text-slate-700">Defective Components<textarea rows={2} maxLength={500} value={defectiveComponents} onChange={e => setDefectiveComponents(e.target.value)} className={moduleField} /></label>
+                    <label className="block font-semibold text-slate-700">Replaced Components<textarea rows={2} maxLength={500} value={replacedComponents} onChange={e => setReplacedComponents(e.target.value)} className={moduleField} /></label>
+                    <label className="block font-semibold text-slate-700">Engineer Remarks<textarea rows={2} maxLength={500} value={engineerRemarks} onChange={e => setEngineerRemarks(e.target.value)} className={moduleField} /></label>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {reportChargeFields.map(({ key, label }) => (
+                        <label key={key} className="min-w-0 font-semibold text-slate-700">{label} (Rs.)
+                          <input type="number" inputMode="decimal" min={0} max={999999999} step="0.01" value={reportCharges[key]} onChange={e => setReportCharges(current => ({ ...current, [key]: e.target.value }))} className={moduleField} />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+
+                <div className="grid gap-2 sm:flex sm:flex-wrap sm:justify-between pt-1">
+                  <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+                    <Download className="h-4 w-4" /> Download Draft PDF
                   </button>
-                  <button type="button" disabled={busy || uploading} onClick={() => void closeWithProofAndSignature()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-600 px-4 font-bold text-white shadow hover:bg-teal-700 disabled:opacity-50">
+                  <button type="button" disabled={busy || uploading} onClick={() => void closeWithProofAndSignature()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-teal-600 px-4 font-bold text-white shadow hover:bg-teal-700 disabled:opacity-50">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                     Close Call
                   </button>
                 </div>
+                </>}
+                {editingMedia && (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busy || uploading} onClick={() => {
+                      clearCanvas();
+                      setSignatureUrl(wf.signature?.signatureUrl || '');
+                      setPhotoProofUrl(wf.proof?.photoUrl || '');
+                      setSignedByName(wf.signature?.signedByName || call.contactPerson || call.customerName);
+                      setError('');
+                      setEditingMedia(false);
+                    }} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold disabled:opacity-50">Cancel</button>
+                    <button type="button" disabled={busy || uploading} onClick={() => void saveReportMedia()} className="min-h-11 rounded-xl bg-teal-700 px-4 font-bold text-white disabled:opacity-50">Save Attachments</button>
+                  </div>
+                )}
               </div>
             )}
           </>
         )}
 
-        {call.status === 'Resolved' && (
+        {call.status === 'Resolved' && !editingMedia && (
           <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
             <p className="font-bold text-emerald-900">Call Resolved ({wf.phone?.canClosePhone ? 'Closed Over Phone' : 'Closed Onsite'})</p>
+            <dl className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3">
+              {closedDetails.map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-slate-600">{label}</dt>
+                  <dd className="mt-0.5 break-words font-semibold text-slate-900">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {wf.observation?.problemObserved && <p className="whitespace-pre-wrap break-words text-slate-700"><b>Observation:</b> {wf.observation.problemObserved}</p>}
             <p className="text-slate-700">{wf.report?.closureNote || wf.phone?.resolutionNote || call.notes || 'Completed'}</p>
+            {!wf.phone?.canClosePhone && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="min-w-0 rounded-lg bg-white p-2">
+                  <p className="mb-1 font-semibold">Machine photo</p>
+                  {photoProofUrl ? <img src={photoProofUrl} alt="Machine photo" className="h-20 w-full object-contain" /> : <p className="text-slate-600">Not attached</p>}
+                </div>
+                <div className="min-w-0 rounded-lg bg-white p-2">
+                  <p className="mb-1 font-semibold">Customer signature</p>
+                  {signatureUrl ? <img src={signatureUrl} alt="Customer signature" className="h-20 w-full object-contain" /> : <p className="text-slate-600">Not attached</p>}
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 pt-1">
+              {call.servicePdf && (
+                <a href={resolveServerFileUrl(call.servicePdf.includes('/') ? call.servicePdf : `servicePdf/${call.servicePdf}`)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 font-bold text-slate-800">
+                  <Download aria-hidden="true" className="h-4 w-4" /> Saved Report PDF
+                </a>
+              )}
               {wf.estimate?.items?.length ? (
                 <button type="button" onClick={() => void downloadServiceEstimatePdf(call, { estimateNo: wf.estimate?.estimateNo, problemObserved: wf.observation?.problemObserved, items: wf.estimate?.items || [], notes: wf.estimate?.details })} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-800">
                   <Download className="h-3.5 w-3.5" /> Estimate PDF
                 </button>
               ) : null}
-              <button type="button" onClick={() => void shareReportToClient()} className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 font-bold text-white">
+              {canUpdate && wf.report?.closedAt && !wf.phone?.canClosePhone && (
+                <button type="button" disabled={busy} onClick={() => { setError(''); setEditingMedia(true); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 font-bold text-slate-800 disabled:opacity-50">
+                  Add / replace report attachments
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => void shareReportToClient()} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-slate-900 px-3 font-bold text-white disabled:opacity-50">
                 <Share2 className="h-3.5 w-3.5" /> Share / Download Report
               </button>
             </div>
           </div>
         )}
+        {call.equipmentDetails && (
+          <details className="group rounded-xl border border-slate-200 bg-white">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+              Registered equipment
+              <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="px-2 pb-2"><CallEquipmentDetails equipment={call.equipmentDetails} /></div>
+          </details>
+        )}
       </div>
+  );
+  return inline ? (
+    <section aria-label={title} aria-busy={busy || uploading} className="space-y-3">
+      <h3 ref={inlineHeading} tabIndex={-1} className="scroll-mt-24 text-sm font-bold text-slate-900">{title}</h3>
+      {content}
+      {footer}
+    </section>
+  ) : (
+    <ModuleDialog title={canUpdate && call.status !== 'Resolved' ? 'Update Service Call' : title} busy={busy || uploading} onClose={onClose} footer={footer}>
+      {content}
     </ModuleDialog>
   );
 }

@@ -14,6 +14,7 @@ export interface QuotationPdfData {
   validity?: { days?: number; expiryDate?: string | Date };
   termsAndConditions?: string | { term?: string }[];
   signature?: QuotationSignature | null;
+  service?: { ticketId?: string; equipment?: string; serialNumber?: string; problemObserved?: string };
 }
 
 // The authorised partner brands already displayed on the company website.
@@ -80,6 +81,7 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
   const INK: [number, number, number] = [40, 52, 68];
   const MUTED: [number, number, number] = [103, 115, 131];
   const RULE: [number, number, number] = [222, 228, 235];
+  const documentTitle = data.service ? 'Service Estimate' : 'Quotation';
   let y = 0;
   const font = (size: number, bold = false, color = INK) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color);
@@ -110,9 +112,9 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
       font(8.5); doc.text(gstin, gstinX, companyTop + 23);
     }
     const titleY = continued ? 21 : 31;
-    font(20, true, NAVY); doc.text('Quotation', right, titleY, { align: 'right' });
+    font(20, true, NAVY); doc.text(documentTitle, right, titleY, { align: 'right' });
     font(7.5, false, MUTED);
-    doc.text(continued ? `${data.quotationNo || 'Quotation'} | Continued` : 'All amounts in INR', right, titleY + 6, { align: 'right' });
+    doc.text(continued ? `${data.quotationNo || documentTitle} | Continued` : 'All amounts in INR', right, titleY + 6, { align: 'right' });
     const ruleY = continued ? 32 : companyTop + 28;
     rule(ruleY);
     doc.setLineWidth(0.6); doc.setDrawColor(...NAVY); doc.line(M, ruleY, M + 18, ruleY);
@@ -130,9 +132,11 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
 
   // Separate document references from the recipient with a compact metadata band.
   const metadata = [
-    { label: 'QUOTATION NO.', value: data.quotationNo || '-' },
+    { label: data.service ? 'ESTIMATE NO.' : 'QUOTATION NO.', value: data.quotationNo || '-' },
     { label: 'ISSUED ON', value: dateStr(data.quotationDate) },
-    { label: 'VALID UNTIL', value: dateStr(data.validity?.expiryDate) },
+    data.service
+      ? { label: 'SERVICE TICKET', value: data.service.ticketId || '-' }
+      : { label: 'VALID UNTIL', value: dateStr(data.validity?.expiryDate) },
   ];
   const metadataWidth = width / metadata.length;
   font(9, true, NAVY);
@@ -148,7 +152,7 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
 
   y = metadataTop + metadataHeight + 10;
   const salesX = M + width * 0.63;
-  font(7.5, true, MUTED); doc.text('PREPARED FOR', M, y); doc.text('SALES REPRESENTATIVE', salesX, y);
+  font(7.5, true, MUTED); doc.text('PREPARED FOR', M, y); doc.text(data.service ? 'SERVICE ENGINEER' : 'SALES REPRESENTATIVE', salesX, y);
   y += 6;
   font(10.5, true, NAVY);
   const customerLines: string[] = doc.splitTextToSize(data.customer?.customerName || '-', salesX - M - 10);
@@ -165,13 +169,33 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
     for (const line of cityLines) { ensureSpace(4.3); font(9, false, MUTED); doc.text(line, M, y); y += 4.3; }
   }
 
+  if (data.service) {
+    const details = [
+      ['Equipment', data.service.equipment],
+      ['Serial number', data.service.serialNumber],
+      ['Problem observed', data.service.problemObserved],
+    ];
+    y += 2;
+    for (const [label, value] of details) {
+      if (!value) continue;
+      font(9);
+      const lines: string[] = doc.splitTextToSize(`${label}: ${value}`, width);
+      for (const line of lines) {
+        ensureSpace(4.5);
+        font(9, false, INK);
+        doc.text(line, M, y);
+        y += 4.5;
+      }
+    }
+  }
+
   y += 8; ensureSpace(14);
   const idxX = M + 2, productX = M + 10, hsnX = M + 92;
   const qtyR = right - 60, rateR = right - 30, amtR = right - 2;
   const tableHeader = () => {
     doc.setFillColor(...NAVY); doc.rect(M, y - 5.5, width, 8, 'F');
     font(7.5, true, [255, 255, 255]);
-    doc.text('#', idxX, y); doc.text('PRODUCT / DESCRIPTION', productX, y); doc.text('HSN / SAC', hsnX, y);
+    doc.text('#', idxX, y); doc.text(data.service ? 'PART / SERVICE' : 'PRODUCT / DESCRIPTION', productX, y); doc.text('HSN / SAC', hsnX, y);
     doc.text('QTY', qtyR, y, { align: 'right' }); doc.text('RATE (INR)', rateR, y, { align: 'right' });
     doc.text('AMOUNT (INR)', amtR, y, { align: 'right' }); y += 8;
   };
@@ -236,7 +260,8 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
     : data.termsAndConditions || '';
   if (terms) {
     const termsHeading = (continued = false) => {
-      font(7.5, true, MUTED); doc.text(continued ? 'TERMS & CONDITIONS - CONTINUED' : 'TERMS & CONDITIONS', M, y);
+      const heading = data.service ? 'ESTIMATE REMARKS / TERMS' : 'TERMS & CONDITIONS';
+      font(7.5, true, MUTED); doc.text(heading + (continued ? ' - CONTINUED' : ''), M, y);
       rule(y + 2.5); y += 8;
     };
     y += 3; ensureSpace(14); termsHeading();
@@ -279,7 +304,7 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
     });
     rule(H - 12);
     font(6.5, true, MUTED); doc.text('Criti Care Medical Equipments', M, H - 8);
-    font(6.2, false, [139, 149, 162]); doc.text('System-generated quotation', W / 2, H - 8, { align: 'center' });
+    font(6.2, false, [139, 149, 162]); doc.text(data.service ? 'System-generated service estimate' : 'System-generated quotation', W / 2, H - 8, { align: 'center' });
     doc.text(`Page ${page} of ${pages}`, right, H - 8, { align: 'right' });
   }
   return doc.output('blob');

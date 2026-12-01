@@ -74,7 +74,7 @@ export function callEquipmentPipeline({ serialNumber = '', customerId, equipment
       { $match: { $expr: { $or: [
         { $and: [{ $ne: ['$$id', ''] }, { $eq: [string('$_id'), '$$id'] }] },
         { $and: [{ $eq: ['$$id', ''] }, { $ne: ['$$hospital', ''] }, { $eq: [{ $toLower: string(first('$hospitalName', '$name', '$fullName', '')) }, '$$hospital'] }] },
-      ] } } }, { $limit: 2 }, { $project: { hospitalName: 1, name: 1, fullName: 1, contactPerson: 1, mobile: 1, phone: 1 } },
+      ] } } }, { $limit: 2 }, { $project: { hospitalName: 1, name: 1, fullName: 1, contactPerson: 1, mobile: 1, phone: 1, address: 1, email: 1 } },
     ], as: '_customers' } },
     { $set: { _customer: { $cond: [{ $eq: [{ $size: '$_customers' }, 1] }, { $arrayElemAt: ['$_customers', 0] }, {}] } } },
     { $lookup: { from: orders, localField: 'salesOrderId', foreignField: '_id', pipeline: [{ $project: { 'shippingAddress.phone': 1, 'shippingAddress.name': 1 } }, { $limit: 1 }], as: '_orders' } },
@@ -82,6 +82,8 @@ export function callEquipmentPipeline({ serialNumber = '', customerId, equipment
       customerId: string(first('$_customer._id', '$customerId', '')),
       customerName: string(first('$_customer.hospitalName', '$_customer.name', '$_customer.fullName', '$hospitalName', { $arrayElemAt: ['$_orders.shippingAddress.name', 0] }, '')),
       contactPerson: string(first('$contactPerson', '$_customer.contactPerson', '$_customer.fullName', '')),
+      customerAddress: string('$_customer.address'),
+      customerEmail: string('$_customer.email'),
       phone: string(first('$amcContactNumber', '$phone', '$mobile', '$_customer.mobile', '$_customer.phone', { $arrayElemAt: ['$_orders.shippingAddress.phone', 0] }, '')),
       equipmentName: 1, brand: 1, serialNumber: 1, contractType: 1, startDate: 1, endDate: 1, _exact: 1,
     } },
@@ -128,6 +130,8 @@ export async function resolveCallEquipment(db, body, data, existing = null, toda
     return {
       ...data, customerId: selected.customerId ? new ObjectId(selected.customerId) : null,
       equipmentId: new ObjectId(selected._id), customerName: selected.customerName || data.customerName,
+      customerAddress: selected.customerAddress || '',
+      customerEmail: selected.customerEmail || '',
       equipmentName: selected.equipmentName || data.equipmentName, serialNumber: selected.serialNumber,
       contactPerson: Object.hasOwn(body, 'contactPerson') ? data.contactPerson : selected.contactPerson,
       phone: Object.hasOwn(body, 'phone') ? data.phone : selected.phone,
@@ -136,12 +140,14 @@ export async function resolveCallEquipment(db, body, data, existing = null, toda
   }
   let customer = null;
   if (requestedCustomer) {
-    customer = await db.collection(customers).findOne({ _id: requestedCustomer }, { projection: { hospitalName: 1, fullName: 1, name: 1, contactPerson: 1, mobile: 1, phone: 1 } });
+    customer = await db.collection(customers).findOne({ _id: requestedCustomer }, { projection: { hospitalName: 1, fullName: 1, name: 1, contactPerson: 1, mobile: 1, phone: 1, address: 1, email: 1 } });
     if (!customer) fail('Customer was not found. Select the customer again.');
   }
   return {
     ...data, customerId: requestedCustomer, equipmentId: null, equipmentDetails: null,
     customerName: customer?.hospitalName || customer?.name || customer?.fullName || data.customerName,
+    customerAddress: String(customer?.address || ''),
+    customerEmail: String(customer?.email || ''),
     contactPerson: Object.hasOwn(body, 'contactPerson') ? data.contactPerson : customer?.contactPerson || customer?.fullName || '',
     phone: Object.hasOwn(body, 'phone') ? data.phone : String(customer?.mobile || customer?.phone || ''),
   };

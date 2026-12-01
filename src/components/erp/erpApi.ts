@@ -613,10 +613,11 @@ export const erpApi = {
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
   decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
-  acceptServiceAssignment: (id: string, decision: 'accepted' | 'declined') => patchJson<{ ok: boolean }>(`/service-calls/${id}/accept-assignment`, { decision }),
+  acceptServiceAssignment: (id: string, decision: 'accepted' | 'declined') => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/accept-assignment`, { decision }),
   storeServiceMaterialRequests: () => getJson<{ ok: boolean; rows: ServiceMaterialRequest[] }>('/store-management/service-material-requests'),
   issueServiceMaterialRequest: (id: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, {}),
   updateServiceCallStage: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/stage`, data),
+  updateServiceReportMedia: (id: string, data: { photoProofUrl?: string; signatureUrl?: string; signedByName?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/report-media`, data),
   pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
   pmsEngineers: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/pms/engineers?${new URLSearchParams({ q })}`),
   savePmsTask: (data: PmsTask) => data._id ? patchJson<{ ok: boolean }>(`/pms/${data._id}`, data) : postJson<{ ok: boolean; id: string }>('/pms', data),
@@ -1257,7 +1258,7 @@ export interface OrthoImplantCase {
   updatedAt?: string;
 }
 
-export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; pendingAssigneeId?: string | null; pendingAssigneeName?: string; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string; workflowStage?: ServiceWorkflowStage; workflow?: ServiceWorkflow; workflowTimeline?: ServiceTimelineEntry[] }
+export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; ticketRaisedAt?: string | null; customerAddress?: string; customerEmail?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; pendingAssigneeId?: string | null; pendingAssigneeName?: string; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string; workflowStage?: ServiceWorkflowStage; workflow?: ServiceWorkflow; workflowTimeline?: ServiceTimelineEntry[] }
 
 export type ServiceWorkflowStage =
   | 'registered' | 'assigned' | 'accepted' | 'closed_remote' | 'onsite_planned'
@@ -1312,7 +1313,11 @@ export interface ServiceWorkflow {
   };
   proof?: { photoUrl?: string; capturedAt?: string };
   signature?: { signatureUrl?: string; signedByName?: string; signedAt?: string };
-  report?: { reportUrl?: string; closureNote?: string; closedBy?: string; closedAt?: string };
+  report?: {
+    reportUrl?: string; closureNote?: string; closedBy?: string; closedAt?: string;
+    defectiveComponents?: string; replacedComponents?: string; engineerRemarks?: string;
+    charges?: number; labourCharges?: number; otherCharges?: number;
+  };
 }
 
 export interface ServiceTimelineEntry { stage: string; action: string; by: string; at: string; note?: string }
