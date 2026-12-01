@@ -11,8 +11,9 @@ import { downloadServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLin
 
 type Mode = 'choose' | 'phone' | 'onsite' | 'close_onsite' | 'material';
 
-export function CallProgressDialog({ call, onClose, onSaved }: { call: CallRecord; onClose: () => void; onSaved: () => void }) {
+export function CallProgressDialog({ call, userId, onClose, onSaved }: { call: CallRecord; userId?: string; onClose: () => void; onSaved: () => void }) {
   const canUpdate = !!call.canUpdate;
+  const isPendingAcceptance = call.assignmentStatus === 'pending_acceptance' && (!userId || String(call.pendingAssigneeId || '') === String(userId));
   const wf = call.workflow || {};
   const hasOnsiteOrEst = Boolean(wf.onsite?.visitDate || wf.observation?.problemObserved || wf.estimate?.preparedAt);
   const materialStatus = wf.materialRequest?.status;
@@ -238,6 +239,47 @@ export function CallProgressDialog({ call, onClose, onSaved }: { call: CallRecor
         </section>
 
         {call.equipmentDetails && <CallEquipmentDetails equipment={call.equipmentDetails} />}
+
+        {/* Pending Acceptance Banner */}
+        {isPendingAcceptance && !canUpdate && (
+          <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+            <div>
+              <p className="text-xs font-bold text-amber-950">Assignment Pending Your Acceptance</p>
+              <p className="mt-1 text-xs text-amber-900">Admin has assigned this service call to you. Accept to start working on it or decline if unavailable.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!call._id || busy) return;
+                  setBusy(true); setError('');
+                  try { await erpApi.acceptServiceAssignment(call._id, 'accepted'); onSaved(); }
+                  catch (e) { setError(e instanceof Error ? e.message : 'Could not accept assignment.'); }
+                  finally { setBusy(false); }
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                Accept Call
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!call._id || busy) return;
+                  setBusy(true); setError('');
+                  try { await erpApi.acceptServiceAssignment(call._id, 'declined'); onSaved(); }
+                  catch (e) { setError(e instanceof Error ? e.message : 'Could not decline assignment.'); }
+                  finally { setBusy(false); }
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+              >
+                Decline
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Store Material Status Banner */}
         {materialStatus && (
