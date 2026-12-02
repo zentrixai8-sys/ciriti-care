@@ -7,8 +7,13 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { CustomSelect } from './CustomSelect';
 import { cloudinaryConfigured, uploadToCloudinary } from '../../utils/cloudinary';
 import { movementLabels, StockBadge, StockItemName, StockLedgerEntry, storeButton, storeDate, storeError, storePrimary, storeToday } from './storeUi';
+import { downloadStoreChallan } from './storeChallanPdf';
 
-export interface StoreMovePreset { type: StockMovementType; quantity?: number; engineerId?: string; recipient?: string; purchaseOrderId?: string; reference?: string }
+export interface StoreMovePreset {
+  type: StockMovementType; quantity?: number; engineerId?: string; recipient?: string; purchaseOrderId?: string; reference?: string;
+  workshopIndent?: { callId: string; requestedAt: string; customerName: string; address?: string; phone?: string };
+  serviceRequest?: { callId: string; key: string; customerName: string };
+}
 const blankItem = (): StoreItem => ({ requestId: crypto.randomUUID(), name: '', sku: '', brand: '', category: 'Spare Part', unit: 'Nos', location: 'Main Store', minStock: 2, targetStock: 10, quantity: 0, purchasePrice: 0, supplierName: '', supplierPhone: '', tracking: 'quantity', imageUrl: '', productId: '', stockRevision: 0 });
 
 // Cloudinary free plan has limited storage and bandwidth, so store photos are resized to 1280px and re-encoded as JPEG.
@@ -86,10 +91,21 @@ export function StoreItemDialog({ initial, lookups, onClose, onSaved }: { initia
   </ModuleDialog>;
 }
 
-export function StoreMovementDialog({ itemId, preset, lookups, canAdjust, onClose, onSaved }: { itemId: string; preset: StoreMovePreset; lookups: StoreLookups; canAdjust: boolean; onClose: () => void; onSaved: () => void }) {
+export function StoreMovementDialog({ itemId, preset, lookups, canAdjust, onClose, onSaved }: { itemId: string; preset: StoreMovePreset; lookups: StoreLookups; canAdjust: boolean; onClose: () => void; onSaved: (message?: string) => void }) {
   const id = useId();
   const [item, setItem] = useState<StoreItem | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [retry, setRetry] = useState(0);
-  const [form, setForm] = useState<StockMovement>(() => ({ requestId: crypto.randomUUID(), type: preset.type, quantity: preset.quantity ?? 1, reference: preset.reference || '', recipient: preset.recipient || '', engineerId: preset.engineerId || '', purchaseOrderId: preset.purchaseOrderId || '', notes: '', location: '', toLocation: '', source: preset.type === 'supplier_return' ? 'damaged' : 'store', serialNumbers: [], referenceKind: ['reserve', 'release'].includes(preset.type) ? 'order' : 'manual', referenceId: '', expectedDate: '', expiryDate: '', batchNumber: '', attachmentUrl: '', expectedRevision: 0 }));
+  const indent = preset.workshopIndent;
+  const serviceRequest = preset.serviceRequest;
+  const linkedRequest = indent || serviceRequest;
+  const [form, setForm] = useState<StockMovement>(() => ({
+    requestId: crypto.randomUUID(), type: preset.type, quantity: preset.quantity ?? 1, reference: preset.reference || '',
+    recipient: preset.recipient || '', engineerId: preset.engineerId || '', purchaseOrderId: preset.purchaseOrderId || '',
+    notes: '', location: '', toLocation: '', source: preset.type === 'supplier_return' ? 'damaged' : 'store',
+    serialNumbers: [], referenceKind: indent ? 'workshop' : serviceRequest ? 'service' : ['reserve', 'release'].includes(preset.type) ? 'order' : 'manual',
+    referenceId: linkedRequest?.callId || '', workshopIndentAt: indent?.requestedAt, serviceRequestKey: serviceRequest?.key,
+    challan: linkedRequest ? { customerName: linkedRequest.customerName, address: indent?.address, customerPhone: indent?.phone, receiverName: preset.recipient } : undefined,
+    expectedDate: '', expiryDate: '', batchNumber: '', attachmentUrl: '', expectedRevision: 0,
+  }));
   const [referenceSearch, setReferenceSearch] = useState(''), [references, setReferences] = useState<StoreReference[]>([]), [referenceError, setReferenceError] = useState('');
   const [serialText, setSerialText] = useState('');
   const disabled = busy || uploading;
@@ -102,14 +118,27 @@ export function StoreMovementDialog({ itemId, preset, lookups, canAdjust, onClos
   }, [itemId, retry]);
   useEffect(() => {
     let active = true; setReferences([]); setReferenceError('');
-    if (!form.referenceKind || form.referenceKind === 'manual' || ['purchase_order', 'purchase_cancel'].includes(form.type)) return;
+    if (linkedRequest || !form.referenceKind || form.referenceKind === 'manual' || ['purchase_order', 'purchase_cancel'].includes(form.type)) return;
     const timer = setTimeout(() => { erpApi.storeReferences(form.referenceKind!, referenceSearch).then(result => { if (active) setReferences(result.rows); }).catch(error => { if (active) setReferenceError(storeError(error)); }); }, referenceSearch ? 250 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [form.referenceKind, form.type, referenceSearch]);
+  }, [linkedRequest, form.referenceKind, form.type, referenceSearch]);
   const changeType = (type: string) => { setSerialText(''); setForm(previous => ({ ...previous, type: type as StockMovementType, referenceKind: ['reserve', 'release'].includes(type) ? 'order' : 'manual', referenceId: '', source: type === 'supplier_return' ? 'damaged' : 'store', purchaseOrderId: '', serialNumbers: [], batchNumber: '', expiryDate: '', expectedRevision: item?.stockRevision || 0 })); };
+  const generatesChallan = form.type === 'outward' || form.type === 'issue';
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (disabled || !item) return; setBusy(true); setError('');
-    try { await erpApi.stockMovement(itemId, form); onSaved(); } catch (error) { setError(storeError(error)); } finally { setBusy(false); }
+    try {
+      const result = await erpApi.stockMovement(itemId, { ...form, challan: generatesChallan ? form.challan || {} : undefined });
+      if (!generatesChallan) {
+        onSaved();
+        return;
+      }
+      try {
+        await downloadStoreChallan(result.movement);
+        onSaved('Stock saved and delivery challan generated. You can download it again from History.');
+      } catch {
+        onSaved('Stock saved. Open History to download the delivery challan.');
+      }
+    } catch (error) { setError(storeError(error)); } finally { setBusy(false); }
   };
   const type = form.type, isPurchase = type === 'purchase_order' || type === 'purchase_cancel';
   const usesEngineer = ['issue', 'return', 'consume'].includes(type) || (type === 'damage' && form.source === 'engineer');
@@ -125,7 +154,7 @@ export function StoreMovementDialog({ itemId, preset, lookups, canAdjust, onClos
     {loading ? <LoadingSkeleton layout="details" rows={3} label="Loading stock balance" /> : !item ? <p role="alert" className="text-sm text-red-800">{error}<button type="button" onClick={() => setRetry(value => value + 1)} className="ml-2 underline">Retry</button></p> : <form id={id} onSubmit={save} className="space-y-4">
       <div className="rounded-xl border border-slate-300 bg-slate-50 p-3"><StockItemName item={item} /><div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-700"><span>Store: {item.quantity} {item.unit}</span><span>Available: {item.availableQuantity} {item.unit}</span><span>Reserved: {item.reservedQuantity || 0}</span><span>With engineers: {item.engineerQuantity || 0}</span></div></div>
       <fieldset disabled={disabled} className="space-y-4">
-        <div><p className="mb-1 text-xs font-semibold text-slate-800">Entry type</p><CustomSelect ariaLabel="Stock movement type" value={type} onChange={changeType} options={Object.entries(movementLabels).filter(([value]) => !['item_created', 'item_updated'].includes(value) && (canAdjust || value !== 'adjust') && (pendingOrders.length > 0 || value !== 'purchase_cancel')).map(([value, label]) => ({ value, label }))} /></div>
+        <div><p className="mb-1 text-xs font-semibold text-slate-800">Entry type</p><CustomSelect ariaLabel="Stock movement type" disabled={Boolean(linkedRequest)} value={type} onChange={changeType} options={Object.entries(movementLabels).filter(([value]) => !['item_created', 'item_updated'].includes(value) && (canAdjust || value !== 'adjust') && (pendingOrders.length > 0 || value !== 'purchase_cancel')).map(([value, label]) => ({ value, label }))} /></div>
         {type === 'damage' && <div><p className="mb-1 text-xs font-semibold text-slate-800">Damaged stock is currently with</p><CustomSelect ariaLabel="Damage source" value={form.source || 'store'} onChange={value => set('source', value)} options={[{ value: 'store', label: 'Store' }, { value: 'engineer', label: 'Engineer' }]} /></div>}
         {type === 'supplier_return' && <div><p className="mb-1 text-xs font-semibold text-slate-800">Return from</p><CustomSelect ariaLabel="Supplier return source" value={form.source || 'damaged'} onChange={value => set('source', value)} options={[{ value: 'damaged', label: 'Damaged / quarantine stock' }, { value: 'store', label: 'Store stock (including expired)' }]} /></div>}
         {usesEngineer && <><div><p className="mb-1 text-xs font-semibold text-slate-800">Engineer *</p><CustomSelect ariaLabel="Stock engineer" value={form.engineerId || (type !== 'issue' && form.recipient ? 'manual:' + form.recipient : '')} onChange={value => { const employee = lookups.employees.find(employee => employee._id === value), holder = holders.find(holder => holder.engineerId === value || 'manual:' + holder.name === value); setForm(previous => ({ ...previous, engineerId: value.startsWith('manual:') ? '' : value, recipient: employee?.name || holder?.name || '', serialNumbers: [] })); }} options={engineerOptions} /></div>{type === 'issue' && !form.engineerId && <label className="block text-xs font-semibold text-slate-800">Engineer / recipient name *<input required maxLength={250} value={form.recipient} onChange={event => set('recipient', event.target.value)} className={moduleField} /></label>}</>}
@@ -135,9 +164,27 @@ export function StoreMovementDialog({ itemId, preset, lookups, canAdjust, onClos
         {type === 'transfer' && <label className="block text-xs font-semibold text-slate-800">Destination store / rack *<input required maxLength={250} list={id + '-locations'} value={form.toLocation} onChange={event => set('toLocation', event.target.value)} className={moduleField} /></label>}
         {item.tracking === 'serial' && !isPurchase && <label className="block text-xs font-semibold text-slate-800">{type === 'adjust' ? 'All serial numbers physically present at this location *' : 'Serial numbers · one per unit *'}<textarea required={form.quantity > 0} rows={3} maxLength={160000} value={serialText} onChange={event => { setSerialText(event.target.value); set('serialNumbers', event.target.value.split(/[\n,]+/).map(value => value.trim()).filter(Boolean)); }} className={moduleField} placeholder="One serial number per line" /><span className="mt-1 block text-[11px] text-slate-600">{form.serialNumbers?.length || 0} serials selected for {form.quantity} units.</span>{type !== 'inward' && type !== 'adjust' && serialCandidates.length > 0 && <button type="button" className={storeButton + ' mt-2'} onClick={() => { const values = serialCandidates.slice(0, form.quantity); set('serialNumbers', values); setSerialText(values.join('\n')); }}>Fill from available serials</button>}</label>}
         {item.tracking === 'batch' && !isPurchase && (type === 'inward' || type === 'adjust' ? <div className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-800">Batch number *<input required maxLength={250} value={form.batchNumber} onChange={event => set('batchNumber', event.target.value)} className={moduleField} /></label><label className="text-xs font-semibold text-slate-800">Expiry date *<input required type="date" min={type === 'inward' ? storeToday() : undefined} max="9998-12-31" value={form.expiryDate} onChange={event => set('expiryDate', event.target.value)} className={moduleField} /></label></div> : <div><p className="mb-1 text-xs font-semibold text-slate-800">Batch selection</p><CustomSelect ariaLabel="Batch selection" value={form.batchNumber ? JSON.stringify([form.batchNumber, form.expiryDate]) : ''} onChange={value => { const [batchNumber, expiryDate] = value ? JSON.parse(value) : ['', '']; setForm(previous => ({ ...previous, batchNumber, expiryDate })); }} options={[{ value: '', label: 'Automatic · earliest valid expiry first' }, ...Array.from(new Map(Object.values(usesEngineer && type !== 'issue' ? matchingHolder?.buckets || {} : form.source === 'damaged' ? item.damaged || {} : item.buckets || {}).filter(bucket => bucket.quantity > 0).map(bucket => [JSON.stringify([bucket.batchNumber, bucket.expiryDate]), { value: JSON.stringify([bucket.batchNumber, bucket.expiryDate]), label: `${bucket.batchNumber} · Exp ${storeDate(bucket.expiryDate)}` }])).values())]} /></div>)}
-        {!usesEngineer && type !== 'purchase_cancel' && <label className="block text-xs font-semibold text-slate-800">{type === 'purchase_order' ? 'Supplier name *' : type === 'inward' ? 'Received from / supplier' : 'Customer / supplier / recipient'}<input required={type === 'purchase_order'} maxLength={250} value={form.recipient} onChange={event => set('recipient', event.target.value)} className={moduleField} /></label>}
+        {!usesEngineer && type !== 'purchase_cancel' && <label className="block text-xs font-semibold text-slate-800">{type === 'purchase_order' ? 'Supplier name *' : type === 'inward' ? 'Received from / supplier' : type === 'outward' ? 'Dispatch recipient *' : 'Customer / supplier / recipient'}<input required={type === 'purchase_order' || type === 'outward'} maxLength={250} value={form.recipient} onChange={event => set('recipient', event.target.value)} className={moduleField} /></label>}
         {type === 'purchase_order' && <label className="block text-xs font-semibold text-slate-800">Expected receipt date<input type="date" min={storeToday()} max="9998-12-31" value={form.expectedDate} onChange={event => set('expectedDate', event.target.value)} className={moduleField} /><span className="mt-1 block text-[11px] text-slate-600">Record an order placed with the supplier. Incoming stock is added only after a receipt entry.</span></label>}
-        {!isPurchase && <><div><p className="mb-1 text-xs font-semibold text-slate-800">Link to</p><CustomSelect ariaLabel="Stock reference type" disabled={['reserve', 'release'].includes(type)} value={form.referenceKind || 'manual'} onChange={value => { setForm(previous => ({ ...previous, referenceKind: value, referenceId: '' })); setReferenceSearch(''); }} options={[{ value: 'manual', label: 'Manual reference' }, { value: 'order', label: 'Sales Order' }, { value: 'service', label: 'Service Call' }, { value: 'workshop', label: 'Workshop Call' }]} /></div>{form.referenceKind !== 'manual' && <div className="space-y-2"><input aria-label="Search stock reference" value={referenceSearch} onChange={event => setReferenceSearch(event.target.value)} placeholder="Search order number or customer..." maxLength={200} className={moduleField + ' !mt-0'} /><CustomSelect ariaLabel="Linked stock reference" value={form.referenceId || ''} onChange={value => set('referenceId', value)} options={[{ value: '', label: 'Select linked order / call' }, ...references.map(reference => ({ value: reference._id, label: `${reference.label} · ${reference.status.replace(/_/g, ' ')}` }))]} />{referenceError && <p role="alert" className="text-xs text-red-800">{referenceError}</p>}</div>}</>}
+        {generatesChallan && <fieldset className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+          <legend className="px-1 text-xs font-bold text-slate-800">Delivery challan details</legend>
+          {([
+            ['customerName', 'Customer name', 250], ['customerPhone', 'Customer phone', 40],
+            ['receiverName', 'Receiver name', 250], ['receiverPhone', 'Receiver phone', 40],
+          ] as const).map(([key, label, maxLength]) => (
+            <label key={key} className="text-xs font-semibold text-slate-800">{label}
+              <input maxLength={maxLength} value={form.challan?.[key] || ''} onChange={event => set('challan', { ...form.challan, [key]: event.target.value })} className={moduleField} />
+            </label>
+          ))}
+          <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Delivery address
+            <textarea rows={2} maxLength={1000} value={form.challan?.address || ''} onChange={event => set('challan', { ...form.challan, address: event.target.value })} className={moduleField} />
+          </label>
+          <label className="text-xs font-semibold text-slate-800">Unit price (optional)
+            <input type="number" inputMode="decimal" min={0} max={1e9} step={0.01} value={form.challan?.unitPrice ?? ''} onChange={event => set('challan', { ...form.challan, unitPrice: event.target.value === '' ? undefined : Number(event.target.value) })} className={moduleField} />
+          </label>
+        </fieldset>}
+        {linkedRequest && <p className="rounded-lg bg-slate-100 p-3 text-xs font-semibold text-slate-800">Linked to {indent ? "workshop indent" : "service material request"} for {linkedRequest.customerName}</p>}
+        {!linkedRequest && !isPurchase && <><div><p className="mb-1 text-xs font-semibold text-slate-800">Link to</p><CustomSelect ariaLabel="Stock reference type" disabled={['reserve', 'release'].includes(type)} value={form.referenceKind || 'manual'} onChange={value => { setForm(previous => ({ ...previous, referenceKind: value, referenceId: '' })); setReferenceSearch(''); }} options={[{ value: 'manual', label: 'Manual reference' }, { value: 'order', label: 'Sales Order' }, { value: 'service', label: 'Service Call' }, { value: 'workshop', label: 'Workshop Call' }]} /></div>{form.referenceKind !== 'manual' && <div className="space-y-2"><input aria-label="Search stock reference" value={referenceSearch} onChange={event => setReferenceSearch(event.target.value)} placeholder="Search order number or customer..." maxLength={200} className={moduleField + ' !mt-0'} /><CustomSelect ariaLabel="Linked stock reference" value={form.referenceId || ''} onChange={value => set('referenceId', value)} options={[{ value: '', label: 'Select linked order / call' }, ...references.map(reference => ({ value: reference._id, label: `${reference.label} · ${reference.status.replace(/_/g, ' ')}` }))]} />{referenceError && <p role="alert" className="text-xs text-red-800">{referenceError}</p>}</div>}</>}
         <label className="block text-xs font-semibold text-slate-800">{type === 'purchase_order' ? 'Purchase order / order reference *' : type === 'inward' ? 'Invoice / receipt / reason *' : 'Reference / reason *'}<input required maxLength={250} value={form.reference} onChange={event => set('reference', event.target.value)} className={moduleField} /></label>
         <label className="block text-xs font-semibold text-slate-800">{type === 'adjust' ? 'Adjustment reason *' : 'Notes'}<textarea required={type === 'adjust'} maxLength={2000} rows={3} value={form.notes} onChange={event => set('notes', event.target.value)} className={moduleField} /></label>
       </fieldset>

@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowLeft, Camera, Check, CheckCircle2, ChevronDown, Download, Eraser, FileText, Loader2, MapPin, Package,
-  Phone, Plus, Receipt, Share2, Trash2, Upload,
+  Hospital, PenLine, Phone, Plus, Receipt, Share2, Trash2, Upload,
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type CallRecord } from './erpApi';
 import { ModuleDialog, moduleField } from './ModuleDialog';
+import { CallLookup } from './CallLookup';
+import { ServiceSignatureDialog } from './ServiceSignatureDialog';
 import { CallEquipmentDetails } from './CallEquipmentDetails';
 import { resolveServerFileUrl, uploadToCloudinary } from '../../utils/cloudinary';
 import { createServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLineItem } from './serviceEstimatePdf';
@@ -26,9 +28,12 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
   const isPendingAcceptance = call.assignmentStatus === 'pending_acceptance' && (!userId || String(call.pendingAssigneeId || '') === String(userId));
   const wf = call.workflow || {};
   const materialStatus = wf.materialRequest?.status;
-  const readyToClose = Boolean(wf.estimate?.preparedAt || materialStatus === 'Issued' || wf.proof || wf.signature);
+  const waitingForMaterial = materialStatus === 'Pending' || materialStatus === 'Requested';
+  const awaitingReceipt = materialStatus === 'Issued';
+  const materialInProgress = waitingForMaterial || awaitingReceipt;
+  const readyToClose = Boolean(wf.estimate?.preparedAt || materialStatus === 'Received' || wf.proof || wf.signature);
   const initialMode: Mode = call.status === 'Resolved' ? 'close_onsite'
-    : materialStatus === 'Pending' ? 'material'
+    : materialInProgress || (!materialStatus && wf.estimate?.materialRequired) ? 'material'
     : readyToClose ? 'close_onsite'
       : wf.observation?.problemObserved ? 'onsite'
         : wf.onsite?.visitDate ? 'visit_planned' : 'choose';
@@ -52,14 +57,15 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
   const [visitTime, setVisitTime] = useState(wf.onsite?.visitTime || call.taskTime || '10:00');
   const [plannedVisit, setPlannedVisit] = useState(wf.onsite);
   const [problemObserved, setProblemObserved] = useState(wf.observation?.problemObserved || '');
-  const [estimateItems, setEstimateItems] = useState<EstimateLineItem[]>(
-    wf.estimate?.items?.length ? wf.estimate.items : [{ name: '', qty: 1, rate: 0, gstPercent: 18 }]
+  const [estimateItems, setEstimateItems] = useState<(Omit<EstimateLineItem, 'rate'> & { rate: string })[]>(
+    wf.estimate?.items?.length ? wf.estimate.items.map(item => ({ ...item, rate: item.rate ? String(item.rate) : '' })) : [{ name: '', qty: 1, rate: '', gstPercent: 18 }]
   );
   const [estimateNotes, setEstimateNotes] = useState(wf.estimate?.details || '');
 
   // Material request state
-  const [materialItems, setMaterialItems] = useState<{ name: string; qty: number; note?: string }[]>(
-    wf.materialRequest?.items?.length ? wf.materialRequest.items : [{ name: '', qty: 1, note: '' }]
+  const [materialItems, setMaterialItems] = useState(() =>
+    (wf.materialRequest?.items?.length ? wf.materialRequest.items : [{ name: '', qty: 1, note: '' }])
+      .map(item => ({ ...item, rowId: crypto.randomUUID() }))
   );
   const [materialNote, setMaterialNote] = useState(wf.materialRequest?.note || '');
 
@@ -72,9 +78,9 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
   const [replacedComponents, setReplacedComponents] = useState(wf.report?.replacedComponents || '');
   const [engineerRemarks, setEngineerRemarks] = useState(wf.report?.engineerRemarks || '');
   const [reportCharges, setReportCharges] = useState(() => ({
-    charges: String(wf.report?.charges ?? call.charges ?? ''),
-    labourCharges: String(wf.report?.labourCharges ?? call.labourCharges ?? ''),
-    otherCharges: String(wf.report?.otherCharges ?? call.otherCharges ?? ''),
+    charges: String(wf.report?.charges ?? wf.estimate?.spareCharges ?? call.charges ?? ''),
+    labourCharges: String(wf.report?.labourCharges ?? wf.estimate?.labourCharges ?? call.labourCharges ?? ''),
+    otherCharges: String(wf.report?.otherCharges ?? wf.estimate?.otherCharges ?? call.otherCharges ?? ''),
   }));
   const reportDetails = {
     defectiveComponents, replacedComponents, engineerRemarks,
@@ -82,14 +88,22 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     labourCharges: reportCharges.labourCharges === '' ? undefined : Number(reportCharges.labourCharges),
     otherCharges: reportCharges.otherCharges === '' ? undefined : Number(reportCharges.otherCharges),
   };
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawingRef = useRef(false);
-  const signatureDrawnRef = useRef(false);
+  const [signaturePadOpen, setSignaturePadOpen] = useState(false);
 
-  const estimateTotal = estimateItems.reduce(
-    (sum, it) => sum + (it.name.trim() ? it.qty * it.rate * (1 + it.gstPercent / 100) : 0),
+  const namedEstimateItems = estimateItems.filter(item => item.name.trim()).map(item => ({
+    ...item,
+    rate: Math.max(0, Number(item.rate) || 0),
+  }));
+  const spareCharges = Math.round(namedEstimateItems.reduce(
+    (sum, it) => sum + it.qty * it.rate * (1 + it.gstPercent / 100),
     0
-  );
+  ) * 100) / 100;
+  const estimateCharges = {
+    labourCharges: Number(reportCharges.labourCharges),
+    otherCharges: Number(reportCharges.otherCharges),
+  };
+  const estimateTotal = spareCharges + Object.values(estimateCharges).reduce((total, amount) => total + Math.round(amount * 100) / 100, 0);
+  const invalidEstimateCharges = Object.values(estimateCharges).some(amount => !Number.isFinite(amount) || amount < 0 || amount > 999999999);
 
   const uploadPhoto = async (file?: File) => {
     if (!file) return;
@@ -104,19 +118,6 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     }
   };
 
-  const captureCanvasSignature = () => {
-    const el = canvasRef.current;
-    if (!el || !signatureDrawnRef.current) return '';
-    return el.toDataURL('image/png');
-  };
-
-  const clearCanvas = () => {
-    const el = canvasRef.current;
-    if (el) el.getContext('2d')?.clearRect(0, 0, el.width, el.height);
-    signatureDrawnRef.current = false;
-    setSignatureUrl('');
-  };
-
   const uploadSignature = async (signature: string) => {
     if (!signature.startsWith('data:image/')) return signature;
     const response = await fetch(signature);
@@ -127,7 +128,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
   const saveReportMedia = async () => {
     if (!call._id || busy || uploading) return;
     const photo = photoProofUrl !== wf.proof?.photoUrl ? photoProofUrl : '';
-    const signature = captureCanvasSignature();
+    const signature = signatureUrl !== (wf.signature?.signatureUrl || '') ? signatureUrl : '';
     if (!photo && !signature) {
       setError('Upload a new machine photo or draw the customer signature.');
       return;
@@ -141,7 +142,6 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
       });
       setPhotoProofUrl(row.workflow?.proof?.photoUrl || '');
       setSignatureUrl(row.workflow?.signature?.signatureUrl || '');
-      signatureDrawnRef.current = false;
       setEditingMedia(false);
       onSaved(row);
     } catch (err) {
@@ -195,17 +195,22 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
       setError('Describe the problem identified onsite.');
       return;
     }
+    if (invalidEstimateCharges) {
+      setError('Enter valid non-negative estimate charges.');
+      return;
+    }
     setBusy(true); setError('');
     try {
-      const cleanEst = estimateItems.filter((it) => it.name.trim());
       await erpApi.updateServiceCallStage(call._id, {
         stage: 'estimate',
         problemObserved,
-        estimateRequired: cleanEst.length > 0,
-        estimateItems: cleanEst,
-        estimateAmount: estimateTotal,
+        estimateRequired: namedEstimateItems.length > 0 || estimateTotal > 0,
+        estimateItems: namedEstimateItems,
+        estimateCharges,
         estimateDetails: estimateNotes,
+        materialRequired: next === 'material',
       });
+      setReportCharges(current => ({ ...current, charges: String(spareCharges) }));
       setMode(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save onsite visit & estimate.');
@@ -214,9 +219,23 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     }
   };
 
+  const confirmMaterialReceipt = async () => {
+    if (!call._id || busy) return;
+    setBusy(true); setError('');
+    try {
+      const { row } = await erpApi.updateServiceCallStage(call._id, { stage: 'material_received' });
+      setMode('close_onsite');
+      onSaved(row);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not confirm material receipt.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submitMaterialRequest = async () => {
     if (!call._id || busy) return;
-    const cleanMats = materialItems.filter((it) => it.name.trim());
+    const cleanMats = materialItems.filter(item => item.name.trim()).map(({ name, qty, note }) => ({ name, qty, note }));
     if (!cleanMats.length) {
       setError('Add at least one required material / spare part.');
       return;
@@ -246,7 +265,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
       setError('Enter valid non-negative report charges.');
       return;
     }
-    const sig = signatureUrl || captureCanvasSignature();
+    const sig = signatureUrl;
     if (!photoProofUrl) {
       setError('Please capture/upload job photo proof before closing.');
       return;
@@ -278,14 +297,15 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
   const savedPdfUrl = call.servicePdf ? resolveServerFileUrl(call.servicePdf.includes('/') ? call.servicePdf : `servicePdf/${call.servicePdf}`) : '';
   const shareReportToClient = async (action: 'preview' | 'download' | 'share' = 'share') => {
     if (busy || uploading) return;
-    const useSavedPdf = !!savedPdfUrl && !wf.report?.closedAt && !wf.phone?.closedAt && action !== 'share';
+    const useSavedPdf = !!savedPdfUrl && !wf.report?.closedAt && !wf.phone?.closedAt
+      && wf.estimate?.spareCharges === undefined && action !== 'share';
     if (useSavedPdf && action === 'preview') {
       window.open(savedPdfUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     const preview = action === 'preview' ? window.open('about:blank', '_blank') : null;
     if (preview) preview.opener = null;
-    const sig = signatureUrl || captureCanvasSignature();
+    const sig = signatureUrl;
     setBusy(true); setError('');
     try {
       const pdf = useSavedPdf ? await fetch(savedPdfUrl).then(async response => {
@@ -365,13 +385,17 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     </>
   );
   const content = (
-      <div className="space-y-4 text-xs">
+      <div className={standalone ? 'space-y-5 text-sm' : 'space-y-4 text-xs'}>
         {/* Call Info */}
-        <section className={inline ? 'rounded-xl bg-slate-50 px-3 py-2' : 'rounded-2xl border border-slate-200 bg-white p-3.5'}>
+        <section className={standalone ? 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6' : inline ? 'rounded-xl bg-slate-50 px-3 py-2' : 'rounded-2xl border border-slate-200 bg-white p-3.5'}>
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className={standalone ? 'flex min-w-0 items-start gap-3 sm:gap-4' : undefined}>
+              {standalone && <span className="hidden shrink-0 rounded-xl bg-slate-100 p-3 text-slate-700 sm:inline-flex">
+                <Hospital aria-hidden="true" className="h-5 w-5" />
+              </span>}
+              <div className="min-w-0">
               {!inline && <>
-                <h3 className="font-bold text-sm text-slate-900">{call.customerName}</h3>
+                <h3 className={standalone ? 'break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl' : 'text-sm font-bold text-slate-900'}>{call.customerName}</h3>
                 <p className="mt-0.5 font-semibold text-slate-700">{call.equipmentName} {call.serialNumber ? `· S/N: ${call.serialNumber}` : ''}</p>
               </>}
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-slate-500">
@@ -387,12 +411,17 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                   </a>
                 ) : call.phone && <span>{call.phone}</span>}
               </p>
+              </div>
             </div>
-            {!inline && <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${call.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+            {!inline && <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-bold ${standalone ? 'px-3 py-1.5 text-xs' : 'px-2.5 py-0.5 text-[10px]'} ${call.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              {standalone && call.status === 'Resolved' && <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}
               {call.status}
             </span>}
           </div>
-          <p className="mt-2 rounded-lg bg-slate-50 p-2 text-slate-700"><b>Issue:</b> {call.description}</p>
+          {standalone ? <div className="mt-3 border-t border-slate-200 pt-4">
+            <h4 className="text-xs font-semibold text-slate-600">Reported issue</h4>
+            <p className="mt-1 whitespace-pre-wrap break-words text-slate-900">{call.description}</p>
+          </div> : <p className="mt-2 rounded-lg bg-slate-50 p-2 text-slate-700"><b>Issue:</b> {call.description}</p>}
         </section>
 
         {/* Pending Acceptance Banner */}
@@ -438,12 +467,18 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
 
         {/* Store Material Status Banner */}
         {materialStatus && (
-          <div className={`rounded-xl border p-3 ${materialStatus === 'Issued' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <div className={`rounded-xl border p-3 ${materialStatus === 'Received' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
             <p className="font-bold">
-              {materialStatus === 'Issued'
-                ? `Store Issued Material (${wf.materialRequest?.issuedBy || 'Store'}) — You can now complete & close the call.`
-                : 'Material Request Sent to Store — Waiting for Store to issue items.'}
+              {awaitingReceipt
+                ? 'Store has issued the material. Confirm receipt after you receive it.'
+                : waitingForMaterial ? 'Material request sent. Waiting for Store to issue the items.' : 'Material received.'}
             </p>
+            {awaitingReceipt && canUpdate && userId && String(call.assignedToId) === String(userId) && call.status !== 'Resolved' && (
+              <button type="button" disabled={busy} onClick={() => void confirmMaterialReceipt()}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 font-bold text-white disabled:opacity-50">
+                <CheckCircle2 aria-hidden="true" className="h-4 w-4" /> Material Received
+              </button>
+            )}
             {wf.materialRequest?.items?.length ? (
               <p className="mt-1 text-[11px]">
                 Items: {wf.materialRequest.items.map((i) => `${i.name} (x${i.qty})`).join(', ')}
@@ -452,7 +487,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
           </div>
         )}
 
-        {canUpdate && (call.status !== 'Resolved' || editingMedia) && (
+        {canUpdate && (!materialInProgress || editingMedia) && (call.status !== 'Resolved' || editingMedia) && (
           <>
             {(mode === 'choose' || mode === 'phone' || (mode === 'schedule' && !plannedVisit)) && (
               <section className="min-w-0 space-y-2" onKeyDown={event => {
@@ -561,7 +596,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                     <span className="font-bold text-slate-800">Estimate Items (Optional)</span>
                     <button
                       type="button"
-                      onClick={() => setEstimateItems([...estimateItems, { name: '', qty: 1, rate: 0, gstPercent: 18 }])}
+                      onClick={() => setEstimateItems([...estimateItems, { name: '', qty: 1, rate: '', gstPercent: 18 }])}
                       className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white"
                     >
                       <Plus className="h-3 w-3" /> Add Item
@@ -571,17 +606,32 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                     <div key={idx} className="grid grid-cols-6 gap-2 sm:grid-cols-12">
                       <input value={it.name} onChange={(e) => { const n = [...estimateItems]; n[idx].name = e.target.value; setEstimateItems(n); }} placeholder="Part / Service" className="col-span-6 min-w-0 min-h-11 sm:col-span-5 rounded-lg border border-slate-200 bg-white px-2" />
                       <input type="number" aria-label="Quantity" inputMode="numeric" min={1} value={it.qty} onChange={(e) => { const n = [...estimateItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setEstimateItems(n); }} placeholder="Qty" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-center" />
-                      <input type="number" aria-label="Rate" inputMode="decimal" min={0} value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="Rate" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      <input type="number" aria-label="Rate" inputMode="decimal" min={0} step="any" value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = e.target.value; setEstimateItems(n); }} placeholder="0" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
                       <input type="number" aria-label="GST percent" inputMode="decimal" min={0} max={28} value={it.gstPercent} onChange={(e) => { const n = [...estimateItems]; n[idx].gstPercent = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="GST%" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
                       <button type="button" aria-label="Remove estimate item" onClick={() => setEstimateItems(estimateItems.filter((_, i) => i !== idx))} className="col-span-6 flex min-h-11 sm:col-span-1 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   ))}
+                  <div className="grid gap-2 border-t border-slate-200 pt-2 sm:grid-cols-3">
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-2 sm:block">
+                      <p className="font-semibold text-slate-700">Spare Charges</p>
+                      <p className="font-bold text-slate-900 sm:mt-1">{fmtMoney(spareCharges)}</p>
+                    </div>
+                    {reportChargeFields.slice(1).map(({ key, label }) => (
+                      <label key={key} className="grid gap-1 font-semibold text-slate-700">
+                        {label} (₹)
+                        <input type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" value={reportCharges[key]}
+                          onChange={event => setReportCharges(current => ({ ...current, [key]: event.target.value }))}
+                          className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-2 font-normal text-slate-900" />
+                      </label>
+                    ))}
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="font-bold text-slate-800">Estimated Total: {fmtMoney(estimateTotal)}</span>
                     <button
                       type="button"
-                      onClick={() => void downloadServiceEstimatePdf(call, { problemObserved, items: estimateItems.filter((i) => i.name.trim()), notes: estimateNotes })}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-100"
+                      disabled={invalidEstimateCharges}
+                      onClick={() => void downloadServiceEstimatePdf(call, { problemObserved, items: namedEstimateItems, notes: estimateNotes, ...estimateCharges })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
                     >
                       <Receipt className="h-3.5 w-3.5" /> Download Estimate PDF
                     </button>
@@ -606,15 +656,27 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="font-bold text-slate-900">Request Material from Store</h4>
-                    <p className="text-[11px] text-slate-500">These items will appear directly in Store Management. Once issued, you can close this call.</p>
+                    <p className="text-[11px] text-slate-500">Store will receive this request. Confirm receipt after Store issues the material to continue.</p>
                   </div>
-                  <button type="button" onClick={() => setMaterialItems([...materialItems, { name: '', qty: 1, note: '' }])} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                  <button type="button" onClick={() => setMaterialItems([...materialItems, { rowId: crypto.randomUUID(), name: '', qty: 1, note: '' }])} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white">
                     <Plus className="h-3 w-3" /> Add Item
                   </button>
                 </div>
                 {materialItems.map((m, idx) => (
-                  <div key={idx} className="grid grid-cols-6 gap-2 sm:grid-cols-12">
-                    <input value={m.name} onChange={(e) => { const n = [...materialItems]; n[idx].name = e.target.value; setMaterialItems(n); }} placeholder="Spare part / material name" className="col-span-6 min-w-0 min-h-11 rounded-lg border border-slate-200 px-2" />
+                    <div key={m.rowId} className="grid grid-cols-6 items-end gap-2 sm:grid-cols-12">
+                    <div className="col-span-6 min-w-0">
+                      <CallLookup label="Spare part / material" value={m.name} disabled={busy} maxLength={200} allowManualEntry
+                        load={erpApi.callMaterials}
+                        onChange={name => setMaterialItems(items => items.map(item => item.rowId === m.rowId ? { ...item, name } : item))}
+                        onSelect={part => setMaterialItems(items => items.map(item => item.rowId === m.rowId ? { ...item, name: part.name } : item))}
+                        placeholder="Search or type a material name"
+                        emptyText="No matching Store material. You can keep the name you typed."
+                        optionLabel={part => [part.name, part.sku].filter(Boolean).join(', ')}
+                        renderOption={part => <>
+                          <span className="block break-words text-sm font-semibold text-slate-900">{part.name}</span>
+                          <span className="block text-xs text-slate-600">{[part.sku, part.unit].filter(Boolean).join(' · ')}</span>
+                        </>} />
+                    </div>
                     <input type="number" aria-label="Material quantity" inputMode="numeric" min={1} value={m.qty} onChange={(e) => { const n = [...materialItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setMaterialItems(n); }} placeholder="Qty" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 px-2 text-center" />
                     <input value={m.note || ''} onChange={(e) => { const n = [...materialItems]; n[idx].note = e.target.value; setMaterialItems(n); }} placeholder="Spec / note" className="col-span-4 min-w-0 min-h-11 sm:col-span-3 rounded-lg border border-slate-200 px-2" />
                     <button type="button" aria-label="Remove material item" onClick={() => setMaterialItems(materialItems.filter((_, i) => i !== idx))} className="col-span-6 flex min-h-11 sm:col-span-1 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -622,7 +684,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 ))}
                 <input value={materialNote} onChange={(e) => setMaterialNote(e.target.value)} placeholder="Urgency / store remark..." className={moduleField} />
                 <div className="flex flex-wrap justify-end gap-2">
-                  {materialStatus !== 'Pending' && <button type="button" disabled={busy} onClick={() => { setError(''); setMode('close_onsite'); }} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">Back</button>}
+                  <button type="button" disabled={busy} onClick={() => { setError(''); setMode('onsite'); }} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">Back</button>
                   <button type="button" disabled={busy} onClick={() => void submitMaterialRequest()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-600 px-4 font-bold text-white hover:bg-amber-700 disabled:opacity-50">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
                     Send Material Request to Store
@@ -633,9 +695,15 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
 
             {(mode === 'close_onsite' || editingMedia) && (
               <div className="space-y-3 rounded-2xl border border-teal-200 bg-white p-4">
+                {!editingMedia && !materialStatus && wf.estimate?.preparedAt && (
+                  <button type="button" disabled={busy || uploading} onClick={() => { setError(''); setMode('onsite'); }}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 font-semibold text-slate-700 hover:bg-slate-50">
+                    <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to Estimate
+                  </button>
+                )}
                 <h4 className="font-bold text-slate-900">{editingMedia ? 'Report Attachments' : 'Final Closure: Photo Proof, Signature & Report'}</h4>
-                {!editingMedia && estimateItems.some((item) => item.name.trim()) && (
-                  <button type="button" onClick={() => void downloadServiceEstimatePdf(call, { estimateNo: wf.estimate?.estimateNo, problemObserved, items: estimateItems.filter((item) => item.name.trim()), notes: estimateNotes })} className="min-h-11 rounded-xl border border-slate-300 px-3 font-bold text-slate-800">Download Estimate PDF</button>
+                {!editingMedia && (namedEstimateItems.length > 0 || estimateTotal > 0) && (
+                  <button type="button" onClick={() => void downloadServiceEstimatePdf(call, { estimateNo: wf.estimate?.estimateNo, problemObserved, items: namedEstimateItems, notes: estimateNotes, ...estimateCharges })} className="min-h-11 rounded-xl border border-slate-300 px-3 font-bold text-slate-800">Download Estimate PDF</button>
                 )}
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">1. Job Photo Proof *</label>
@@ -651,40 +719,18 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
 
                 <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="font-semibold text-slate-700">2. Customer Signature *</label>
-                    <button type="button" onClick={clearCanvas} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"><Eraser className="h-3 w-3" /> Clear</button>
+                    <p className="font-semibold text-slate-700">2. Customer Signature *</p>
+                    {signatureUrl && <button type="button" disabled={busy || uploading} onClick={() => setSignatureUrl('')} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"><Eraser className="h-3 w-3" /> Clear</button>}
                   </div>
                   <input value={signedByName} onChange={(e) => setSignedByName(e.target.value)} placeholder="Customer / Hospital Signer Name" className="mb-2 h-8 w-full rounded-lg border border-slate-200 px-2.5" />
-                  {signatureUrl ? (
-                    <img src={signatureUrl} alt="Customer signature" className="h-24 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain p-2" />
-                  ) : (
-                    <canvas
-                      ref={canvasRef}
-                      width={520}
-                      height={140}
-                      className="h-28 w-full touch-none rounded-xl border border-dashed border-slate-400 bg-slate-50 cursor-crosshair"
-                      onPointerDown={(e) => {
-                        drawingRef.current = true;
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        const r = e.currentTarget.getBoundingClientRect();
-                        const ctx = e.currentTarget.getContext('2d');
-                        if (!ctx) return;
-                        ctx.beginPath();
-                        ctx.moveTo((e.clientX - r.left) * 520 / r.width, (e.clientY - r.top) * 140 / r.height);
-                        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-                      }}
-                      onPointerMove={(e) => {
-                        if (!drawingRef.current) return;
-                        const r = e.currentTarget.getBoundingClientRect();
-                        const ctx = e.currentTarget.getContext('2d');
-                        ctx?.lineTo((e.clientX - r.left) * 520 / r.width, (e.clientY - r.top) * 140 / r.height);
-                        ctx?.stroke();
-                        if (ctx) signatureDrawnRef.current = true;
-                      }}
-                      onPointerUp={() => { drawingRef.current = false; }}
-                      onPointerCancel={() => { drawingRef.current = false; }}
-                    />
-                  )}
+                  <button type="button" disabled={busy || uploading} aria-haspopup="dialog"
+                    onClick={event => { event.currentTarget.focus(); setSignaturePadOpen(true); }}
+                    className="flex min-h-20 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-400 bg-slate-50 p-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-700 disabled:opacity-50">
+                    {signatureUrl
+                      ? <img src={resolveServerFileUrl(signatureUrl)} alt="Customer signature preview" className="h-20 w-full object-contain" />
+                      : <PenLine aria-hidden="true" className="h-5 w-5" />}
+                    {signatureUrl ? 'Replace signature' : 'Open signature pad'}
+                  </button>
                 </div>
 
                 {!editingMedia && <>
@@ -722,7 +768,6 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 {editingMedia && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={busy || uploading} onClick={() => {
-                      clearCanvas();
                       setSignatureUrl(wf.signature?.signatureUrl || '');
                       setPhotoProofUrl(wf.proof?.photoUrl || '');
                       setSignedByName(wf.signature?.signedByName || call.contactPerson || call.customerName);
@@ -738,25 +783,33 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
         )}
 
         {call.status === 'Resolved' && !editingMedia && (
-          <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
-            <p className="font-bold text-emerald-900">Call Resolved ({wf.phone?.canClosePhone ? 'Closed Over Phone' : 'Closed Onsite'})</p>
-            <dl className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3">
+          <section className={standalone ? 'space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6' : 'space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4'}>
+            {standalone ? <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-900">Ticket details</h3>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{wf.phone?.canClosePhone ? 'Closed over phone' : 'Closed onsite'}</span>
+            </div> : <p className="font-bold text-emerald-900">Call Resolved ({wf.phone?.canClosePhone ? 'Closed Over Phone' : 'Closed Onsite'})</p>}
+            <dl className={standalone ? 'grid grid-cols-2 gap-x-4 gap-y-5 rounded-xl bg-slate-50 p-4 sm:grid-cols-3 lg:grid-cols-4' : 'grid grid-cols-2 gap-2 rounded-xl bg-white p-3'}>
               {closedDetails.map(({ label, value }) => (
                 <div key={label} className="min-w-0">
-                  <dt className="text-slate-600">{label}</dt>
-                  <dd className="mt-0.5 break-words font-semibold text-slate-900">{value}</dd>
+                  <dt className={standalone ? 'text-xs font-medium text-slate-600' : 'text-slate-600'}>{label}</dt>
+                  <dd className="mt-0.5 break-words font-semibold text-slate-900" title={label === 'Ticket ID' ? value : undefined}>
+                    {label === 'Ticket ID' && value ? `#${value.slice(-8).toUpperCase()}` : value}
+                  </dd>
                 </div>
               ))}
             </dl>
-            {wf.observation?.problemObserved && <p className="whitespace-pre-wrap break-words text-slate-700"><b>Observation:</b> {wf.observation.problemObserved}</p>}
-            <p className="text-slate-700">{wf.report?.closureNote || wf.phone?.resolutionNote || call.notes || 'Completed'}</p>
+            <div className={standalone ? 'space-y-3 border-t border-slate-200 pt-4' : 'space-y-2'}>
+              {standalone && <h4 className="font-bold text-slate-900">Resolution</h4>}
+              {wf.observation?.problemObserved && <p className="whitespace-pre-wrap break-words text-slate-700"><b>Observation:</b> {wf.observation.problemObserved}</p>}
+              <p className="whitespace-pre-wrap break-words text-slate-700">{wf.report?.closureNote || wf.phone?.resolutionNote || call.notes || 'Completed'}</p>
+            </div>
             {!wf.phone?.canClosePhone && (
               <div className={standalone ? 'grid gap-3 sm:grid-cols-2' : 'grid grid-cols-2 gap-2'}>
-                <div className="min-w-0 rounded-lg bg-white p-2">
+                <div className={standalone ? 'min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4' : 'min-w-0 rounded-lg bg-white p-2'}>
                   <p className="mb-1 font-semibold">Machine photo</p>
                   {photoProofUrl ? <a href={resolveServerFileUrl(photoProofUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open machine photo"><img src={resolveServerFileUrl(photoProofUrl)} alt="Machine photo" className={standalone ? 'max-h-72 w-full rounded-lg object-contain' : 'h-20 w-full object-contain'} /></a> : <p className="text-slate-600">Not attached</p>}
                 </div>
-                <div className="min-w-0 rounded-lg bg-white p-2">
+                <div className={standalone ? 'min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4' : 'min-w-0 rounded-lg bg-white p-2'}>
                   <p className="mb-1 font-semibold">Customer signature</p>
                   {signatureUrl ? <a href={resolveServerFileUrl(signatureUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open customer signature"><img src={resolveServerFileUrl(signatureUrl)} alt="Customer signature" className={standalone ? 'max-h-44 w-full rounded-lg object-contain' : 'h-20 w-full object-contain'} /></a> : <p className="text-slate-600">Not attached</p>}
                 </div>
@@ -768,7 +821,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                   <Download aria-hidden="true" className="h-4 w-4" /> Saved Report PDF
                 </a>
               )}
-              {wf.estimate?.items?.length ? (
+              {wf.estimate?.required || wf.estimate?.items?.length ? (
                 <button type="button" onClick={() => void downloadServiceEstimatePdf(call, { estimateNo: wf.estimate?.estimateNo, problemObserved: wf.observation?.problemObserved, items: wf.estimate?.items || [], notes: wf.estimate?.details })} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-800">
                   <Download className="h-3.5 w-3.5" /> Estimate PDF
                 </button>
@@ -782,7 +835,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 <Share2 className="h-3.5 w-3.5" /> Share / Download Report
               </button>}
             </div>
-          </div>
+          </section>
         )}
         {call.equipmentDetails && (
           <details open={standalone || undefined} className="group rounded-xl border border-slate-200 bg-white">
@@ -795,35 +848,39 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
         )}
       </div>
   );
-  if (standalone) return (
-    <section aria-label={title} aria-busy={busy || uploading} className="min-w-0 space-y-4">
-      <button type="button" onClick={onClose} disabled={busy || uploading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold disabled:opacity-50">
+  return <>{standalone ? (
+    <section aria-label={title} aria-busy={busy || uploading} className="mx-auto w-full min-w-0 max-w-6xl space-y-5 px-1 pb-6 sm:px-3">
+      <header className="space-y-2 border-b border-slate-300/70 pb-4">
+      <button type="button" onClick={onClose} disabled={busy || uploading} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-white/80 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-slate-700 disabled:opacity-50">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to Service Calls
       </button>
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-        <h2 ref={inlineHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-bold text-slate-900">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 ref={inlineHeading} tabIndex={-1} className="scroll-mt-24 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h2>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('preview')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('preview')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
             <FileText aria-hidden="true" className="h-4 w-4" /> View PDF
           </button>
-          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('download')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy || uploading} onClick={() => void shareReportToClient('download')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
             <Download aria-hidden="true" className="h-4 w-4" /> Download PDF
           </button>
         </div>
+      </div>
       </header>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {content}
     </section>
-  );
-  return inline ? (
+  ) : inline ? (
     <section aria-label={title} aria-busy={busy || uploading} className="space-y-3">
       <h3 ref={inlineHeading} tabIndex={-1} className="scroll-mt-24 text-sm font-bold text-slate-900">{title}</h3>
       {content}
       {footer}
     </section>
   ) : (
-    <ModuleDialog title={canUpdate && call.status !== 'Resolved' ? 'Update Service Call' : title} busy={busy || uploading} onClose={onClose} footer={footer}>
+    <ModuleDialog title={title} busy={busy || uploading} onClose={onClose} footer={footer}>
       {content}
     </ModuleDialog>
-  );
+  )}
+    {signaturePadOpen && <ServiceSignatureDialog onCancel={() => setSignaturePadOpen(false)}
+      onConfirm={signature => { setSignatureUrl(signature); setSignaturePadOpen(false); }} />}
+  </>;
 }

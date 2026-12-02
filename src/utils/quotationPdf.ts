@@ -229,7 +229,7 @@ export async function generateQuotationPdf(data: QuotationPdfData): Promise<Blob
   y += 6;
   const t = data.taxSummary || {}, summaryX = right - 73, labelX = summaryX + 4;
   const totals = [
-    { label: 'Subtotal', value: money(t.subTotal) },
+    { label: data.service ? 'Spare Charges (before GST)' : 'Subtotal', value: money(t.subTotal) },
     ...(data.otherCharges || []).map(charge => ({ label: charge.title || 'Charge', value: money(charge.amount) })),
     ...(t.taxAmount != null ? [{ label: t.mixedGstRates ? 'GST (mixed rates)' : `GST (${t.gstPercentage ?? 0}%)`, value: money(t.taxAmount) }] : []),
   ];

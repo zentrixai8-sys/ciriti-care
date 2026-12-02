@@ -54,6 +54,19 @@ export function storeMovementsPipeline(query, statsOnly = false) {
   const match = storeMatch(query); if (query.itemId) { if (!ObjectId.isValid(query.itemId)) throw Object.assign(new Error('Invalid item.'), { status: 400 }); match._id = new ObjectId(query.itemId); }
   const range = storePeriod(query.month), period = Object.keys(range).length ? { 'movements.createdAt': range } : {};
   const type = query.type ? { 'movements.type': String(query.type).slice(0, 40) } : {};
+  if (query.workshopIndentAt) {
+    const indentAt = new Date(query.workshopIndentAt);
+    if (!ObjectId.isValid(query.referenceId) || !Number.isFinite(indentAt.getTime())) throw Object.assign(new Error('Invalid workshop indent.'), { status: 400 });
+    Object.assign(period, { 'movements.referenceId': query.referenceId, 'movements.referenceKind': 'workshop', 'movements.type': 'outward', 'movements.workshopIndentAt': indentAt.toISOString() });
+    match.movements = { $elemMatch: { referenceId: query.referenceId, referenceKind: 'workshop', type: 'outward', workshopIndentAt: indentAt.toISOString() } };
+  }
+  if (query.serviceRequestKey) {
+    const key = query.serviceRequestKey;
+    if (typeof key !== 'string' || !/^[a-f\d-]{24,36}$/i.test(key)) throw Object.assign(new Error('Invalid service material request.'), { status: 400 });
+    const link = { referenceKind: 'service', type: 'outward', serviceRequestKey: key };
+    Object.assign(period, { 'movements.referenceKind': link.referenceKind, 'movements.type': link.type, 'movements.serviceRequestKey': key });
+    match.movements = { $elemMatch: link };
+  }
   const stages = [{ $match: match }, { $project: { name: 1, sku: 1, unit: 1, movements: 1 } }, { $unwind: '$movements' }, { $match: period }];
   const stats = { $group: { _id: null, inward: { $sum: { $max: [0, '$movements.delta'] } }, outward: { $sum: { $max: [0, { $multiply: [-1, '$movements.delta'] }] } },
     consumed: { $sum: { $cond: [{ $eq: ['$movements.type', 'consume'] }, '$movements.quantity', 0] } },

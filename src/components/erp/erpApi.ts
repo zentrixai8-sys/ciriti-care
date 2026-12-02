@@ -598,7 +598,7 @@ export const erpApi = {
   storeHolders: (params: Record<string,string>) => getJson<StorePageResponse<StoreHolderRow>>('/store-management/holders?' + new URLSearchParams(params)),
   storeExport: (params: Record<string,string>) => getJson<{ ok: boolean; rows: StoreItem[] }>('/store-management/export?' + new URLSearchParams(params)),
   saveStoreItem: (data: StoreItem) => data._id ? patchJson('/store-management/' + data._id, data) : postJson('/store-management', data),
-  stockMovement: (id: string, data: StockMovement) => postJson('/store-management/' + id + '/movements', data),
+  stockMovement: (id: string, data: StockMovement) => postJson<{ ok: boolean; movement: StockMovement }>('/store-management/' + id + '/movements', data),
   stockHistory: (id: string, page: number, params: Record<string,string> = {}) => getJson<StorePageResponse<StockMovement>>('/store-management/' + id + '/history?' + new URLSearchParams({ ...params, page: String(page) })),
   liveMeetings: () => getJson<{ ok: boolean; rows: Record<string, unknown>[] }>('/live-meetings'),
   customerEquipment: (params: Record<string, string>) => getJson<{ ok: boolean; rows: CustomerEquipment[]; total: number; summary?: { hospitals: number; brands: number }; page: number; limit: number }>(`/customer-equipment?${new URLSearchParams(params)}`),
@@ -608,16 +608,18 @@ export const erpApi = {
   deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
   calls: (kind: 'service' | 'workshop', params: Record<string, string>) => getJson<{ ok: boolean; rows: CallRecord[]; total: number; page: number; limit: number; unassigned?: number; breakdown: { parts: string[]; segments: number[] } }>(`/${kind}-calls?${new URLSearchParams(params)}`),
   callAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/service-calls/assignees?${new URLSearchParams({ q })}`),
+  callMaterials: (q: string) => getJson<{ rows: { _id: string; name: string; sku?: string; unit?: string }[] }>(`/service-calls/materials?${new URLSearchParams({ q })}`),
   workshopAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/workshop-calls/assignees?${new URLSearchParams({ q })}`),
   workshopAction: (id: string, data: Record<string, string>) => patchJson<{ ok: boolean; row: CallRecord }>(`/workshop-calls/${id}/workflow`, data),
   updateCallProgress: (id: string, data: { status: string; notes: string }) => patchJson<{ ok: boolean }>(`/service-calls/${id}/progress`, data),
   callCustomers: (kind: CallKind, q: string) => getJson<{ ok: boolean; rows: CallCustomerOption[] }>(`/${kind}-calls/customers?${new URLSearchParams({ q })}`),
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
+  deleteServiceCall: (id: string) => deleteJson<{ ok: boolean }>(`/service-calls/${id}`),
   decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
   acceptServiceAssignment: (id: string, decision: 'accepted' | 'declined') => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/accept-assignment`, { decision }),
   storeServiceMaterialRequests: () => getJson<{ ok: boolean; rows: ServiceMaterialRequest[] }>('/store-management/service-material-requests'),
-  issueServiceMaterialRequest: (id: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, {}),
+  issueServiceMaterialRequest: (id: string, dispatchKey: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, { dispatchKey }),
   updateServiceCallStage: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/stage`, data),
   updateServiceReportMedia: (id: string, data: { photoProofUrl?: string; signatureUrl?: string; signedByName?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/report-media`, data),
   pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
@@ -637,7 +639,7 @@ export const erpApi = {
   mySignature: () => getJson<{ ok: boolean; signatureUrl: string }>('/profile/signature'),
   saveMySignature: (signature: import('../../utils/quotationSignature').QuotationSignatureInput | null) => patchJson<{ ok: boolean; signatureUrl: string }>('/profile/signature', { signature }),
   dismissNotifications: (ids: string[]) => postJson<{ ok: boolean }>('/notification-summary/dismiss', { ids }),
-  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; notices?: { _id: string; title: string; body: string; createdAt: string }[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
+  notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; notices?: { _id: string; title: string; body: string; createdAt: string }[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string; page?: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
   myDashboard: () => getJson<{ ok: boolean; personal: boolean; counts: Record<string, number>; recentTasks: Task[] }>('/dashboard'),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
@@ -1267,7 +1269,7 @@ export interface OrthoImplantCase {
 
 export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; ticketRaisedAt?: string | null; customerAddress?: string; customerEmail?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; pendingAssigneeId?: string | null; pendingAssigneeName?: string; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string; workflowStage?: ServiceWorkflowStage; workflow?: ServiceWorkflow; workflowTimeline?: ServiceTimelineEntry[]; receiptReference?: string; receivedCondition?: string; workshopStage?: WorkshopStage; workshop?: WorkshopDetails; workshopHistory?: { at: string; by: string; stage: WorkshopStage; action: string }[] }
 
-export type WorkshopStage = 'received' | 'assigned' | 'approval_requested' | 'approved' | 'parts_requested' | 'parts_received' | 'billing' | 'invoiced' | 'courier' | 'installation' | 'completed';
+export type WorkshopStage = 'received' | 'awaiting_acceptance' | 'assigned' | 'approval_requested' | 'approved' | 'parts_requested' | 'parts_received' | 'billing' | 'invoiced' | 'courier' | 'installation' | 'completed';
 export interface WorkshopDetails {
   receivedAt?: string;
   receiptReference?: string;
@@ -1291,25 +1293,28 @@ export interface WorkshopDetails {
 
 export type ServiceWorkflowStage =
   | 'registered' | 'assigned' | 'accepted' | 'closed_remote' | 'onsite_planned'
-  | 'asset_confirmed' | 'problem_observed' | 'estimate' | 'pending' | 'photo_proof' | 'signature' | 'closed';
+  | 'asset_confirmed' | 'problem_observed' | 'estimate' | 'pending' | 'material_received' | 'photo_proof' | 'signature' | 'closed';
 
 export interface ServiceMaterialRequestItem {
   name: string;
   qty: number;
   unit?: string;
+  note?: string;
 }
 
 export interface ServiceMaterialRequest {
   _id?: string;
+  dispatchKey?: string;
   callId: string;
   requestId?: string;
   customerName: string;
   equipmentName?: string;
   engineerId?: string;
-  engineerName: string;
+  engineerName?: string;
+  requestedBy?: string;
   items: ServiceMaterialRequestItem[];
   note?: string;
-  status: 'Requested' | 'Issued';
+  status: 'Pending' | 'Requested' | 'Issued';
   requestedAt?: string;
   issuedBy?: string;
   issuedAt?: string;
@@ -1325,20 +1330,26 @@ export interface ServiceWorkflow {
     required?: boolean;
     estimateNo?: string;
     amount?: number;
+    spareCharges?: number;
+    labourCharges?: number;
+    otherCharges?: number;
     details?: string;
     items?: { name: string; qty: number; rate: number; gstPercent: number; hsnCode?: string }[];
     preparedAt?: string;
+    materialRequired?: boolean;
   };
   action?: { jobDone?: boolean; pendingReason?: string; pendingNote?: string; markedAt?: string; resolvedAt?: string };
   materialRequest?: {
     required?: boolean;
-    status?: 'Pending' | 'Requested' | 'Issued';
+    status?: 'Pending' | 'Requested' | 'Issued' | 'Received';
     items?: ServiceMaterialRequestItem[];
     note?: string;
     requestedBy?: string;
     requestedAt?: string;
     issuedBy?: string;
     issuedAt?: string;
+    receivedBy?: string;
+    receivedAt?: string;
   };
   proof?: { photoUrl?: string; capturedAt?: string };
   signature?: { signatureUrl?: string; signedByName?: string; signedAt?: string };

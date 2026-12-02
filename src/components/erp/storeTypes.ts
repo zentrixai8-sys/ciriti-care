@@ -15,9 +15,15 @@ export interface StockMovement {
   requestId: string; type: StockMovementType | 'item_created' | 'item_updated'; quantity: number; reference: string; recipient: string; notes: string;
   engineerId?: string; location?: string; toLocation?: string; source?: string; batchNumber?: string; expiryDate?: string; serialNumbers?: string[];
   referenceKind?: string; referenceId?: string; referenceLabel?: string; purchaseOrderId?: string; expectedDate?: string; attachmentUrl?: string; expectedRevision?: number;
+  workshopIndentAt?: string;
+  serviceRequestKey?: string;
   createdAt?: string; createdBy?: string; createdByName?: string; delta?: number; beforeQuantity?: number; afterQuantity?: number; afterAvailable?: number;
   allocations?: Array<{ quantity: number; serialNumber: string; batchNumber: string; expiryDate: string; location: string }>;
   itemId?: string; itemName?: string; sku?: string; unit?: string;
+  challan?: {
+    customerName?: string; address?: string; customerPhone?: string; receiverName?: string; receiverPhone?: string;
+    unitPrice?: number; itemName?: string; sku?: string; unit?: string;
+  };
 }
 export interface StoreStats { items: number; units: number; available: number; reserved: number; engineer: number; damaged: number; expired: number; value: number; low: number; high: number; reorder: number }
 export interface StoreFlow { inward: number; outward: number; consumed: number; issued: number; returned: number }

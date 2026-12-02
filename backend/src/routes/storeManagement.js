@@ -91,6 +91,14 @@ router.get('/export', async (req, res) => {
     res.json({ ok: true, rows: filtered });
   } catch (error) { errorResponse(res, error); }
 });
+router.get('/service-material-requests', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const rows = await db.collection('service_material_requests').find({ status: { $in: ['Pending', 'Requested', 'Issued'] }, challanRecordedAt: { $exists: false } }).sort({ updatedAt: -1, createdAt: -1 }).toArray();
+    res.json({ ok: true, rows });
+  } catch (error) { errorResponse(res, error); }
+});
+
 router.get('/:id/history', async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid item.' });
   try {
@@ -142,6 +150,15 @@ router.post('/:id/movements', async (req, res) => {
     const movement = validateStockMovement(req.body);
     if (movement.type === 'adjust' && !admin(req.accountRole)) bad('Only an administrator can approve a physical stock adjustment.', 403);
     const db = await getDb();
+    if (movement.serviceRequestKey) {
+      const key = movement.serviceRequestKey;
+      const identity = validId(key) ? { _id: new ObjectId(key), dispatchKey: { $exists: false } } : { dispatchKey: key };
+      const request = await db.collection('service_material_requests').findOne({ ...identity, callId: movement.referenceId, status: { $in: ['Pending', 'Requested', 'Issued'] } });
+      if (!request || request.challanRecordedAt) {
+        const recorded = await db.collection(collection).findOne({ _id: new ObjectId(req.params.id), 'movements.requestId': movement.requestId }, { projection: { _id: 1 } });
+        if (!recorded) bad('This service material request is no longer open for Stock OUT.', 409);
+      }
+    }
     if (movement.engineerId) {
       const engineer = await db.collection(employees).findOne({ _id: new ObjectId(movement.engineerId) }, { projection: { username: 1, name: 1 } });
       if (!engineer) bad('Selected engineer was not found.');
@@ -149,8 +166,16 @@ router.post('/:id/movements', async (req, res) => {
     }
     if (movement.referenceKind && movement.referenceKind !== 'manual') {
       const refCollection = movement.referenceKind === 'order' ? orders : movement.referenceKind === 'service' ? process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls' : process.env.MONGODB_WORKSHOP_CALLS_COLLECTION || 'workshopcalls';
-      const reference = await db.collection(refCollection).findOne({ _id: new ObjectId(movement.referenceId) }, { projection: movement.referenceKind === 'order' ? { orderNumber: 1, shippingAddress: 1, orderItems: 1, status: 1, approval: 1 } : { customerName: 1, equipmentName: 1 } });
+      const reference = await db.collection(refCollection).findOne({ _id: new ObjectId(movement.referenceId) }, { projection: movement.referenceKind === 'order' ? { orderNumber: 1, shippingAddress: 1, orderItems: 1, status: 1, approval: 1 } : { customerName: 1, equipmentName: 1, workshopStage: 1, 'workshop.partsIndent.requestedAt': 1 } });
       if (!reference) bad('Linked order or service call no longer exists.');
+      if (movement.workshopIndentAt) {
+        const requestedAt = reference.workshop?.partsIndent?.requestedAt;
+        const active = reference.workshopStage === 'parts_requested' && requestedAt && new Date(requestedAt).toISOString() === movement.workshopIndentAt;
+        if (!active) {
+          const recorded = await db.collection(collection).findOne({ _id: new ObjectId(req.params.id), 'movements.requestId': movement.requestId }, { projection: { _id: 1 } });
+          if (!recorded) bad('This workshop indent is no longer open.', 409);
+        }
+      }
       if (movement.referenceKind === 'order') {
         movement.referenceLabel = `${reference.orderNumber || movement.referenceId} · ${reference.shippingAddress?.name || 'Customer'}`;
         if (['reserve', 'outward'].includes(movement.type) && ['pending_approval', 'rejected'].includes(computeOrderWorkflow(reference).workflowStage)) bad('Approve the Sales Order before reserving or dispatching its stock.');
@@ -164,70 +189,81 @@ router.post('/:id/movements', async (req, res) => {
     res.json({ ok: true, ...row });
   } catch (error) { errorResponse(res, error); }
 });
-router.get('/service-material-requests', async (_req, res) => {
-  try {
-    const db = await getDb();
-    const rows = await db.collection('service_material_requests').find({}).sort({ updatedAt: -1, createdAt: -1 }).limit(100).toArray();
-    res.json({ ok: true, rows });
-  } catch (error) { errorResponse(res, error); }
-});
-
 router.patch('/service-material-requests/:id/issue', async (req, res) => {
   try {
     if (!validId(req.params.id)) bad('Invalid request id.');
     const db = await getDb();
     const now = new Date();
     const issuer = await actorName(db, req.accountUserId);
-    const reqDoc = await db.collection('service_material_requests').findOneAndUpdate(
-      { _id: new ObjectId(req.params.id) },
+    const requests = db.collection('service_material_requests');
+    const request = await requests.findOne({ _id: new ObjectId(req.params.id) });
+    if (!request) bad('Material request not found.', 404);
+    const dispatchKey = request.dispatchKey || String(request._id);
+    if (req.body?.dispatchKey !== dispatchKey) bad('This material request changed. Reopen it and try again.', 409);
+    if (request.challanRecordedAt) return res.json({ ok: true, row: request });
+    const movement = await db.collection(collection).findOne({ movements: { $elemMatch: {
+      type: 'outward', referenceKind: 'service', referenceId: request.callId, serviceRequestKey: dispatchKey,
+    } } }, { projection: { _id: 1 } });
+    if (!movement) bad('Record Stock OUT and generate a delivery challan before issuing the material.', 409);
+    const match = { _id: request._id, dispatchKey: request.dispatchKey || { $exists: false } };
+    const reqDoc = await requests.findOneAndUpdate(
+      { ...match, status: { $in: ['Pending', 'Requested'] } },
       { $set: { status: 'Issued', issuedBy: issuer, issuedAt: now, updatedAt: now } },
       { returnDocument: 'after' }
     );
-    if (!reqDoc) bad('Material request not found.', 404);
-    if (reqDoc.callId && validId(reqDoc.callId)) {
-      await db.collection(process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls').updateOne(
-        { _id: new ObjectId(reqDoc.callId) },
+    const issued = reqDoc || await requests.findOne({ ...match, status: 'Issued' });
+    if (!issued) bad('Material request not found.', 404);
+    let transitioned = false;
+    if (issued.callId && validId(issued.callId)) {
+      const result = await db.collection(process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls').updateOne(
+        {
+          _id: new ObjectId(issued.callId),
+          'workflow.materialRequest.status': { $in: ['Pending', 'Requested'] },
+          ...(issued.dispatchKey && issued.requestedAt ? { 'workflow.materialRequest.requestedAt': new Date(issued.requestedAt).toISOString() } : {}),
+        },
         {
           $set: {
             'workflow.materialRequest.status': 'Issued',
-            'workflow.materialRequest.issuedBy': issuer,
-            'workflow.materialRequest.issuedAt': now.toISOString(),
+            'workflow.materialRequest.issuedBy': issued.issuedBy,
+            'workflow.materialRequest.issuedAt': new Date(issued.issuedAt || now).toISOString(),
             updatedAt: now,
           },
           $push: {
             workflowTimeline: {
               stage: 'pending',
-              action: `Material issued by Store (${issuer})`,
-              by: issuer,
+              action: `Material issued by Store (${issued.issuedBy})`,
+              by: issued.issuedBy,
               at: now.toISOString(),
-              note: 'Engineer can now complete & close call',
+              note: 'Engineer must confirm receipt before closing the call',
             },
           },
         }
       );
+      transitioned = result.modifiedCount > 0;
     }
-    if (reqDoc.requestedById) {
+    if ((transitioned || (reqDoc && !issued.callId)) && issued.requestedById) {
       try {
         const nid = new ObjectId();
         await db.collection(process.env.MONGODB_NOTIFICATIONS_COLLECTION || 'notifications').insertOne({
           _id: nid,
-          recipientId: String(reqDoc.requestedById),
+          recipientId: String(issued.requestedById),
           entity: 'service-result',
           title: 'Store issued requested material',
-          body: `${reqDoc.customerName || 'Service Call'} (${reqDoc.equipmentName || 'Equipment'}) material is ready.`,
-          callId: String(reqDoc.callId || ''),
+          body: `${issued.customerName || 'Service Call'} (${issued.equipmentName || 'Equipment'}) material is ready. Confirm receipt after handover.`,
+          callId: String(issued.callId || ''),
           createdAt: now,
         });
         const { queuePushEvent } = await import('../pushQueue.js');
-        await queuePushEvent('store-issue-' + nid.toString(), { userIds: [String(reqDoc.requestedById)] }, {
+        await queuePushEvent('store-issue-' + nid.toString(), { userIds: [String(issued.requestedById)] }, {
           title: 'Store issued requested material',
-          body: `${reqDoc.customerName || 'Service Call'} material issued. You can now close the call.`,
+          body: `${issued.customerName || 'Service Call'} material issued. Confirm receipt after handover.`,
           tag: 'store-issue-' + nid,
           page: 'service-calls',
         });
       } catch { /* best effort */ }
     }
-    res.json({ ok: true, row: reqDoc });
+    await requests.updateOne(match, { $set: { challanRecordedAt: now, updatedAt: now } });
+    res.json({ ok: true, row: { ...issued, challanRecordedAt: now } });
   } catch (error) { errorResponse(res, error); }
 });
 

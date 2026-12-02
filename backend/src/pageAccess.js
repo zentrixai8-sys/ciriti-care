@@ -15,7 +15,7 @@ export function employeePageAccess(role, path, method, saved) {
   if (method === 'POST' && path === '/notification-summary/dismiss') return true;
   const resource = path.split('/').filter(Boolean)[0];
   if (resource === 'service-calls' && ['GET', 'POST', 'PATCH'].includes(method)) return true;
-  if (resource === 'workshop-calls' && ['GET', 'PATCH'].includes(method)) return true;
+  if (resource === 'workshop-calls' && ['GET', 'POST', 'PATCH'].includes(method)) return true;
   if (resource === 'pms' && pages.includes('pms') && ['GET', 'PATCH'].includes(method)) return true;
   if (resource === 'expenses' && ['GET', 'POST'].includes(method)) return true;
   if (resource === 'upload' || resource === 'uploads') return true;

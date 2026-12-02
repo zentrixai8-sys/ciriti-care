@@ -7,7 +7,7 @@ import { ModuleDialog, moduleField } from './ModuleDialog';
 import type { CallAssignee } from './callTypes';
 
 const labels: Record<WorkshopStage, string> = {
-  received: 'Equipment received', assigned: 'Assigned for diagnosis', approval_requested: 'Awaiting repair approval',
+  received: 'Awaiting assignment', awaiting_acceptance: 'Awaiting acceptance', assigned: 'Assigned for diagnosis', approval_requested: 'Awaiting repair approval',
   approved: 'Repair approved', parts_requested: 'Waiting for spares', parts_received: 'Spares released by Store',
   billing: 'Repair report submitted for billing', invoiced: 'Invoice linked', courier: 'Ready for courier dispatch',
   installation: 'Installation assigned', completed: 'Completed',
@@ -18,6 +18,8 @@ export const workshopStageLabel = (call: CallRecord) => labels[workshopStage(cal
 
 const actions = {
   assign: { label: 'Assign engineer' },
+  accept_assignment: { label: 'Accept assignment' },
+  decline_assignment: { label: 'Decline assignment' },
   request_approval: { label: 'Request repair approval', note: 'Diagnosis and repair plan' },
   approve: { label: 'Approve repair', note: 'Approval note', optional: true },
   return_for_review: { label: 'Return for review', note: 'Review feedback' },
@@ -44,8 +46,11 @@ export function WorkshopCallDialog({ call, user, onClose, onUpdated, onBilling }
   const details = call.workshop;
   const admin = ['admin', 'superadmin'].includes(user.role);
   const engineer = !admin && user.role !== 'inventory' && !!user.id && String(call.assignedToId) === String(user.id);
+  const pendingEngineer = !admin && user.role !== 'inventory' && !!user.id && String(call.pendingAssigneeId) === String(user.id);
   const available: Action[] =
     stage === 'received' && admin ? ['assign']
+    : stage === 'awaiting_acceptance' && admin ? ['assign']
+    : stage === 'awaiting_acceptance' && pendingEngineer ? ['accept_assignment', 'decline_assignment']
     : stage === 'assigned' && admin ? ['assign']
     : stage === 'assigned' && engineer ? ['request_approval', 'request_parts']
     : stage === 'approval_requested' && admin ? ['approve', 'return_for_review']
@@ -66,13 +71,16 @@ export function WorkshopCallDialog({ call, user, onClose, onUpdated, onBilling }
       <input required type={type} min={type === 'number' ? 1 : undefined} value={fields[key] || ''} onChange={event => set(key, event.target.value)} className={moduleField} />
     </label>
   );
-  const save = async (event: FormEvent) => {
+  const save = (event: FormEvent) => {
     event.preventDefault();
-    if (!selected || !call._id || busy) return;
+    if (selected) void submit(selected);
+  };
+  const submit = async (nextAction: Action) => {
+    if (!call._id || busy) return;
     if (needsEngineer && !fields.engineerId) { setError('Select an engineer from the search results.'); return; }
     setBusy(true); setError('');
     try {
-      const { row } = await erpApi.workshopAction(call._id, { ...fields, action: selected });
+      const { row } = await erpApi.workshopAction(call._id, { ...fields, action: nextAction });
       setAction(''); setFields({}); setEngineerName('');
       onUpdated(row);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update this workshop call.'); }
@@ -81,7 +89,8 @@ export function WorkshopCallDialog({ call, user, onClose, onUpdated, onBilling }
   const entries = [
     ['Received on', details?.receivedAt || call.createdAt ? fmtDate(details?.receivedAt || call.createdAt) : ''],
     ['Receipt reference', details?.receiptReference], ['Condition at receipt', details?.receivedCondition],
-    ['Assigned engineer', call.assignedTo], ['Visit date', call.scheduledDate ? fmtDate(call.scheduledDate) : ''],
+    ['Raised by', call.createdByName], ['Assigned engineer', call.assignedTo], ['Waiting for acceptance from', call.pendingAssigneeName],
+    ['Visit date', call.scheduledDate ? fmtDate(call.scheduledDate) : ''],
     ['Issue reported', call.description], ['Repair plan', details?.repairPlan], ['Approval feedback', details?.approvalNote],
     ['Spare parts indent', details?.partsIndent?.items], ['Store receipt reference', details?.partsIndent?.receiptReference],
     ['Repair report', details?.repairReport || call.notes], ['Repair engineer', details?.repairEngineer],
@@ -109,7 +118,12 @@ export function WorkshopCallDialog({ call, user, onClose, onUpdated, onBilling }
             {available.length > 1 && (
               <div className="grid gap-2 sm:grid-cols-2" aria-label="Available actions">
                 {available.map(value => (
-                  <button key={value} type="button" disabled={busy} aria-pressed={selected === value} onClick={() => { setAction(value); setFields({}); setEngineerName(''); setError(''); }} className="min-h-11 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold aria-pressed:border-amber-500 aria-pressed:bg-amber-50">
+                  <button key={value} type="button" disabled={busy} aria-pressed={pendingEngineer ? undefined : selected === value} onClick={() => {
+                    if (pendingEngineer) { void submit(value); return; }
+                    setAction(value); setFields({}); setEngineerName(''); setError('');
+                  }} className={pendingEngineer && value === 'accept_assignment'
+                    ? 'min-h-11 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50'
+                    : 'min-h-11 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold aria-pressed:border-amber-500 aria-pressed:bg-amber-50 disabled:opacity-50'}>
                     {actions[value].label}
                   </button>
                 ))}

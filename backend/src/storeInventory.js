@@ -45,6 +45,30 @@ export function validateStockMovement(body) {
   if (movement.serialNumbers.length > 1000 || movement.serialNumbers.some(value => !value || value.length > 160) || new Set(movement.serialNumbers.map(normal)).size !== movement.serialNumbers.length) fail('Enter up to 1,000 distinct serial numbers.');
   if (!/^[a-zA-Z0-9-]{16,80}$/.test(movement.requestId) || !STORE_MOVEMENT_TYPES.includes(movement.type)) fail('Select a movement type and reopen the form if needed.');
   if (!movement.reference) fail('A reference or reason is required.');
+  if (body?.workshopIndentAt) {
+    const indentAt = new Date(body.workshopIndentAt);
+    if (movement.type !== 'outward' || movement.referenceKind !== 'workshop' || !Number.isFinite(indentAt.getTime())) fail('Select a valid workshop indent for Stock OUT.');
+    movement.workshopIndentAt = indentAt.toISOString();
+  }
+  if (body?.serviceRequestKey) {
+    const key = text(body, 'serviceRequestKey', 40);
+    if (movement.type !== 'outward' || movement.referenceKind !== 'service' || !/^[a-f\d-]{24,36}$/i.test(key)) fail('Select a valid service material request for Stock OUT.');
+    movement.serviceRequestKey = key;
+  }
+  if (['outward', 'issue'].includes(movement.type) && (body?.challan || movement.workshopIndentAt || movement.serviceRequestKey)) {
+    if (!movement.recipient) fail('Enter the dispatch recipient.');
+    const input = body.challan || {};
+    const unitPrice = input.unitPrice === '' || input.unitPrice == null ? undefined : Number(input.unitPrice);
+    if (unitPrice !== undefined && (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e9)) fail('Enter a valid challan unit price.');
+    movement.challan = {
+      customerName: text(input, 'customerName'),
+      address: text(input, 'address', 1000),
+      customerPhone: text(input, 'customerPhone', 40),
+      receiverName: text(input, 'receiverName'),
+      receiverPhone: text(input, 'receiverPhone', 40),
+      ...(unitPrice === undefined ? {} : { unitPrice: Math.round(unitPrice * 100) / 100 }),
+    };
+  }
   if (['issue', 'return', 'consume'].includes(movement.type) && !movement.recipient) fail('Select who the stock is issued to / returned by.');
   if (movement.type === 'purchase_order' && !movement.recipient) fail('Enter the supplier name.');
   if (movement.engineerId && !/^[a-f\d]{24}$/i.test(movement.engineerId)) fail('Select a valid engineer.');
@@ -225,6 +249,7 @@ export function applyStockMovement(record, raw, actorId, actorName = '', now = n
     delta: after.quantity - before.quantity, beforeQuantity: before.quantity, afterQuantity: after.quantity, afterAvailable: after.availableQuantity,
     fingerprint: fingerprint(raw), createdAt: now, createdBy: actorId, createdByName: actorName,
   };
+  if (movement.challan) event.challan = { ...movement.challan, itemName: record.name, sku: record.sku, unit: record.unit };
   return { state: { ...state, ...(type === 'adjust' ? { importWarning: '', importReconciledAt: now } : {}), quantity: after.quantity, reservedQuantity: after.reservedQuantity, engineerQuantity: after.engineerQuantity, damagedQuantity: after.damagedQuantity, hasStockActivity: !!record.hasStockActivity || !['purchase_order', 'purchase_cancel'].includes(type), stockRevision: (record.stockRevision || 0) + 1, updatedAt: now }, event };
 }
 
@@ -236,11 +261,11 @@ export async function recordStockMovement(col, id, movement, actor, actorName = 
     if (record.movements?.length) {
       const previous = record.movements[0];
       if (previous.fingerprint ? previous.fingerprint !== fingerprint(movement) : ['type', 'quantity', 'reference', 'recipient', 'notes'].some(field => previous[field] !== movement[field])) fail('This entry was already recorded with different details. Close the form and check history.', 409);
-      return { ...summarizeStoreItem(record), duplicate: true };
+      return { ...summarizeStoreItem(record), movement: previous, duplicate: true };
     }
     const { state, event } = applyStockMovement(record, movement, actor, actorName);
     const result = await col.updateOne({ _id: id, stockRevision: Object.hasOwn(record, 'stockRevision') ? record.stockRevision : { $exists: false }, quantity: record.quantity, 'movements.requestId': { $ne: movement.requestId } }, { $set: state, $push: { movements: event } });
-    if (result.matchedCount) return { ...summarizeStoreItem({ ...record, ...state }), duplicate: false };
+    if (result.matchedCount) return { ...summarizeStoreItem({ ...record, ...state }), movement: event, duplicate: false };
   }
   fail('Stock changed while saving. Reload and try again.', 409);
 }

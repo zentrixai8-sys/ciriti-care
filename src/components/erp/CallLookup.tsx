@@ -7,12 +7,12 @@ interface LookupResult<T> { rows: T[]; exactMatchId?: string | null; hasMore?: b
 const lookupCache = new WeakMap<object, Map<string, { at: number; result: LookupResult<unknown> }>>();
 const CACHE_TTL_MS = 60_000;
 
-export function CallLookup<T extends { _id: string }>({ label, value, onChange, onSelect, load, renderOption, optionLabel, placeholder, emptyText, disabled, required, maxLength = 250, autoResolve = false, lookupWhileClosed = false, onSearching }: {
+export function CallLookup<T extends { _id: string }>({ label, value, onChange, onSelect, load, renderOption, optionLabel, placeholder, emptyText, disabled, required, maxLength = 250, autoResolve = false, lookupWhileClosed = false, onSearching, allowManualEntry = false }: {
   label: string; value: string; onChange: (value: string) => void; onSelect: (option: T) => void;
   load: (query: string) => Promise<LookupResult<T>>; renderOption: (option: T) => React.ReactNode;
   optionLabel: (option: T) => string; placeholder: string; emptyText: string;
   disabled?: boolean; required?: boolean; maxLength?: number; autoResolve?: boolean;
-  lookupWhileClosed?: boolean; onSearching?: (busy: boolean) => void;
+  lookupWhileClosed?: boolean; onSearching?: (busy: boolean) => void; allowManualEntry?: boolean;
 }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const completed = useRef<{ value: string; load: typeof load; retry: number } | null>(null);
@@ -62,7 +62,11 @@ export function CallLookup<T extends { _id: string }>({ label, value, onChange, 
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={event => { onChange(event.target.value); setOpen(true); }} onKeyDown={event => {
           if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); if (!loading && rows.length) setActive(index => event.key === 'ArrowDown' ? Math.min(index + 1, rows.length - 1) : index < 0 ? rows.length - 1 : Math.max(0, index - 1)); }
-          if (event.key === 'Enter' && open) { event.preventDefault(); if (!loading && rows.length) select(rows[active < 0 ? 0 : active]); }
+          if (event.key === 'Enter' && open) {
+            event.preventDefault();
+            if (allowManualEntry && active < 0) setOpen(false);
+            else if (!loading && rows.length) select(rows[active < 0 ? 0 : active]);
+          }
         }} />
       <button type="button" disabled={disabled} aria-label={`Show ${label.toLowerCase()} options`} aria-expanded={open} tabIndex={-1} onClick={() => { setOpen(!open); if (!open) input.current?.focus(); }} className="absolute inset-y-1 right-1 flex w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} /></button>
     </div>

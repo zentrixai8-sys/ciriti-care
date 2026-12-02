@@ -133,7 +133,6 @@ const ADMIN_NAV: NavSection[] = [
     items: [
       { key: 'reports', label: 'Reports', icon: BarChart3 },
       { key: 'training', label: 'Training Videos', icon: Video },
-      { key: 'terms', label: 'Terms Management', icon: FileText },
       { key: 'settings', label: 'Settings', icon: Settings, children: SETTINGS_SECTIONS },
     ],
   },
@@ -704,7 +703,7 @@ const NotificationBell: React.FC<{ isEmployee: boolean; userId: string; pageScop
             tone: decision.decision === 'approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600', icon: CalendarRange });
         }
         for (const sr of feed.serviceResults || []) {
-          out.push({ id: `svc-${sr._id}`, page: 'service-calls', at: tsOf(sr.createdAt), title: sr.title, sub: sr.body,
+          out.push({ id: `svc-${sr._id}`, page: sr.page === 'workshop-calls' ? 'workshop-calls' : 'service-calls', at: tsOf(sr.createdAt), title: sr.title, sub: sr.body,
             tone: /approved|assigned/i.test(sr.title) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600', icon: Bell });
         }
         for (const task of feed.tasks || []) {
@@ -2293,7 +2292,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
                 {page === 'files' && <UploadedFilesPage />}
                 {page === 'reports' && <ReportsPage user={profile} />}
-                {page === 'store' && <StoreManagementPage user={profile} onWorkshop={['admin', 'superadmin', 'inventory'].includes(user.role) ? () => go('workshop-calls') : undefined} />}
+                {page === 'store' && <StoreManagementPage user={profile} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}

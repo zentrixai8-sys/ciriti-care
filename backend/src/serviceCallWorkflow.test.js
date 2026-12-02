@@ -24,7 +24,7 @@ function matches(row, query = {}) {
     return eq(actual, value);
   });
 }
-function fixture(legacyTasks = [], kind = 'service') {
+function fixture(legacyTasks = [], kind = 'service', invoices = []) {
   const calls = [], writes = [];
   const cursor = rows => { let offset = 0, limit = Infinity; return { sort() { return this; }, skip(n) { offset = n; return this; }, limit(n) { limit = n; return this; }, async toArray() { return rows.slice(offset, offset + limit); } }; };
   const callCollection = {
@@ -50,7 +50,8 @@ function fixture(legacyTasks = [], kind = 'service') {
   };
   const db = { listCollections({ name }) { return cursor(name === 'servicetasks' && legacyTasks.length ? [{ name }] : []); }, collection(name) {
     if (name === 'servicecalls' || name === 'workshopcalls') return callCollection;
-    const rows = name === 'employees' ? accounts : name === 'servicetasks' ? legacyTasks : [];
+    if (name === 'service_material_requests') return { async updateOne() { return { matchedCount: 1 }; } };
+    const rows = name === 'employees' ? accounts : name === 'servicetasks' ? legacyTasks : name === 'billings' ? invoices : [];
     return { find(query) { return cursor(rows.filter(row => matches(row, query))); }, async findOne(query) { return rows.find(row => matches(row, query)) || null; } };
   } };
   const router = callRouter(kind, { database: async () => db });
@@ -199,24 +200,113 @@ test('forged assignment and progress fields cannot bypass the request workflow',
   assert.equal((await f.request('get', '/', 'accounts', requester)).code, 403);
   for (const role of ['user', 'employee', 'sales']) for (const method of ['GET', 'POST', 'PATCH']) assert.equal(canAccess(role, '/service-calls', method, []), true);
   assert.equal(canAccess('user', '/workshop-calls', 'GET', []), true);
-  assert.equal(canAccess('user', '/workshop-calls', 'POST', []), false);
+  assert.equal(canAccess('user', '/workshop-calls', 'POST', []), true);
+});
+
+test('onsite closure waits for the assigned engineer to confirm issued materials', async () => {
+  const f = fixture();
+  await f.request('post', '/', 'admin', admin, { ...payload, assignedToId: String(sales) });
+  await f.request('patch', '/:id/accept-assignment', 'employee', sales, { decision: 'accepted' });
+  const update = (stage, fields = {}) => f.request('patch', '/:id/stage', 'employee', sales, { stage, ...fields });
+  const estimate = await update('estimate', { problemObserved: 'Replace seal', materialRequired: true });
+  assert.equal(estimate.body.row.workflow.estimate.materialRequired, true);
+  assert.equal((await update('closed')).code, 409);
+  const requested = await update('pending', { pendingReason: 'Material Required', materialItems: [{ name: 'Seal', qty: 1 }] });
+  assert.equal(requested.body.row.workflow.materialRequest.status, 'Pending');
+  assert.equal((await update('material_received')).code, 409);
+  assert.equal((await update('closed_remote')).code, 409);
+  assert.equal((await f.request('patch', '/:id/progress', 'employee', sales, { status: 'Resolved' })).code, 409);
+  f.calls[0].workflow.materialRequest.status = 'Issued';
+  assert.equal((await update('closed')).code, 409);
+  assert.equal((await f.request('patch', '/:id/stage', 'admin', admin, { stage: 'material_received' })).code, 403);
+  const received = await update('material_received');
+  assert.equal(received.body.row.workflow.materialRequest.status, 'Received');
+  assert.equal(received.body.row.status, 'Open');
+  assert.equal((await update('material_received')).code, 200);
+  const closed = await update('closed', {
+    photoProofUrl: 'https://res.cloudinary.com/demo/image/upload/photo.jpg',
+    signatureUrl: 'https://res.cloudinary.com/demo/image/upload/signature.png',
+  });
+  assert.equal(closed.body.row.status, 'Resolved');
 });
 
 test('workshop registration and assignment persist and the Store sees only outstanding indents', async () => {
   const f = fixture([], 'workshop');
   const item = { ...payload, status: 'Waiting', receiptReference: 'IN-101', receivedCondition: 'Pump and power cable' };
-  assert.equal((await f.request('post', '/', 'admin', admin, item)).code, 200);
+  assert.equal((await f.request('post', '/', 'inventory', other, item)).code, 403);
+  assert.equal((await f.request('post', '/', 'employee', requester, item)).code, 200);
   assert.equal(f.calls[0].workshopStage, 'received');
   assert.equal(f.calls[0].workshop.receiptReference, 'IN-101');
   assert.equal((await f.request('get', '/', 'employee', sales)).body.total, 0);
+  assert.equal((await f.request('get', '/', 'employee', requester)).body.total, 1);
+  assert.equal((await f.request('patch', '/:id/workflow', 'employee', requester, { action: 'assign', engineerId: String(sales) })).code, 403);
   const assigned = await f.request('patch', '/:id/workflow', 'admin', admin, { action: 'assign', engineerId: String(sales) });
-  assert.equal(assigned.body.row.workshopStage, 'assigned');
+  assert.equal(assigned.body.row.workshopStage, 'awaiting_acceptance');
+  assert.equal(assigned.body.row.assignedToId, null);
   assert.equal(assigned.body.row.workshopVersion, 1);
   assert.equal((await f.request('get', '/', 'employee', sales)).body.total, 1);
   assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 0);
-  await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'request_parts', notes: 'Seal x 1' });
+  assert.equal((await f.request('patch', '/:id/workflow', 'employee', requester, { action: 'accept_assignment' })).code, 403);
+  assert.equal((await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'request_parts', notes: 'Seal x 1' })).code, 403);
+  const declined = await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'decline_assignment' });
+  assert.equal(declined.body.row.workshopStage, 'received');
+  assert.equal((await f.request('get', '/', 'employee', sales)).body.total, 0);
+  await f.request('patch', '/:id/workflow', 'admin', admin, { action: 'assign', engineerId: String(sales) });
+  const accepted = await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'accept_assignment' });
+  assert.equal(accepted.body.row.workshopStage, 'assigned');
+  assert.equal(accepted.body.row.assignedToId, String(sales));
+  assert.equal((await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'request_parts', notes: 'Seal x 1' })).code, 200);
   assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 1);
-  const received = await f.request('patch', '/:id/workflow', 'inventory', other, { action: 'receive_parts', notes: 'Issue slip 32' });
+  const workshopIndentAt = f.calls[0].workshop.partsIndent.requestedAt.toISOString();
+  const release = { action: 'receive_parts', notes: 'Issue slip 32', workshopIndentAt };
+  assert.equal((await f.request('patch', '/:id/workflow', 'inventory', other, release)).code, 409);
+  const getCollection = f.db.collection.bind(f.db);
+  f.db.collection = name => name === 'storeitems' ? {
+    async findOne(query) {
+      assert.deepEqual(query.movements.$elemMatch, {
+        type: 'outward', referenceKind: 'workshop', referenceId: String(f.calls[0]._id), workshopIndentAt,
+      });
+      return { _id: new ObjectId() };
+    },
+  } : getCollection(name);
+  const received = await f.request('patch', '/:id/workflow', 'inventory', other, release);
   assert.equal(received.body.row.workshop.partsIndent.receiptReference, 'Issue slip 32');
   assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 0);
+});
+
+test('workshop repair approval and spare release lead to billing, courier or installation closure', async () => {
+  const invoice = { _id: new ObjectId(), invoiceNo: 42, buyer: { name: payload.customerName } };
+  for (const dispatch of ['courier', 'installation']) {
+    const f = fixture([], 'workshop', [invoice]);
+    const action = async (role, user, action, fields = {}) => {
+      const result = await f.request('patch', '/:id/workflow', role, user, { action, ...fields });
+      assert.equal(result.code, 200, result.body?.error);
+      return result.body.row;
+    };
+    await f.request('post', '/', 'user', requester, { ...payload, status: 'Waiting' });
+    await action('admin', admin, 'assign', { engineerId: String(sales) });
+    await action('employee', sales, 'accept_assignment');
+    await action('employee', sales, 'request_approval', { notes: 'Replace seal' });
+    await action('admin', admin, 'approve');
+    await action('employee', sales, 'request_parts', { notes: 'Seal x 1' });
+    await action('inventory', other, 'receive_parts', { notes: 'Issue slip 32' });
+    const submitted = await action('employee', sales, 'submit_report', { notes: 'Seal replaced and pump tested' });
+    assert.equal(submitted.workshopStage, 'billing');
+    const billed = await action('admin', admin, 'link_invoice', { invoiceNo: '42' });
+    assert.equal(billed.workshop.invoice.number, 42);
+
+    if (dispatch === 'courier') {
+      await action('admin', admin, 'plan_courier');
+      const closed = await action('admin', admin, 'confirm_courier', { courier: 'Courier', trackingNumber: 'TRACK-42' });
+      assert.equal(closed.status, 'Completed');
+      assert.equal(closed.workshop.trackingNumber, 'TRACK-42');
+    } else {
+      await action('admin', admin, 'assign_installation', { engineerId: String(other), visitDate: '2026-12-03' });
+      const noDeposit = await f.request('patch', '/:id/workflow', 'sales', other, { action: 'close_installation', notes: 'Installed' });
+      assert.equal(noDeposit.code, 400);
+      const closed = await action('sales', other, 'close_installation', { notes: 'Installed', invoiceDeposit: 'Acknowledged INV-42' });
+      assert.equal(closed.status, 'Completed');
+      assert.equal(closed.workshop.invoiceDeposit, 'Acknowledged INV-42');
+    }
+  }
 });

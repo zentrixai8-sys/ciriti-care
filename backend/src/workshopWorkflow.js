@@ -7,7 +7,8 @@ export function workshopScope(req) {
   if (callAdmin(req.accountRole)) return {};
   if (req.accountRole === 'inventory') return { workshopStage: 'parts_requested' };
   const id = String(req.accountUserId);
-  return { assignedToId: { $in: ObjectId.isValid(id) ? [id, new ObjectId(id)] : [] } };
+  const ids = ObjectId.isValid(id) ? [id, new ObjectId(id)] : [];
+  return { $or: ['createdBy', 'assignedToId', 'pendingAssigneeId'].map(field => ({ [field]: { $in: ids } })) };
 }
 
 const text = (value, max = 5000) => String(value ?? '').trim().slice(0, max);
@@ -21,7 +22,7 @@ const activeEngineer = async (db, id) => {
   return { assignedToId: String(account._id), assignedTo: account.name };
 };
 
-export function registerWorkshopRoutes(router, database, collectionName) {
+export function registerWorkshopRoutes(router, database, collectionName, notifyAssignment) {
   router.get('/assignees', async (req, res) => {
     if (!callAdmin(req.accountRole)) return res.status(403).json({ ok: false, error: 'Only administrators can assign engineers.' });
     try { res.json({ ok: true, rows: await callAssignees(await database(), req.query.q) }); }
@@ -45,6 +46,7 @@ export function registerWorkshopRoutes(router, database, collectionName) {
         $push: { workshopHistory: { at: now, by, stage: update.stage, action: input.action } },
       });
       if (!result.matchedCount) fail(409, 'This call changed. Reopen it and try again.');
+      if (input.action === 'assign') await notifyAssignment(db, update.fields.pendingAssigneeId, row);
       res.json({ ok: true, row: await collection.findOne({ _id: row._id }) });
     } catch (error) {
       res.status(error.status || 500).json({ ok: false, error: error.status ? error.message : 'Could not update the workshop call.' });
@@ -56,6 +58,8 @@ export async function workshopTransition(db, row, input, role, userId, now) {
   const stage = row.workshopStage || (row.status === 'Completed' ? 'completed' : 'received');
   const admin = callAdmin(role);
   const engineer = workshopRoles.includes(role) && String(row.assignedToId) === String(userId);
+  const pendingEngineer = workshopRoles.includes(role) && !!row.pendingAssigneeId && String(row.pendingAssigneeId) === String(userId);
+  const clearPending = { pendingAssigneeId: null, pendingAssigneeName: '' };
   const allowed = (permission, ...stages) => {
     if (!permission) fail(403, 'You cannot perform this workshop action.');
     if (!stages.includes(stage)) fail(409, 'This action is unavailable at the current stage.');
@@ -64,9 +68,24 @@ export async function workshopTransition(db, row, input, role, userId, now) {
   const step = (next, status, fields = {}) => ({ stage: next, status, fields });
 
   switch (input.action) {
-    case 'assign':
-      allowed(admin, 'received', 'assigned');
-      return step('assigned', 'Active', { ...await activeEngineer(db, input.engineerId), assignedAt: now });
+    case 'assign': {
+      allowed(admin, 'received', 'awaiting_acceptance', 'assigned');
+      const target = await activeEngineer(db, input.engineerId);
+      return step('awaiting_acceptance', 'Waiting', {
+        assignedToId: null, assignedTo: '', assignedAt: null,
+        pendingAssigneeId: target.assignedToId, pendingAssigneeName: target.assignedTo,
+        assignmentStatus: 'pending_acceptance',
+      });
+    }
+    case 'accept_assignment':
+      allowed(pendingEngineer, 'awaiting_acceptance');
+      return step('assigned', 'Active', {
+        ...clearPending, assignedToId: String(userId), assignedTo: row.pendingAssigneeName,
+        assignedAt: now, assignmentStatus: 'accepted',
+      });
+    case 'decline_assignment':
+      allowed(pendingEngineer, 'awaiting_acceptance');
+      return step('received', 'Waiting', { ...clearPending, assignmentStatus: 'declined' });
     case 'request_approval':
       allowed(engineer, 'assigned', 'parts_received');
       return step('approval_requested', 'Hold', { 'workshop.repairPlan': notes('Diagnosis and repair plan'), 'workshop.approvedAt': null });
@@ -81,12 +100,21 @@ export async function workshopTransition(db, row, input, role, userId, now) {
       return step('parts_requested', 'Hold', {
         'workshop.partsIndent': { items: notes('Spare parts and quantities'), requestedAt: now, requestedBy: String(userId) },
       });
-    case 'receive_parts':
+    case 'receive_parts': {
       allowed(admin || role === 'inventory', 'parts_requested');
+      if (input.workshopIndentAt) {
+        const requestedAt = row.workshop?.partsIndent?.requestedAt;
+        if (!requestedAt || new Date(requestedAt).toISOString() !== input.workshopIndentAt) fail(409, 'This workshop indent changed. Reopen it and try again.');
+        const issued = await db.collection('storeitems').findOne({ movements: { $elemMatch: {
+          type: 'outward', referenceKind: 'workshop', referenceId: String(row._id), workshopIndentAt: input.workshopIndentAt,
+        } } }, { projection: { _id: 1 } });
+        if (!issued) fail(409, 'Record Stock OUT before releasing this indent.');
+      }
       return step('parts_received', 'Active', {
         'workshop.partsIndent.receivedAt': now,
         'workshop.partsIndent.receiptReference': notes('Store receipt or issue reference'),
       });
+    }
     case 'submit_report':
       allowed(engineer, 'approved', 'parts_received');
       if (!row.workshop?.approvedAt) fail(409, 'Request repair approval before submitting the report.');

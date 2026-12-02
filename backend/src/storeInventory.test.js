@@ -112,12 +112,31 @@ test('single-item stock writes are atomic, idempotent, and resolve concurrent is
     if (row.stockRevision !== filter.stockRevision || row.quantity !== filter.quantity || row.movements.some(m => m.requestId === filter['movements.requestId'].$ne)) return { matchedCount: 0 };
     Object.assign(row, structuredClone(update.$set)); row.movements.push(structuredClone(update.$push.movements)); writes++; return { matchedCount: 1 };
   } };
-  const requests = [move('issue', 4, { recipient: 'A' }), move('issue', 4, { recipient: 'B' })];
+  const requests = ['A', 'B'].map(recipient => move('issue', 4, { recipient, challan: { receiverName: recipient, unitPrice: 12.5 } }));
   const outcomes = await Promise.allSettled(requests.map(m => recordStockMovement(col, row._id, m, 'actor', 'Admin')));
   assert.equal(outcomes.filter(x => x.status === 'fulfilled').length, 1); assert.equal(row.quantity, 1); assert.equal(writes, 1);
   const success = requests[outcomes.findIndex(x => x.status === 'fulfilled')];
-  assert.equal((await recordStockMovement(col, row._id, success, 'actor')).duplicate, true); assert.equal(writes, 1);
+  const repeated = await recordStockMovement(col, row._id, success, 'actor');
+  assert.equal(repeated.duplicate, true); assert.equal(writes, 1);
+  assert.deepEqual(repeated.movement.challan, { customerName: '', address: '', customerPhone: '', receiverName: success.recipient, receiverPhone: '', unitPrice: 12.5, itemName: row.name, sku: row.sku, unit: row.unit });
+  assert.equal(repeated.movement.quantity, 4);
   await assert.rejects(recordStockMovement(col, row._id, { ...success, quantity: 3 }, 'actor'), /different details/);
+});
+
+test('workshop Stock OUT preserves its indent and challan in the ledger', () => {
+  const r = item();
+  apply(r, move('inward', 5));
+  const referenceId = new ObjectId().toString();
+  const workshopIndentAt = now.toISOString();
+  const { event } = apply(r, move('outward', 2, { recipient: 'Engineer', referenceKind: 'workshop', referenceId, workshopIndentAt }));
+  assert.equal(event.workshopIndentAt, workshopIndentAt);
+  assert.equal(event.challan.itemName, r.name);
+  assert.equal(event.referenceId, referenceId);
+  assert.equal(actual(r).quantity, 3);
+  const pipeline = storeMovementsPipeline({ referenceId, workshopIndentAt });
+  assert.equal(pipeline[0].$match.movements.$elemMatch.workshopIndentAt, workshopIndentAt);
+  assert.equal(pipeline[3].$match['movements.referenceId'], referenceId);
+  assert.throws(() => move('issue', 1, { recipient: 'Engineer', referenceKind: 'workshop', referenceId, workshopIndentAt }));
 });
 
 test('monthly reports use India calendar boundaries and literal SKU search', () => {
@@ -141,6 +160,50 @@ test('non-admin stock-count requests are rejected before accessing the database'
 });
 
 const integration = !!process.env.MONGODB_URI;
+test('service material issue requires a Stock OUT linked to the current request', async () => {
+  const id = new ObjectId();
+  const callId = String(new ObjectId());
+  const dispatchKey = '157db284-a053-465d-89b8-dff4bbe562db';
+  const request = { _id: id, callId, dispatchKey, status: 'Pending' };
+  const handlers = {};
+  const router = { use() {}, ...Object.fromEntries(['get', 'post', 'patch'].map(method => [method, (path, handler) => { handlers[method + path] = handler; }])) };
+  let hasStockOut = false;
+  const db = { collection(name) {
+    if (name === 'employees') return { async findOne() { return { name: 'Store' }; } };
+    if (name === 'storeitems') return { async findOne(query) {
+      const link = query.movements.$elemMatch;
+      assert.equal(link.serviceRequestKey, dispatchKey);
+      assert.equal(link.referenceId, callId);
+      return hasStockOut ? { _id: new ObjectId() } : null;
+    } };
+    if (name === 'service_material_requests') return {
+      async findOne() { return request; },
+      async findOneAndUpdate(_filter, update) { return Object.assign(request, update.$set); },
+      async updateOne(_filter, update) { Object.assign(request, update.$set); },
+    };
+    return { async updateOne() { return { modifiedCount: 1 }; } };
+  } };
+  const code = readFileSync(new URL('./routes/storeManagement.js', import.meta.url), 'utf8').replace(/^import .*;\r?$/gm, '').replace(/^export \{.*;\r?$/gm, '').replace('export default router;', '');
+  vm.runInNewContext(code, { Router: () => router, ObjectId, process: { env: {} }, getDb: async () => db });
+  const issue = async key => {
+    const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+    await handlers['patch/service-material-requests/:id/issue']({ params: { id: String(id) }, body: { dispatchKey: key }, accountUserId: String(new ObjectId()) }, res);
+    return res;
+  };
+  assert.equal((await issue(dispatchKey)).code, 409);
+  assert.equal(request.status, 'Pending');
+  const r = item();
+  apply(r, move('inward', 5));
+  const { event } = apply(r, move('outward', 2, { recipient: 'Engineer', referenceKind: 'service', referenceId: callId, serviceRequestKey: dispatchKey }));
+  assert.equal(event.serviceRequestKey, dispatchKey);
+  assert.equal(event.challan.itemName, r.name);
+  hasStockOut = true;
+  assert.equal((await issue('stale')).code, 409);
+  assert.equal((await issue(dispatchKey)).code, 200);
+  assert.equal(request.status, 'Issued');
+  assert.ok(request.challanRecordedAt);
+});
+
 after(async () => { if (integration) await (await getClient()).close(); });
 test('supplier filtering uses complete exact names and scopes lists, totals, history and exports', { skip: !integration }, async () => {
   const supplier = 'A. [Medical]+', a = item({ supplierName: supplier, category: 'Devices' }), b = item({ supplierName: supplier + ' Branch', category: 'Devices' }), c = item({ supplierName: 'Other supplier', category: 'Devices' });

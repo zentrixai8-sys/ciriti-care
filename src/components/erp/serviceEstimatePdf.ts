@@ -18,10 +18,14 @@ export async function downloadServiceEstimatePdf(
     items: EstimateLineItem[];
     notes?: string;
     preparedBy?: string;
+    labourCharges?: number;
+    otherCharges?: number;
   }
 ) {
   const { generateQuotationPdf } = await import('../../utils/quotationPdf');
   const savedEstimate = call.workflow?.estimate;
+  const labour = opts.labourCharges === undefined ? savedEstimate?.labourCharges : Math.round(opts.labourCharges * 100) / 100;
+  const other = opts.otherCharges === undefined ? savedEstimate?.otherCharges : Math.round(opts.otherCharges * 100) / 100;
   const issuedOn = opts.preparedAt || savedEstimate?.preparedAt || new Date();
   const year = new Date(issuedOn).getFullYear();
   const estNo = opts.estimateNo || savedEstimate?.estimateNo || `EST-${year}-${String(call._id || '0001').slice(-4).toUpperCase()}`;
@@ -59,12 +63,16 @@ export async function downloadServiceEstimatePdf(
       problemObserved: opts.problemObserved || call.description,
     },
     products,
+    otherCharges: [
+      ...(labour === undefined ? [] : [{ title: 'Service Charges', amount: labour }]),
+      ...(other === undefined ? [] : [{ title: 'Other Charges', amount: other }]),
+    ],
     taxSummary: {
       subTotal,
       taxAmount,
       gstPercentage: gstRates.values().next().value ?? 0,
       mixedGstRates: gstRates.size > 1,
-      grandTotal: Math.round((subTotal + taxAmount) * 100) / 100,
+      grandTotal: Math.round((Math.round((subTotal + taxAmount) * 100) / 100 + (labour ?? 0) + (other ?? 0)) * 100) / 100,
     },
     termsAndConditions: opts.notes,
   });
@@ -254,10 +262,10 @@ export async function createServiceClosurePdf(
   ruled('Problem Identified / Observation', opts.problemObserved || wf?.observation?.problemObserved);
   ruled('Action Taken', opts.closureNote || report?.closureNote || wf?.phone?.resolutionNote);
 
-  const parts = opts.charges ?? report?.charges ?? call.charges;
-  const labour = opts.labourCharges ?? report?.labourCharges ?? call.labourCharges;
-  const other = opts.otherCharges ?? report?.otherCharges ?? call.otherCharges;
-  const hasReportAmounts = [opts.charges, opts.labourCharges, opts.otherCharges, report?.charges, report?.labourCharges, report?.otherCharges].some(amount => amount !== undefined);
+  const parts = opts.charges ?? report?.charges ?? wf?.estimate?.spareCharges ?? call.charges;
+  const labour = opts.labourCharges ?? report?.labourCharges ?? wf?.estimate?.labourCharges ?? call.labourCharges;
+  const other = opts.otherCharges ?? report?.otherCharges ?? wf?.estimate?.otherCharges ?? call.otherCharges;
+  const hasReportAmounts = [opts.charges, opts.labourCharges, opts.otherCharges, report?.charges, report?.labourCharges, report?.otherCharges, wf?.estimate?.spareCharges].some(amount => amount !== undefined);
   const total = (hasReportAmounts ? undefined : call.grandTotal) ?? ([parts, labour, other].some(amount => amount !== undefined) ? (parts ?? 0) + (labour ?? 0) + (other ?? 0) : undefined);
   const amounts = [
     ['Spare Charges', parts],

@@ -8,6 +8,7 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { exportSheets } from './xlsxExport';
 import { StoreDetailsDialog, StoreHistoryDialog, StoreItemDialog, StoreMovementDialog, type StoreMovePreset } from './StoreForms';
 import { StockBadge, StockItemName, StockLedgerEntry, StockProgress, movementLabels, storeButton, storeDate, storeError, storePrimary, storeToday } from './storeUi';
+import { StoreRequestDispatchDialog, WorkshopStoreIndents } from './WorkshopStoreIndents';
 
 type StoreTab = 'inventory' | 'reorder' | 'engineers' | 'purchases' | 'history';
 type Modal = { kind: 'edit'; item?: StoreItem } | { kind: 'move'; itemId: string; preset: StoreMovePreset } | { kind: 'details'; itemId: string } | { kind: 'history'; item: StoreItem };
@@ -27,14 +28,16 @@ async function exportStock(rows: StoreItem[], print: boolean) {
   await exportSheets(`stock-report-${storeToday()}.xlsx`, [{ name: 'Stock Report', rows: [headings, ...cells.map(row => row.map(value => value ?? ''))] }]);
 }
 
-export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWorkshop?: () => void }) {
+export function StoreManagementPage({ user }: { user: ErpUser }) {
   const canAdjust = ['admin', 'superadmin'].includes(user.role);
   const [tab, setTab] = useState<StoreTab>('inventory'), [q, setQ] = useState(''), [category, setCategory] = useState(''), [supplier, setSupplier] = useState(''), [level, setLevel] = useState('all'), [month, setMonth] = useState(() => storeToday().slice(0, 7)), [page, setPage] = useState(1), [subFilter, setSubFilter] = useState('');
   const [data, setData] = useState<StoreListResponse | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0);
   const [list, setList] = useState<SecondaryList | null>(null), [listTotal, setListTotal] = useState(0), [listLoading, setListLoading] = useState(false), [listError, setListError] = useState('');
   const [lookups, setLookups] = useState<StoreLookups>(emptyLookups), [lookupError, setLookupError] = useState(''), [lookupRevision, setLookupRevision] = useState(0);
   const [modal, setModal] = useState<Modal | null>(null), [success, setSuccess] = useState(''), [exporting, setExporting] = useState(false);
-  const [serviceMatReqs, setServiceMatReqs] = useState<ServiceMaterialRequest[]>([]), [issuingMatId, setIssuingMatId] = useState('');
+  const [serviceMatReqs, setServiceMatReqs] = useState<ServiceMaterialRequest[]>([]);
+  const [selectedServiceRequest, setSelectedServiceRequest] = useState<ServiceMaterialRequest | null>(null);
+  const [serviceRequestsError, setServiceRequestsError] = useState('');
   const request = useRef(0);
   const stockPage = ['inventory', 'reorder'].includes(tab) ? page : 1;
   const effectiveLevel = tab === 'reorder' ? 'reorder' : tab === 'inventory' ? level : 'all';
@@ -47,17 +50,20 @@ export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWor
     let active = true; setLookupError(''); erpApi.storeLookups().then(result => { if (active) setLookups(result); }).catch(error => { if (active) setLookupError(storeError(error)); }); return () => { active = false; };
   }, [lookupRevision, revision]);
   useEffect(() => {
-    let active = true; erpApi.storeServiceMaterialRequests().then(result => { if (active && Array.isArray(result.rows)) setServiceMatReqs(result.rows); }).catch(() => {}); return () => { active = false; };
+    let active = true, latest = 0;
+    const load = () => {
+      const requestId = ++latest;
+      erpApi.storeServiceMaterialRequests().then(({ rows }) => {
+        if (!active || requestId !== latest) return;
+        setServiceMatReqs(rows);
+        setServiceRequestsError('');
+      }).catch(error => { if (active && requestId === latest) setServiceRequestsError(storeError(error)); });
+    };
+    load();
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 15000);
+    window.addEventListener('focus', load);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', load); };
   }, [revision]);
-  const issueServiceMaterial = async (reqId: string) => {
-    if (!reqId || issuingMatId) return;
-    setIssuingMatId(reqId); setError(''); setSuccess('');
-    try {
-      await erpApi.issueServiceMaterialRequest(reqId);
-      setSuccess('Material marked as Issued. Engineer has been notified to proceed with job closure.');
-      setRevision(v => v + 1);
-    } catch (err) { setError(storeError(err)); } finally { setIssuingMatId(''); }
-  };
   useEffect(() => {
     if (tab === 'inventory' || tab === 'reorder') return;
     let active = true; setListLoading(true); setListError('');
@@ -75,7 +81,7 @@ export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWor
   const changeTab = (value: StoreTab) => { setTab(value); setPage(1); setSubFilter(''); };
   const chooseLevel = (value: string) => { changeTab('inventory'); setLevel(value); };
   const move = (itemId: string, preset: StoreMovePreset) => { setSuccess(''); setModal({ kind: 'move', itemId, preset }); };
-  const saved = () => { setModal(null); setSuccess('Saved. Stock balances, reorder suggestions and activity history are updated.'); setRevision(value => value + 1); };
+  const saved = (message?: string) => { setModal(null); setSuccess(message || 'Saved. Stock balances, reorder suggestions and activity history are updated.'); setRevision(value => value + 1); };
   const report = async (print = false) => { if (exporting) return; setExporting(true); setError(''); try { const result = await erpApi.storeExport({ q, category, supplier, level: effectiveLevel }); await exportStock(result.rows, print); } catch (error) { setError(storeError(error)); } finally { setExporting(false); } };
   const number = (value?: number) => error || value === undefined ? '—' : value.toLocaleString('en-IN');
   const stockView = tab === 'inventory' || tab === 'reorder';
@@ -99,24 +105,24 @@ export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWor
       <CustomSelect ariaLabel="Stock level" disabled={!stockView || tab === 'reorder'} value={effectiveLevel} onChange={value => { setLevel(value); setPage(1); }} options={[{ value: 'all', label: 'All stock levels' }, { value: 'low', label: '🔴 Low / out of stock' }, { value: 'medium', label: '🟡 Medium stock' }, { value: 'high', label: '🟢 High / sufficient' }, { value: 'reorder', label: 'Needs reordering' }]} />
       <div className="flex min-w-0 items-center gap-2"><input aria-label="Stock report month" type="month" min="1900-01" max="9998-12" value={month} onChange={event => { setMonth(event.target.value); setPage(1); }} className="min-h-11 min-w-0 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-amber-600" />{month && <button aria-label="All months" className="shrink-0 text-xs font-semibold text-slate-700 underline" onClick={() => { setMonth(''); setPage(1); }}>All</button>}</div>
     </div><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 flex-1 text-[11px] font-medium leading-relaxed text-slate-600">Stock levels show current available quantity. Month filters the IN/OUT totals and movement history. Expired, damaged and reserved quantities are excluded from available stock.</p><button type="button" className={storeButton + ' shrink-0'} onClick={() => { setQ(''); setCategory(''); setSupplier(''); setLevel('all'); setMonth(''); changeTab('inventory'); }}>Reset filters</button></div></div>
-    {onWorkshop && <button type="button" className={storeButton} onClick={onWorkshop}>Workshop spare-parts indents</button>}
-    {serviceMatReqs.some(r => r.status === 'Requested') && (
+    {(canAdjust || user.role === 'inventory') && <WorkshopStoreIndents lookups={lookups} onStockSaved={saved} />}
+    {serviceRequestsError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Service Call Material Requests: {serviceRequestsError} <button type="button" onClick={() => setRevision(value => value + 1)} className="font-bold underline">Retry</button></p>}
+    {serviceMatReqs.length > 0 && (
       <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-amber-950">Service Call Material Requests ({serviceMatReqs.filter(r => r.status === 'Requested').length} pending)</h3>
-            <p className="text-xs text-amber-900">Engineers requested these spare parts/materials for onsite service calls. Issue them so the engineer can complete &amp; close the call.</p>
+            <h3 className="text-sm font-bold text-amber-950">Service Call Material Requests ({serviceMatReqs.length} pending)</h3>
           </div>
         </div>
         <div className="mt-3 grid gap-2.5 md:grid-cols-2">
-          {serviceMatReqs.filter(r => r.status === 'Requested').map(req => (
+          {serviceMatReqs.map(req => (
             <div key={req._id || req.callId} className="flex flex-col justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold text-slate-950">{req.customerName} {req.requestId ? <span className="font-mono text-[11px] text-slate-500">({req.requestId})</span> : null}</p>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Requested</span>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">{req.status === 'Issued' ? 'Challan pending' : 'Requested'}</span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-600">Engineer: <strong className="text-slate-800">{req.engineerName}</strong>{req.equipmentName ? ` · ${req.equipmentName}` : ''}</p>
+                <p className="mt-0.5 text-[11px] text-slate-600">Engineer: <strong className="text-slate-800">{req.engineerName || req.requestedBy || '?'}</strong>{req.equipmentName ? ` · ${req.equipmentName}` : ''}</p>
                 <ul className="mt-2 space-y-1 text-xs text-slate-800">
                   {(req.items || []).map((it, idx) => (
                     <li key={idx} className="flex items-center justify-between rounded bg-slate-50 px-2 py-1">
@@ -130,12 +136,12 @@ export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWor
               <div className="flex justify-end pt-1">
                 <button
                   type="button"
-                  disabled={issuingMatId === req._id}
-                  onClick={() => req._id && issueServiceMaterial(req._id)}
+                  disabled={!req._id || !req.callId}
+                  onClick={() => setSelectedServiceRequest(req)}
                   className={storePrimary + ' !min-h-9 !px-3 !text-xs'}
                 >
-                  {issuingMatId === req._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  Mark Material Issued
+                  <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  Record Stock OUT
                 </button>
               </div>
             </div>
@@ -164,6 +170,19 @@ export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWor
     {visibleTotal > 25 && <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700"><p>Page {page} of {Math.ceil(visibleTotal / 25)}</p><div className="flex gap-2"><button className={storeButton} disabled={contentLoading || page === 1} onClick={() => setPage(value => value - 1)}><ChevronLeft className="h-4 w-4" />Previous</button><button className={storeButton} disabled={contentLoading || page * 25 >= visibleTotal} onClick={() => setPage(value => value + 1)}>Next<ChevronRight className="h-4 w-4" /></button></div></div>}
     {modal?.kind === 'edit' && <StoreItemDialog initial={modal.item} lookups={lookups} onClose={() => setModal(null)} onSaved={saved} />}
     {modal?.kind === 'move' && <StoreMovementDialog itemId={modal.itemId} preset={modal.preset} lookups={lookups} canAdjust={canAdjust} onClose={() => setModal(null)} onSaved={saved} />}
+    {selectedServiceRequest?._id && <StoreRequestDispatchDialog
+      requestId={selectedServiceRequest._id} customerName={selectedServiceRequest.customerName} equipmentName={selectedServiceRequest.equipmentName}
+      recipient={selectedServiceRequest.engineerName || selectedServiceRequest.requestedBy || selectedServiceRequest.customerName}
+      requestedAt={selectedServiceRequest.requestedAt}
+      items={selectedServiceRequest.items.map(item => `${item.name} × ${item.qty}${item.note ? ` · ${item.note}` : ''}`).join('\n')}
+      link={{ serviceRequest: { callId: selectedServiceRequest.callId, key: selectedServiceRequest.dispatchKey || selectedServiceRequest._id, customerName: selectedServiceRequest.customerName } }}
+      lookups={lookups} onClose={() => setSelectedServiceRequest(null)} onStockSaved={saved}
+      onRelease={() => {
+        setServiceMatReqs(rows => rows.filter(row => row._id !== selectedServiceRequest._id));
+        setSelectedServiceRequest(null);
+        saved('Material issue and delivery challan recorded.');
+      }}
+    />}
     {modal?.kind === 'history' && <StoreHistoryDialog item={modal.item} onClose={() => setModal(null)} />}
     {modal?.kind === 'details' && <StoreDetailsDialog itemId={modal.itemId} onClose={() => setModal(null)} onMove={preset => move(modal.itemId, preset)} onHistory={item => setModal({ kind: 'history', item })} />}
   </section>;
