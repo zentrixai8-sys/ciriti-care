@@ -18,6 +18,7 @@ const configs = { service: { title: 'Service Calls', statuses: ['Open', 'Pending
 export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'workshop'; user: ErpUser; onBilling?: () => void }) {
   const config = configs[kind], Icon = kind === 'service' ? Bell : Package;
   const service = kind === 'service', manage = ['admin', 'superadmin'].includes(user.role);
+  const canRaiseWorkshopTicket = manage || ['employee', 'user', 'sales'].includes(user.role);
   const [rows, setRows] = useState<CallRecord[]>([]), [total, setTotal] = useState(0), [counts, setCounts] = useState<Record<string, number>>({}), [unassigned, setUnassigned] = useState(0);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [q, setQ] = useState(''), [status, setStatus] = useState(''), [scheduledDate, setScheduledDate] = useState(''), [view, setView] = useState(''), [page, setPage] = useState(1), [revision, setRevision] = useState(0), [form, setForm] = useState<CallRecord | null>(null);
   const now = new Date();
@@ -107,11 +108,11 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
         <span className="rounded-lg bg-white p-2 ring-1 ring-slate-200"><Icon className="h-6 w-6 text-slate-800" /></span>
         <div>
           <h2 className="text-lg font-bold text-slate-900">{service ? 'Service requests' : config.title + ' directory'}</h2>
-          <p className="mt-1 text-xs font-medium text-slate-600">{service ? manage ? 'Review incoming requests, assign your team and track progress.' : 'Raise a request or manage the calls assigned to you.' : user.role === 'inventory' ? 'Review workshop spare-parts indents and record release to engineers.' : 'Track equipment receipt, repair approval, billing and handover.'}</p>
+          <p className="mt-1 text-xs font-medium text-slate-600">{service ? manage ? 'Review incoming requests, assign your team and track progress.' : 'Raise a request or manage the calls assigned to you.' : user.role === 'inventory' ? 'Review workshop spare-parts indents and record release to engineers.' : manage ? 'Track equipment receipt, repair approval, billing and handover.' : 'Raise a workshop ticket or review calls assigned to you.'}</p>
         </div>
       </div>
-      {(service || manage || ['employee', 'user', 'sales'].includes(user.role)) && <button type="button" onClick={add} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white sm:w-auto">
-        <Plus aria-hidden="true" className="h-4 w-4" />{service ? 'Raise request' : 'Raise ticket'}
+      {(service || canRaiseWorkshopTicket) && <button type="button" onClick={add} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white sm:w-auto">
+        <Plus aria-hidden="true" className="h-4 w-4" />{service ? 'Raise request' : 'Raise workshop ticket'}
       </button>}
     </div>
     <div className={'erp-summary-grid grid grid-cols-2 gap-3 ' + (service ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
