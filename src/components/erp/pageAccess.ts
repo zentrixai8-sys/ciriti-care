@@ -3,6 +3,7 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'training', label: 'Training Videos' }, { key: 'store', label: 'Store Management' },
   { key: 'expenses', label: 'Expenses' },
   { key: 'service-calls', label: 'Service Calls' },
+  { key: 'workshop-calls', label: 'Workshop Calls' },
   { key: 'pms', label: 'PMS (Preventive Maintenance)' },
   { key: 'attendance', label: 'Attendance' }, { key: 'leaves', label: 'Leave' },
   { key: 'so', label: 'Sales Orders (SO)' }, { key: 'quotation', label: 'Quotation' },

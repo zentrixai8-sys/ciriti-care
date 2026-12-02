@@ -24,7 +24,7 @@ function matches(row, query = {}) {
     return eq(actual, value);
   });
 }
-function fixture(legacyTasks = []) {
+function fixture(legacyTasks = [], kind = 'service') {
   const calls = [], writes = [];
   const cursor = rows => { let offset = 0, limit = Infinity; return { sort() { return this; }, skip(n) { offset = n; return this; }, limit(n) { limit = n; return this; }, async toArray() { return rows.slice(offset, offset + limit); } }; };
   const callCollection = {
@@ -42,7 +42,9 @@ function fixture(legacyTasks = []) {
         const parent = parts.reduce((target, part) => (target[part] ??= {}), row);
         parent[field] = value;
       }
+      for (const [key, value] of Object.entries(update.$inc || {})) row[key] = (row[key] || 0) + value;
       if (update.$push?.assignmentHistory) row.assignmentHistory = [...(row.assignmentHistory || []), ...update.$push.assignmentHistory.$each].slice(-100);
+      if (update.$push?.workshopHistory) row.workshopHistory = [...(row.workshopHistory || []), update.$push.workshopHistory];
       writes.push(update); return { matchedCount: 1 };
     },
   };
@@ -51,7 +53,7 @@ function fixture(legacyTasks = []) {
     const rows = name === 'employees' ? accounts : name === 'servicetasks' ? legacyTasks : [];
     return { find(query) { return cursor(rows.filter(row => matches(row, query))); }, async findOne(query) { return rows.find(row => matches(row, query)) || null; } };
   } };
-  const router = callRouter('service', { database: async () => db });
+  const router = callRouter(kind, { database: async () => db });
   async function request(method, path, role, userId, body = {}, query = {}) {
     const layer = router.stack.find(layer => layer.route?.path === path && layer.route.methods[method]);
     const req = { body, query, params: { id: body._id || String(calls[0]?._id || new ObjectId()) }, accountRole: role, accountUserId: String(userId) };
@@ -196,5 +198,25 @@ test('forged assignment and progress fields cannot bypass the request workflow',
   const people = await f.request('get', '/assignees', 'admin', admin); assert.equal(people.body.rows.length, 3); assert.ok(people.body.rows.every(row => !('email' in row) && !('password' in row)));
   assert.equal((await f.request('get', '/', 'accounts', requester)).code, 403);
   for (const role of ['user', 'employee', 'sales']) for (const method of ['GET', 'POST', 'PATCH']) assert.equal(canAccess(role, '/service-calls', method, []), true);
-  assert.equal(canAccess('user', '/workshop-calls', 'GET', []), false);
+  assert.equal(canAccess('user', '/workshop-calls', 'GET', []), true);
+  assert.equal(canAccess('user', '/workshop-calls', 'POST', []), false);
+});
+
+test('workshop registration and assignment persist and the Store sees only outstanding indents', async () => {
+  const f = fixture([], 'workshop');
+  const item = { ...payload, status: 'Waiting', receiptReference: 'IN-101', receivedCondition: 'Pump and power cable' };
+  assert.equal((await f.request('post', '/', 'admin', admin, item)).code, 200);
+  assert.equal(f.calls[0].workshopStage, 'received');
+  assert.equal(f.calls[0].workshop.receiptReference, 'IN-101');
+  assert.equal((await f.request('get', '/', 'employee', sales)).body.total, 0);
+  const assigned = await f.request('patch', '/:id/workflow', 'admin', admin, { action: 'assign', engineerId: String(sales) });
+  assert.equal(assigned.body.row.workshopStage, 'assigned');
+  assert.equal(assigned.body.row.workshopVersion, 1);
+  assert.equal((await f.request('get', '/', 'employee', sales)).body.total, 1);
+  assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 0);
+  await f.request('patch', '/:id/workflow', 'employee', sales, { action: 'request_parts', notes: 'Seal x 1' });
+  assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 1);
+  const received = await f.request('patch', '/:id/workflow', 'inventory', other, { action: 'receive_parts', notes: 'Issue slip 32' });
+  assert.equal(received.body.row.workshop.partsIndent.receiptReference, 'Issue slip 32');
+  assert.equal((await f.request('get', '/', 'inventory', other)).body.total, 0);
 });

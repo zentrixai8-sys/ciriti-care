@@ -27,7 +27,7 @@ async function exportStock(rows: StoreItem[], print: boolean) {
   await exportSheets(`stock-report-${storeToday()}.xlsx`, [{ name: 'Stock Report', rows: [headings, ...cells.map(row => row.map(value => value ?? ''))] }]);
 }
 
-export function StoreManagementPage({ user }: { user: ErpUser }) {
+export function StoreManagementPage({ user, onWorkshop }: { user: ErpUser; onWorkshop?: () => void }) {
   const canAdjust = ['admin', 'superadmin'].includes(user.role);
   const [tab, setTab] = useState<StoreTab>('inventory'), [q, setQ] = useState(''), [category, setCategory] = useState(''), [supplier, setSupplier] = useState(''), [level, setLevel] = useState('all'), [month, setMonth] = useState(() => storeToday().slice(0, 7)), [page, setPage] = useState(1), [subFilter, setSubFilter] = useState('');
   const [data, setData] = useState<StoreListResponse | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0);
@@ -99,6 +99,7 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
       <CustomSelect ariaLabel="Stock level" disabled={!stockView || tab === 'reorder'} value={effectiveLevel} onChange={value => { setLevel(value); setPage(1); }} options={[{ value: 'all', label: 'All stock levels' }, { value: 'low', label: '🔴 Low / out of stock' }, { value: 'medium', label: '🟡 Medium stock' }, { value: 'high', label: '🟢 High / sufficient' }, { value: 'reorder', label: 'Needs reordering' }]} />
       <div className="flex min-w-0 items-center gap-2"><input aria-label="Stock report month" type="month" min="1900-01" max="9998-12" value={month} onChange={event => { setMonth(event.target.value); setPage(1); }} className="min-h-11 min-w-0 w-full rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-amber-600" />{month && <button aria-label="All months" className="shrink-0 text-xs font-semibold text-slate-700 underline" onClick={() => { setMonth(''); setPage(1); }}>All</button>}</div>
     </div><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="min-w-0 flex-1 text-[11px] font-medium leading-relaxed text-slate-600">Stock levels show current available quantity. Month filters the IN/OUT totals and movement history. Expired, damaged and reserved quantities are excluded from available stock.</p><button type="button" className={storeButton + ' shrink-0'} onClick={() => { setQ(''); setCategory(''); setSupplier(''); setLevel('all'); setMonth(''); changeTab('inventory'); }}>Reset filters</button></div></div>
+    {onWorkshop && <button type="button" className={storeButton} onClick={onWorkshop}>Workshop spare-parts indents</button>}
     {serviceMatReqs.some(r => r.status === 'Requested') && (
       <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">

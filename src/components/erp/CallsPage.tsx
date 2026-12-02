@@ -7,9 +7,10 @@ import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
 import { CallForm } from './CallForm';
 import { CallProgressDialog } from './CallProgressDialog';
+import { WorkshopCallDialog, workshopStageLabel } from './WorkshopCallDialog';
 import { CallCoverageBadge } from './CallEquipmentDetails';
 const configs = { service: { title: 'Service Calls', statuses: ['Open', 'Pending', 'Escalated', 'Resolved'], done: 'Resolved' }, workshop: { title: 'Workshop Calls', statuses: ['Waiting', 'Active', 'Hold', 'Completed'], done: 'Completed' } };
-export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: ErpUser }) {
+export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'workshop'; user: ErpUser; onBilling?: () => void }) {
   const config = configs[kind], Icon = kind === 'service' ? Bell : Package;
   const service = kind === 'service', manage = ['admin', 'superadmin'].includes(user.role);
   const [rows, setRows] = useState<CallRecord[]>([]), [total, setTotal] = useState(0), [counts, setCounts] = useState<Record<string, number>>({}), [unassigned, setUnassigned] = useState(0);
@@ -30,8 +31,8 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     setLoading(true);
     const timer = window.setTimeout(() => load(), q.trim() ? 250 : 0);
     const refresh = () => { if (!document.hidden) load(true); };
-    const poll = service ? window.setInterval(refresh, 15000) : undefined;
-    if (service) { window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh); }
+    const poll = window.setInterval(refresh, 15000);
+    window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
     return () => { alive = false; clearTimeout(timer); clearInterval(poll); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [kind, q, status, scheduledDate, view, page, revision, user.id]);
   const all = Object.values(counts).reduce((a, b) => a + b, 0), completed = counts[config.done] || 0;
@@ -79,12 +80,12 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
         <span className="rounded-lg bg-white p-2 ring-1 ring-slate-200"><Icon className="h-6 w-6 text-slate-800" /></span>
         <div>
           <h2 className="text-lg font-bold text-slate-900">{service ? 'Service requests' : config.title + ' directory'}</h2>
-          <p className="mt-1 text-xs font-medium text-slate-600">{service ? manage ? 'Review incoming requests, assign your team and track progress.' : 'Raise a request or manage the calls assigned to you.' : 'Track customer equipment, assignments and progress.'}</p>
+          <p className="mt-1 text-xs font-medium text-slate-600">{service ? manage ? 'Review incoming requests, assign your team and track progress.' : 'Raise a request or manage the calls assigned to you.' : user.role === 'inventory' ? 'Review workshop spare-parts indents and record release to engineers.' : 'Track equipment receipt, repair approval, billing and handover.'}</p>
         </div>
       </div>
-      <button type="button" onClick={add} className={'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white' + (service ? ' w-full sm:w-auto' : '')}>
-        <Plus aria-hidden="true" className="h-4 w-4" />{service ? 'Raise request' : 'Add call'}
-      </button>
+      {(service || manage) && <button type="button" onClick={add} className={'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#2b2b2b] px-4 text-sm font-semibold text-white' + (service ? ' w-full sm:w-auto' : '')}>
+        <Plus aria-hidden="true" className="h-4 w-4" />{service ? 'Raise request' : 'Register equipment'}
+      </button>}
     </div>
     <div className={'erp-summary-grid grid grid-cols-2 gap-3 ' + (service ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
       <DirectoryStat loading={loading} label={service ? 'Total requests' : 'Total calls'} value={loading || error ? '—' : String(all)} icon={Icon} description={service && !manage ? 'Your raised and assigned requests' : 'All calls in this directory'} />
@@ -96,6 +97,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
     <div className="flex flex-wrap items-center gap-3">
       <div className="relative w-full sm:max-w-md"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" /><input aria-label="Search calls" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="Search customer, equipment, sales person..." className="min-h-11 w-full rounded-xl border border-slate-400 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-amber-600" /></div>
       <CustomSelect ariaLabel="Filter call status" value={status} onChange={v => { setStatus(v); setPage(1); }} className="w-full sm:w-44" options={[{ value: '', label: 'All statuses' }, ...config.statuses.map(value => ({ value, label: value }))]} />
+      {!service && manage && <CustomSelect ariaLabel="Workshop queue" value={view} onChange={v => { setView(v); setPage(1); }} className="w-full sm:w-52" options={[{ value: '', label: 'All workshop calls' }, { value: 'spares', label: 'Spare-parts indents' }, { value: 'billing', label: 'Ready for billing' }, { value: 'approval', label: 'Repair approvals' }]} />}
       <div className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-400 bg-white px-2 py-1">
         <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
         <button
@@ -132,7 +134,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
       const summaryStatus = row.assignmentStatus === 'pending_acceptance' ? 'Awaiting acceptance' : row.status;
       const closedServiceCall = service && row.status === config.done;
       const inlineOpen = service && !manage && expanded && inlineCallId === row._id;
-      const actionLabel = !service ? 'View / Update' : manage ? 'Assign / Update'
+      const actionLabel = !service ? 'View workflow' : manage ? 'Assign / Update'
         : row.assignmentStatus === 'pending_acceptance' && row.pendingAssigneeId === user.id ? 'Accept / View'
           : row.canUpdate && row.status !== config.done ? 'Update progress' : 'View request';
       return <tr key={row._id} className={'border-b border-slate-200 last:border-0 ' + (isToday ? 'bg-amber-50/80 border-l-4 border-l-amber-500' : 'even:bg-slate-50') + (service && !expanded ? ' service-call-collapsed' : '') + (inlineOpen ? ' service-call-editing' : '')}>
@@ -170,7 +172,7 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
       <td data-label="Assigned to" className="p-3"><div className={service ? "min-w-0 sm:contents" : "contents"}>{service && row.assignmentStatus === 'requested' ? <div className="space-y-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Self-assign requested</span><p className="text-xs font-semibold text-slate-800">{row.requestedAssigneeName || 'Employee'}</p>{manage && <div className="flex flex-wrap gap-1.5 pt-0.5"><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'approved')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60">{deciding === row._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}Approve</button><button type="button" disabled={deciding === row._id} onClick={() => decide(row._id!, 'rejected')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-60"><XCircle className="h-3 w-3" />Reject</button></div>}</div> : service && row.assignmentStatus === 'pending_acceptance' ? <div className="space-y-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Pending acceptance</span><p className="text-xs font-semibold text-slate-800">{row.pendingAssigneeName || 'Assigned User'}</p>{(!manage && String(row.pendingAssigneeId || '') === String(user.id || '')) && <div className="flex flex-wrap gap-1.5 pt-0.5"><button type="button" disabled={deciding === row._id} onClick={() => acceptAssignment(row._id!, 'accepted')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60">{deciding === row._id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}Accept</button><button type="button" disabled={deciding === row._id} onClick={() => acceptAssignment(row._id!, 'declined')} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-60"><XCircle className="h-3 w-3" />Decline</button></div>}</div> : <><p className={!row.assignedToId && service ? 'text-xs font-semibold text-amber-800' : 'font-semibold'}>{row.assignedTo || (service ? 'Awaiting admin assignment' : '—')}</p>{service && row.assignmentStatus === 'rejected' && !row.assignedToId && <p className="mt-1 text-[11px] font-semibold text-rose-700">Self-assign rejected</p>}{service && row.assignmentStatus === 'declined' && !row.assignedToId && <p className="mt-1 text-[11px] font-semibold text-rose-700">Declined by user</p>}{service && row.assignedTo && !row.assignedToId && <p className="mt-1 text-xs text-amber-800">Link an employee account</p>}{row.assignedAt && <p className="mt-1 text-xs text-slate-600">Assigned {fmtDate(row.assignedAt)}</p>}</>}</div></td>
       <td data-label="Scheduled" className="p-3"><div className={service ? "min-w-0 sm:contents" : "contents"}>{isToday && <span className="mb-1 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">Today</span>}{!isToday && isOverdue && <span className="mb-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Overdue</span>}<p className={isToday ? 'font-bold text-amber-950' : ''}>{row.scheduledDate ? fmtDate(row.scheduledDate) : '—'}</p>{row.taskTime && <p className="mt-0.5 text-xs text-slate-600">{row.taskTime}</p>}{!service && <p className="mt-1 text-xs text-slate-600">Created {fmtDate(row.createdAt)}</p>}</div></td>
       {service && <td data-label="Site / Charges" className={'p-3' + (row.siteType || row.grandTotal || row.charges || row.labourCharges || row.servicePdf ? '' : ' service-call-empty-site')}><div className="min-w-0 space-y-1">{row.siteType ? <span className={'inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ' + (row.siteType === 'Offsite' ? 'bg-violet-100 text-violet-800' : 'bg-sky-100 text-sky-800')}>{row.siteType}</span> : <span className="text-xs text-slate-400">—</span>}{(row.grandTotal || row.charges || row.labourCharges) ? <p className="text-xs font-bold tabular-nums text-slate-900">{fmtMoney(row.grandTotal || ((row.charges || 0) + (row.labourCharges || 0) + (row.otherCharges || 0)))}</p> : null}{row.servicePdf && <a href={resolveServerFileUrl(row.servicePdf.includes('/') ? row.servicePdf : `servicePdf/${row.servicePdf}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 hover:underline">PDF <ExternalLink className="h-3 w-3" /></a>}</div></td>}
-      <td data-label="Priority / status" className="p-3"><div className={service ? "min-w-0 sm:contents" : "contents"}><span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (row.status === config.done ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900')}>{row.status}</span>{row.legacyStatus && <p className="mt-1 text-[10px] font-semibold text-slate-500">{row.legacyStatus}</p>}<p className="mt-1 text-xs font-semibold">{row.priority}</p></div></td>
+      <td data-label="Priority / status" className="p-3"><div className={service ? "min-w-0 sm:contents" : "contents"}><span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (row.status === config.done ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900')}>{row.status}</span>{!service && <p className="mt-1 text-xs font-semibold text-slate-700">{workshopStageLabel(row)}</p>}{row.legacyStatus && <p className="mt-1 text-[10px] font-semibold text-slate-500">{row.legacyStatus}</p>}<p className="mt-1 text-xs font-semibold">{row.priority}</p></div></td>
       <td data-label="Issue / notes" className="max-w-xs whitespace-pre-wrap break-words p-3 text-xs leading-5"><div className={service ? "min-w-0 sm:contents" : "contents"}>{row.description}{row.notes && <p className="mt-2 text-slate-600">Notes: {row.notes}</p>}</div></td>
       <td data-label="Action" className={'p-3' + (closedServiceCall && !manage ? ' service-call-desktop-action' : '')}>
         {closedServiceCall && (
@@ -205,6 +207,8 @@ export function CallsPage({ kind, user }: { kind: 'service' | 'workshop'; user: 
       )}
     </tr>; })}</tbody></table></div>}
     {total > 25 && <div className="flex items-center justify-between text-xs"><button disabled={page === 1 || loading} onClick={() => setPage(p => p - 1)} className="min-h-10 disabled:opacity-40">Previous</button><span>Page {page} of {Math.ceil(total / 25)}</span><button disabled={page * 25 >= total || loading} onClick={() => setPage(p => p + 1)} className="min-h-10 disabled:opacity-40">Next</button></div>}
-    {form && (service && !manage && form._id ? <CallProgressDialog call={form} userId={user.id} onClose={() => setForm(null)} onSaved={saved} /> : <CallForm kind={kind} canManage={!service || manage} initial={form} onClose={() => setForm(null)} onSaved={saved} />)}
+    {form && (!service && form._id ? <WorkshopCallDialog call={form} user={user} onClose={() => setForm(null)} onUpdated={saved} onBilling={onBilling} />
+      : service && !manage && form._id ? <CallProgressDialog call={form} userId={user.id} onClose={() => setForm(null)} onSaved={saved} />
+        : <CallForm kind={kind} canManage={manage} initial={form} onClose={() => setForm(null)} onSaved={saved} />)}
   </section>;
 }

@@ -7,7 +7,7 @@ const endpoints = {
   hr: ['expenses', 'career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
   sales: ['customer-equipment', 'enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
   accounts: ['expenses', 'billings', 'payment-followups', 'company-settings'],
-  inventory: ['products', 'parts', 'store-management'],
+  inventory: ['products', 'parts', 'store-management', 'workshop-calls'],
 };
 export function canAccess(role, path, method = 'GET', pages) {
   if (path.split('/')[1] === 'reports') return method === 'GET' && ['admin', 'superadmin', 'employee', 'user', 'sales'].includes(role);

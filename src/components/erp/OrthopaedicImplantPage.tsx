@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity, AlertTriangle, CheckCircle2, ClipboardCheck, Eye, FileText,
-  Package, Plus, Receipt, RotateCcw, Search, ShieldCheck, Trash2, Truck, Upload, X,
+  Activity, AlertTriangle, CheckCircle2, ClipboardCheck, Download, Eye, FileText, Share2,
+  Package, Plus, RotateCcw, Search, Trash2, Truck, Upload, X,
 } from 'lucide-react';
 import {
   erpApi, fmtDate, fmtMoney,
@@ -11,25 +11,21 @@ import { PaginationBar } from './PaginationBar';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CustomSelect } from './CustomSelect';
 import { uploadToCloudinary } from '../../utils/cloudinary';
+import { createImplantChallan } from './implantChallanPdf';
 
 const STAGE_META: { key: OrthoStage; step: number; label: string; short: string; tone: string }[] = [
-  { key: 'requested', step: 1, label: '1. Request via Call', short: 'Request', tone: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { key: 'ready', step: 2, label: '2. Readiness & CSSD', short: 'Ready/CSSD', tone: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  { key: 'dispatched', step: 3, label: '3. Physical Delivery', short: 'Dispatched', tone: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { key: 'handover_confirmed', step: 4, label: '4. Handover Confirmed', short: 'Handover', tone: 'bg-teal-50 text-teal-700 border-teal-200' },
-  { key: 'consumed', step: 5, label: '5. Surgery Consumption', short: 'Consumed', tone: 'bg-purple-50 text-purple-700 border-purple-200' },
-  { key: 'reconciled', step: 6, label: '6. Return & Reconciliation', short: 'Reconciled', tone: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-  { key: 'billed', step: 7, label: '7. GST Billed', short: 'Billed', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  { key: 'closed', step: 8, label: 'Case Closed', short: 'Closed', tone: 'bg-slate-100 text-slate-700 border-slate-300' },
+  { key: 'requested', step: 1, label: '1. Call Register', short: 'Request', tone: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { key: 'handover_confirmed', step: 2, label: '2. Delivery with Challan', short: 'Delivery', tone: 'bg-teal-50 text-teal-700 border-teal-200' },
+  { key: 'reconciled', step: 3, label: '3. Pickup & Consumption', short: 'Pickup', tone: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+  { key: 'closed', step: 4, label: '4. Confirm for Billing & Close', short: 'Closed', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 ];
 
-const stageInfo = (stage: string) =>
-  STAGE_META.find((s) => s.key === stage) || STAGE_META[0];
-
-const nextStageOf = (stage: OrthoStage): OrthoStage | null => {
-  const idx = STAGE_META.findIndex((s) => s.key === stage);
-  return idx >= 0 && idx < STAGE_META.length - 1 ? STAGE_META[idx + 1].key : null;
+const stageInfo = (stage: OrthoStage) => {
+  const current = stage === 'consumed' ? 'handover_confirmed' : stage === 'billed' ? 'reconciled' : stage;
+  return STAGE_META.find(item => item.key === current) || STAGE_META[0];
 };
+
+const nextStageOf = (stage: OrthoStage) => STAGE_META[stageInfo(stage).step]?.key ?? null;
 
 const EXCEPTIONS = [
   'None',
@@ -120,7 +116,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
     batchLotNo: '',
     serialNo: '',
     expiryDate: '',
-    sterilityStatus: 'Sterile',
     stockQty: 1,
     unitPrice: 0,
     gstPercent: 5,
@@ -270,7 +265,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
         batchLotNo: existing.batchLotNo || '',
         serialNo: existing.serialNo || '',
         expiryDate: existing.expiryDate || '',
-        sterilityStatus: existing.sterilityStatus || 'Sterile',
         stockQty: existing.stockQty ?? 1,
         unitPrice: existing.unitPrice ?? 0,
         gstPercent: existing.gstPercent ?? 5,
@@ -288,7 +282,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
         batchLotNo: '',
         serialNo: '',
         expiryDate: '',
-        sterilityStatus: 'Sterile',
         stockQty: 1,
         unitPrice: 0,
         gstPercent: 5,
@@ -326,7 +319,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
               <h1 className="text-xl font-black tracking-tight sm:text-2xl">Orthopaedic Implant</h1>
             </div>
             <p className="mt-1 text-xs text-teal-100/85">
-              End-to-End Lifecycle: Request → CSSD Readiness → Dispatch → Handover → Surgery Usage → Return Reconciliation → GST Billing
+              Register calls, deliver with challan, record pickup and confirm for billing
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -359,10 +352,10 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
         {[
           { label: 'Total Cases', value: summary.cases.totalCases || 0, tone: 'text-slate-900', sub: `${summary.cases.requested || 0} new requests` },
-          { label: 'Dispatched / OT', value: (summary.cases.dispatched || 0) + (summary.cases.handover_confirmed || 0), tone: 'text-amber-700', sub: `${summary.cases.ready || 0} ready in CSSD` },
+          { label: 'Dispatched / OT', value: (summary.cases.dispatched || 0) + (summary.cases.handover_confirmed || 0), tone: 'text-amber-700', sub: `${summary.cases.ready || 0} ready for delivery` },
           { label: 'Surgery Consumed', value: summary.cases.consumed || 0, tone: 'text-purple-700', sub: 'Awaiting return/QC' },
-          { label: 'Reconciled / Billed', value: (summary.cases.reconciled || 0) + (summary.cases.billed || 0) + (summary.cases.closed || 0), tone: 'text-emerald-700', sub: fmtMoney(summary.cases.billedTotal || 0) },
-          { label: 'Stock / Reserved', value: `${summary.inventory.totalStock || 0} / ${summary.inventory.totalReserved || 0}`, tone: 'text-teal-700', sub: `${summary.inventory.needsCssd || 0} pending CSSD` },
+          { label: 'Reconciled', value: (summary.cases.reconciled || 0) + (summary.cases.billed || 0) + (summary.cases.closed || 0), tone: 'text-emerald-700', sub: 'Returns reconciled' },
+          { label: 'Stock / Reserved', value: `${summary.inventory.totalStock || 0} / ${summary.inventory.totalReserved || 0}`, tone: 'text-teal-700', sub: 'Stock and reservations' },
           { label: 'Alerts / Exceptions', value: (summary.cases.exceptions || 0) + (summary.inventory.expiringSoon || 0) + (summary.inventory.expired || 0), tone: 'text-rose-700', sub: `${summary.inventory.expiringSoon || 0} expiring soon` },
         ].map((kpi) => (
           <div key={kpi.label} className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
@@ -383,7 +376,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
               tab === 'cases' ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <ClipboardCheck className="h-3.5 w-3.5" /> Cases & 7-Stage Flow ({summary.cases.totalCases ?? casesTotal})
+            <ClipboardCheck className="h-3.5 w-3.5" /> Implant Delivery Cases ({summary.cases.totalCases ?? casesTotal})
           </button>
           <button
             type="button"
@@ -512,7 +505,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                         <th className="px-3 py-2.5">Surgery</th>
                         <th className="px-3 py-2.5">Items / Mode</th>
                         <th className="px-3 py-2.5">Stage</th>
-                        <th className="px-3 py-2.5">Billing</th>
+                        <th className="px-3 py-2.5">Handover</th>
                         <th className="px-3 py-2.5 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -553,8 +546,8 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                               )}
                             </td>
                             <td className="px-3 py-2.5 tabular-nums">
-                              <p className="font-bold text-slate-900">{fmtMoney(c.billing?.totalAmount || 0)}</p>
-                              <p className="text-[10px] text-slate-500">{c.billing?.paymentStatus || 'Pending'}</p>
+                              <p className="font-bold text-slate-900">{c.handover?.receiverName || '—'}</p>
+                              <p className="text-[10px] text-slate-500">{c.handover?.receiverRole || ''}</p>
                             </td>
                             <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <div className="inline-flex items-center gap-1">
@@ -652,9 +645,9 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                             <p className="text-[11px] text-slate-500">Lot: {it.batchLotNo || '—'} · Serial: {it.serialNo || '—'}</p>
                           </div>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            expired ? 'bg-rose-100 text-rose-700' : it.sterilityStatus === 'Sterile' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                            expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'
                           }`}>
-                            {expired ? 'Expired' : it.sterilityStatus}
+                            {expired ? 'Expired' : 'In date'}
                           </span>
                         </div>
                         <div className="mt-2 flex items-center justify-between text-xs">
@@ -677,7 +670,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                         <th className="px-3 py-2.5">Code / Item</th>
                         <th className="px-3 py-2.5">Type / Category</th>
                         <th className="px-3 py-2.5">Batch / Lot & Serial</th>
-                        <th className="px-3 py-2.5">Expiry / Sterility</th>
+                        <th className="px-3 py-2.5">Expiry</th>
                         <th className="px-3 py-2.5">Stock (Avail / Res)</th>
                         <th className="px-3 py-2.5">Rate & GST</th>
                         <th className="px-3 py-2.5 text-right">Actions</th>
@@ -703,9 +696,9 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                             </td>
                             <td className="px-3 py-2.5">
                               <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                expired ? 'bg-rose-100 text-rose-700' : it.sterilityStatus === 'Sterile' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                                expired ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'
                               }`}>
-                                {expired ? 'Expired' : it.sterilityStatus}
+                                {expired ? 'Expired' : 'In date'}
                               </span>
                               <p className="mt-0.5 text-[10px] text-slate-500">Exp: {it.expiryDate ? fmtDate(it.expiryDate) : 'N/A'}</p>
                             </td>
@@ -845,7 +838,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                             className="mb-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px]"
                           >
                             <option value="">-- Custom / Select Master --</option>
-                            {allInventory.map((inv) => (
+                            {allInventory.filter(inv => inv.kind === 'Implant').map((inv) => (
                               <option key={inv._id} value={inv._id}>
                                 {inv.name} ({inv.kind} · Avail: {Math.max(0, (inv.stockQty || 0) - (inv.reservedQty || 0))})
                               </option>
@@ -975,16 +968,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-slate-600">Sterility / CSSD Status</label>
-                  <select value={itemForm.sterilityStatus} onChange={(e) => setItemForm({ ...itemForm, sterilityStatus: e.target.value })} className="h-9 w-full rounded-xl border border-slate-200 px-2.5">
-                    <option value="Sterile">Sterile</option>
-                    <option value="Pending CSSD">Pending CSSD</option>
-                    <option value="In CSSD">In CSSD</option>
-                    <option value="Needs Sterilization">Needs Sterilization</option>
-                    <option value="QC Hold">QC Hold</option>
-                  </select>
-                </div>
-                <div>
                   <label className="mb-1 block font-bold text-slate-600">Batch / Lot No</label>
                   <input value={itemForm.batchLotNo} onChange={(e) => setItemForm({ ...itemForm, batchLotNo: e.target.value })} className="h-9 w-full rounded-xl border border-slate-200 px-3" />
                 </div>
@@ -1028,7 +1011,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
         </div>
       )}
 
-      {/* ───────────────────────── CASE DETAIL & 7-STAGE WORKFLOW MODAL ───────────────────────── */}
+      {/* ───────────────────────── CASE DETAIL & DELIVERY WORKFLOW MODAL ───────────────────────── */}
       {activeCase && (
         <CaseWorkflowModal
           orthoCase={activeCase}
@@ -1055,37 +1038,51 @@ const CaseWorkflowModal: React.FC<{
   const [items, setItems] = useState<OrthoCaseItem[]>(orthoCase.items || []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [challanMessage, setChallanMessage] = useState('');
 
   // Stage-specific fields
-  const [cssdBatchNo, setCssdBatchNo] = useState('');
-  const [qcNotes, setQcNotes] = useState('');
   const [deliveryExecutive, setDeliveryExecutive] = useState(orthoCase.deliveryExecutive || '');
-  const [deliveryPhone, setDeliveryPhone] = useState('');
-  const [vehicleRoute, setVehicleRoute] = useState('');
-  const [dropOffPoint, setDropOffPoint] = useState('OT / Central Sterile');
-  const [sealedBoxCount, setSealedBoxCount] = useState(1);
 
-  const [receiverName, setReceiverName] = useState('');
-  const [receiverRole, setReceiverRole] = useState('OT Staff');
-  const [receiverPhone, setReceiverPhone] = useState('');
-  const [handoverOtp, setHandoverOtp] = useState('');
+  const [receiverName, setReceiverName] = useState(orthoCase.surgeonName || '');
+  const [receiverRole, setReceiverRole] = useState('Doctor');
+  const [receiverPhone, setReceiverPhone] = useState(orthoCase.surgeonPhone || '');
   const [proofPhotoUrl, setProofPhotoUrl] = useState('');
 
   const [patientRef, setPatientRef] = useState('');
   const [surgeryNotes, setSurgeryNotes] = useState('');
+  const [surgeryPerformed, setSurgeryPerformed] = useState(orthoCase.stage === 'consumed' ? 'yes' : '');
+  const [billingNote, setBillingNote] = useState('');
 
   const [returnPickupBy, setReturnPickupBy] = useState(userName || '');
-  const [reSterilizationStatus, setReSterilizationStatus] = useState('Pending CSSD');
 
-  const [rateContractApplied, setRateContractApplied] = useState('Standard Hospital Rate');
-  const [discountPercent, setDiscountPercent] = useState(orthoCase.billing?.discountPercent || 0);
-  const [creditDays, setCreditDays] = useState(orthoCase.billing?.creditDays || 30);
-  const [paidAmount, setPaidAmount] = useState(orthoCase.billing?.paidAmount || 0);
-  const [paymentRef, setPaymentRef] = useState(orthoCase.billing?.paymentRef || '');
 
   const [exceptionFlag, setExceptionFlag] = useState(orthoCase.exceptionFlag || 'None');
   const [exceptionNote, setExceptionNote] = useState(orthoCase.exceptionNote || '');
   const [rescheduledDate, setRescheduledDate] = useState(orthoCase.surgeryDate || '');
+  const confirmedHandover = !!orthoCase.handover?.handoverConfirmedAt;
+  const receiverDigits = (orthoCase.handover?.receiverPhone || '').replace(/\D/g, '');
+  const whatsappRecipient = receiverDigits.length === 10 ? `91${receiverDigits}` : receiverDigits.length > 10 ? receiverDigits : '';
+
+  const deliverChallan = async (share: boolean) => {
+    setErr(''); setChallanMessage('');
+    try {
+      const file = createImplantChallan(orthoCase);
+      if (share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Implant delivery challan' });
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (share) setChallanMessage('PDF downloaded. Attach it when sending to the receiving doctor or HOD.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setErr(error instanceof Error ? error.message : 'Could not prepare the challan.');
+    }
+  };
 
   useEffect(() => {
     setItems(orthoCase.items || []);
@@ -1102,33 +1099,26 @@ const CaseWorkflowModal: React.FC<{
   };
 
   const submitStage = async (targetStage: OrthoStage) => {
+    if (targetStage === 'reconciled' && !surgeryPerformed) {
+      setErr('Select whether the surgery was performed.');
+      return;
+    }
     setBusy(true);
     setErr('');
     try {
       const res = await erpApi.updateOrthoCaseStage(orthoCase._id, {
         stage: targetStage,
         items,
-        cssdBatchNo,
-        qcNotes,
         deliveryExecutive,
-        deliveryPhone,
-        vehicleRoute,
-        dropOffPoint,
-        sealedBoxCount,
         receiverName,
         receiverRole,
         receiverPhone,
-        handoverOtp,
         proofPhotoUrl,
         patientRef,
         surgeryNotes,
+        surgeryPerformed: surgeryPerformed === 'yes',
+        billingNote,
         returnPickupBy,
-        reSterilizationStatus,
-        rateContractApplied,
-        discountPercent,
-        creditDays,
-        paidAmount,
-        paymentRef,
       });
       await onUpdated(res.row);
     } catch (e) {
@@ -1176,12 +1166,12 @@ const CaseWorkflowModal: React.FC<{
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
           {err && <div className="rounded-xl bg-rose-50 px-3 py-2 font-semibold text-rose-700">{err}</div>}
 
-          {/* 7-Stage Stepper */}
-          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+          {/* Delivery stepper */}
+          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-4">
             {STAGE_META.map((s) => {
               const currentStep = stageInfo(orthoCase.stage).step;
               const done = s.step < currentStep || orthoCase.stage === 'closed';
-              const active = s.key === orthoCase.stage;
+              const active = s.step === currentStep;
               return (
                 <div
                   key={s.key}
@@ -1189,7 +1179,7 @@ const CaseWorkflowModal: React.FC<{
                     active ? 'border-teal-600 bg-teal-600 text-white shadow-sm' : done ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-400'
                   }`}
                 >
-                  <div>{s.step <= 7 ? `Stage ${s.step}` : 'Done'}</div>
+                  <div>{`Stage ${s.step}`}</div>
                   <div className="truncate">{s.short}</div>
                 </div>
               );
@@ -1198,14 +1188,21 @@ const CaseWorkflowModal: React.FC<{
 
           {/* Item-wise Reconciliation Table */}
           <div className="overflow-x-auto rounded-xl border border-slate-200">
+            {next === 'reconciled' && (
+              <label className="mb-3 block p-3 font-bold text-slate-800">Was surgery performed?
+                <select value={surgeryPerformed} onChange={e => setSurgeryPerformed(e.target.value)} className="ml-2 min-h-11 rounded-xl border border-slate-300 bg-white px-3">
+                  <option value="">Select</option><option value="yes">Yes</option><option value="no">No</option>
+                </select>
+              </label>
+            )}
             <table className="w-full text-left text-[11px]">
               <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500">
                 <tr>
                   <th className="px-2.5 py-2">Implant / Set</th>
                   <th className="px-2.5 py-2">Lot / Exp</th>
                   <th className="px-2.5 py-2 text-center">Disp</th>
-                  <th className="px-2.5 py-2 text-center">Used</th>
-                  <th className="px-2.5 py-2 text-center">Ret OK</th>
+                  <th className="px-2.5 py-2 text-center">Consumed</th>
+                  <th className="px-2.5 py-2 text-center">Returned</th>
                   <th className="px-2.5 py-2 text-center">Dmg/Miss</th>
                   <th className="px-2.5 py-2 text-right">Rate</th>
                 </tr>
@@ -1220,7 +1217,7 @@ const CaseWorkflowModal: React.FC<{
                         type="number"
                         min={0}
                         value={it.dispatchedQty}
-                        disabled={orthoCase.stage === 'closed'}
+                        disabled={next !== 'handover_confirmed' || orthoCase.stage === 'dispatched'}
                         onChange={(e) => {
                           const copy = [...items];
                           copy[idx] = { ...copy[idx], dispatchedQty: Math.max(0, Number(e.target.value) || 0) };
@@ -1233,8 +1230,9 @@ const CaseWorkflowModal: React.FC<{
                       <input
                         type="number"
                         min={0}
-                        value={it.usedQty}
-                        disabled={orthoCase.stage === 'closed'}
+                        aria-label={`Consumed quantity for ${it.itemName}`}
+                        value={next === 'reconciled' && surgeryPerformed !== 'yes' ? 0 : it.usedQty}
+                        disabled={next !== 'reconciled' || surgeryPerformed !== 'yes'}
                         onChange={(e) => {
                           const copy = [...items];
                           copy[idx] = { ...copy[idx], usedQty: Math.max(0, Number(e.target.value) || 0) };
@@ -1244,18 +1242,7 @@ const CaseWorkflowModal: React.FC<{
                       />
                     </td>
                     <td className="px-2.5 py-2 text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        value={it.returnedOkQty}
-                        disabled={orthoCase.stage === 'closed'}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx] = { ...copy[idx], returnedOkQty: Math.max(0, Number(e.target.value) || 0) };
-                          setItems(copy);
-                        }}
-                        className="h-7 w-12 rounded border border-emerald-200 bg-emerald-50/40 text-center font-bold"
-                      />
+                      {next === 'reconciled' ? it.dispatchedQty - (surgeryPerformed === 'yes' ? it.usedQty : 0) - it.damagedQty - it.missingQty : it.returnedOkQty}
                     </td>
                     <td className="px-2.5 py-2 text-center">
                       <div className="inline-flex gap-1">
@@ -1264,7 +1251,7 @@ const CaseWorkflowModal: React.FC<{
                           min={0}
                           title="Damaged Qty"
                           value={it.damagedQty}
-                          disabled={orthoCase.stage === 'closed'}
+                          disabled={next !== 'reconciled'}
                           onChange={(e) => {
                             const copy = [...items];
                             copy[idx] = { ...copy[idx], damagedQty: Math.max(0, Number(e.target.value) || 0) };
@@ -1277,7 +1264,7 @@ const CaseWorkflowModal: React.FC<{
                           min={0}
                           title="Missing Qty"
                           value={it.missingQty}
-                          disabled={orthoCase.stage === 'closed'}
+                          disabled={next !== 'reconciled'}
                           onChange={(e) => {
                             const copy = [...items];
                             copy[idx] = { ...copy[idx], missingQty: Math.max(0, Number(e.target.value) || 0) };
@@ -1294,6 +1281,20 @@ const CaseWorkflowModal: React.FC<{
             </table>
           </div>
 
+          {confirmedHandover && (
+            <section className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4">
+              <div>
+                <h3 className="font-bold text-teal-950">Implant Delivery Challan</h3>
+                <p className="mt-1 text-slate-700">{[orthoCase.challanNo, orthoCase.handover?.receiverName, orthoCase.handover?.receiverRole, '4 copies'].filter(Boolean).join(' · ')}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void deliverChallan(false)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-300 bg-white px-3 font-bold text-teal-900"><Download aria-hidden="true" className="h-4 w-4" /> Download challan</button>
+                <button type="button" onClick={() => void deliverChallan(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-3 font-bold text-white"><Share2 aria-hidden="true" className="h-4 w-4" /> Share with doctor / HOD</button>
+              </div>
+              {challanMessage && <p role="status" className="text-slate-700">{challanMessage}{whatsappRecipient && <> <a href={`https://wa.me/${whatsappRecipient}`} target="_blank" rel="noopener noreferrer" className="font-bold underline">Open recipient WhatsApp</a></>}</p>}
+            </section>
+          )}
+
           {/* Next Stage Action Panel */}
           {next && (
             <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
@@ -1303,35 +1304,15 @@ const CaseWorkflowModal: React.FC<{
                 </h3>
               </div>
 
-              {next === 'ready' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <input value={cssdBatchNo} onChange={(e) => setCssdBatchNo(e.target.value)} placeholder="CSSD / Sterilization Batch No" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={qcNotes} onChange={(e) => setQcNotes(e.target.value)} placeholder="Pre-op QC & kit completeness notes" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
-
-              {next === 'dispatched' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <input value={deliveryExecutive} onChange={(e) => setDeliveryExecutive(e.target.value)} placeholder="Delivery Executive Name" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={deliveryPhone} onChange={(e) => setDeliveryPhone(e.target.value)} placeholder="Executive Phone" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={vehicleRoute} onChange={(e) => setVehicleRoute(e.target.value)} placeholder="Vehicle / Route" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={dropOffPoint} onChange={(e) => setDropOffPoint(e.target.value)} placeholder="Drop-off Point (OT / CSSD)" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input type="number" min={1} value={sealedBoxCount} onChange={(e) => setSealedBoxCount(Number(e.target.value) || 1)} placeholder="Sealed Box Count" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
-
               {next === 'handover_confirmed' && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Hospital Receiver Name" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
+                  <input value={deliveryExecutive} onChange={e => setDeliveryExecutive(e.target.value)} placeholder="Delivered by" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" />
+                  <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Receiving Doctor / HOD Name" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
                   <select value={receiverRole} onChange={(e) => setReceiverRole(e.target.value)} className="h-9 rounded-xl border border-slate-200 bg-white px-2.5">
-                    <option value="OT Staff">OT Staff</option>
-                    <option value="Nurse">Nurse</option>
-                    <option value="Central Sterile">Central Sterile (CSSD)</option>
-                    <option value="Store">Hospital Store</option>
-                    <option value="Purchase">Purchase Dept</option>
+                    <option value="Doctor">Doctor</option>
+                    <option value="HOD">HOD</option>
                   </select>
                   <input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="Receiver Phone" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={handoverOtp} onChange={(e) => setHandoverOtp(e.target.value)} placeholder="OTP / Sign-off Code" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
                   <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 font-semibold text-slate-700">
                     <Upload className="h-3.5 w-3.5" /> {proofPhotoUrl ? 'Proof Uploaded' : 'Upload Signed Challan / Photo'}
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleUploadProof(e.target.files?.[0])} />
@@ -1339,38 +1320,14 @@ const CaseWorkflowModal: React.FC<{
                 </div>
               )}
 
-              {next === 'consumed' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <input value={patientRef} onChange={(e) => setPatientRef(e.target.value)} placeholder="Patient / OT Case Ref (for recall traceability)" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={surgeryNotes} onChange={(e) => setSurgeryNotes(e.target.value)} placeholder="Surgery & implant usage notes (update Used Qty in table above)" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
-
               {next === 'reconciled' && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {surgeryPerformed === 'yes' && <><input value={patientRef} onChange={e => setPatientRef(e.target.value)} placeholder="Patient / OT reference" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" /><input value={surgeryNotes} onChange={e => setSurgeryNotes(e.target.value)} placeholder="Consumption notes" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" /></>}
                   <input value={returnPickupBy} onChange={(e) => setReturnPickupBy(e.target.value)} placeholder="Return Pick-up Executive" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <select value={reSterilizationStatus} onChange={(e) => setReSterilizationStatus(e.target.value)} className="h-9 rounded-xl border border-slate-200 bg-white px-2.5">
-                    <option value="Pending CSSD">Pending CSSD Re-sterilization</option>
-                    <option value="In Sterilization">In Sterilization</option>
-                    <option value="Ready / Restored">Ready / Restored</option>
-                  </select>
                 </div>
               )}
 
-              {next === 'billed' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <input value={rateContractApplied} onChange={(e) => setRateContractApplied(e.target.value)} placeholder="Hospital Rate Contract" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input type="number" min={0} max={100} value={discountPercent} onChange={(e) => setDiscountPercent(Number(e.target.value) || 0)} placeholder="Discount %" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input type="number" min={0} value={creditDays} onChange={(e) => setCreditDays(Number(e.target.value) || 0)} placeholder="Credit Days" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
-
-              {next === 'closed' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <input type="number" min={0} value={paidAmount} onChange={(e) => setPaidAmount(Number(e.target.value) || 0)} placeholder="Paid Amount (₹)" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} placeholder="Payment / UTR Reference" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
+              {next === 'closed' && <textarea aria-label="Billing notes" value={billingNote} onChange={e => setBillingNote(e.target.value)} placeholder="Billing notes (optional)" className="min-h-16 w-full rounded-xl border border-slate-200 bg-white p-3" />}
 
               <div className="flex justify-end">
                 <button
@@ -1379,15 +1336,23 @@ const CaseWorkflowModal: React.FC<{
                   onClick={() => void submitStage(next)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-teal-700 disabled:opacity-60"
                 >
-                  {next === 'dispatched' ? <Truck className="h-4 w-4" /> : next === 'billed' ? <Receipt className="h-4 w-4" /> : next === 'reconciled' ? <RotateCcw className="h-4 w-4" /> : next === 'ready' ? <ShieldCheck className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {busy ? 'Updating...' : `Confirm & Move to ${stageInfo(next).short}`}
+                  {next === 'handover_confirmed' ? <Truck className="h-4 w-4" /> : next === 'reconciled' ? <RotateCcw className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {busy ? 'Saving...' : next === 'handover_confirmed' ? 'Confirm delivery & generate challan' : next === 'reconciled' ? 'Save pickup details' : 'Confirm for billing and close'}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Billing Summary */}
-          {orthoCase.billing && (
+          {orthoCase.billingConfirmation && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+              <p className="font-bold text-emerald-900">Confirmed for billing and closed</p>
+              <p className="mt-1 text-slate-700">{orthoCase.billingConfirmation.confirmedBy} · {fmtDate(orthoCase.billingConfirmation.confirmedAt)}</p>
+              {orthoCase.billingConfirmation.note && <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{orthoCase.billingConfirmation.note}</p>}
+            </div>
+          )}
+
+          {/* Historical billing summary */}
+          {orthoCase.billing?.billedAt && (
             <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-4">
               <div><p className="text-[10px] text-slate-400 font-bold uppercase">Subtotal</p><p className="font-bold text-slate-900">{fmtMoney(orthoCase.billing.subtotal || 0)}</p></div>
               <div><p className="text-[10px] text-slate-400 font-bold uppercase">GST</p><p className="font-bold text-slate-900">{fmtMoney(orthoCase.billing.gstAmount || 0)}</p></div>

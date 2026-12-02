@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { getDb } from '../db.js';
 import { findCallCustomers, findCallEquipment, resolveCallEquipment } from '../callEquipment.js';
 import { callAdmin, callAccount, callAssignees, serviceCallScope, serviceCallView, serviceAssignment } from '../serviceCallWorkflow.js';
+import { registerWorkshopRoutes, workshopRoles, workshopScope } from '../workshopWorkflow.js';
 export const CALL_CONFIG = {
   service: { collection: process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls', statuses: ['Open', 'Pending', 'Escalated', 'Resolved'] },
   workshop: { collection: process.env.MONGODB_WORKSHOP_CALLS_COLLECTION || 'workshopcalls', statuses: ['Waiting', 'Active', 'Hold', 'Completed'] },
@@ -145,7 +146,8 @@ async function notifyServiceUser(db, recipientId, title, body, callId) {
 
 export function callRouter(kind, { database = getDb } = {}) {
   const router = Router(), config = CALL_CONFIG[kind];
-  router.use((req, res, next) => (callAdmin(req.accountRole) || (kind === 'service' && ['employee', 'user', 'sales'].includes(req.accountRole))) ? next() : res.status(403).json({ ok: false, error: 'You do not have access to these calls.' }));
+  router.use((req, res, next) => (callAdmin(req.accountRole) || workshopRoles.includes(req.accountRole) || (kind === 'workshop' && req.accountRole === 'inventory')) ? next() : res.status(403).json({ ok: false, error: 'You do not have access to these calls.' }));
+  if (kind === 'workshop') registerWorkshopRoutes(router, database, config.collection);
   if (kind === 'service') {
     const reportMediaUrl = value => {
       const url = String(value || '').trim();
@@ -451,7 +453,11 @@ export function callRouter(kind, { database = getDb } = {}) {
     catch (error) { res.status(error.status || 500).json({ ok: false, error: error.status ? error.message : 'Could not load registered equipment. Please try again.' }); }
   });
   router.get('/', async (req, res) => {
-    const scope = kind === 'service' ? serviceCallScope(req) : {}, match = {};
+    const scope = kind === 'service' ? serviceCallScope(req) : workshopScope(req), match = {};
+    if (kind === 'workshop') {
+      const queues = { spares: 'parts_requested', billing: 'billing', approval: 'approval_requested' };
+      if (Object.hasOwn(queues, req.query.view)) match.workshopStage = queues[req.query.view];
+    }
     const q = String(req.query.q || '').trim().slice(0, 100);
     if (q) { const literal = Array.from(q).map(c => '.^$*+?()[]{}|\\'.includes(c) ? '\\' + c : c).join(''); match.$or = ['customerName', 'equipmentName', 'serialNumber', 'assignedTo', 'contactPerson', 'description'].map(key => ({ [key]: { $regex: literal, $options: 'i' } })); }
     if (req.query.status) { if (!config.statuses.includes(String(req.query.status))) return res.status(400).json({ ok: false, error: 'Invalid status.' }); match.status = String(req.query.status); }
@@ -504,6 +510,7 @@ export function callRouter(kind, { database = getDb } = {}) {
   });
   for (const method of ['post', 'patch']) router[method](method === 'post' ? '/' : '/:id', async (req, res) => {
     const manage = callAdmin(req.accountRole);
+    if (kind === 'workshop' && !manage) return res.status(403).json({ ok: false, error: 'Only administrators can register workshop calls.' });
     if (kind === 'service' && !manage && (method === 'patch' || req.body?.assignedToId || req.body?.assignedTo || req.body?.notes || (req.body?.status && req.body.status !== 'Open'))) return res.status(403).json({ ok: false, error: 'Only administrators can assign or edit requests. Use progress updates for your assigned calls.' });
     let data;
     try { data = validateCall(req.body || {}, kind); } catch (error) { return res.status(400).json({ ok: false, error: error.message }); }
@@ -514,6 +521,9 @@ export function callRouter(kind, { database = getDb } = {}) {
       const _id = method === 'post' ? new ObjectId(createHash('sha256').update(kind + ':' + req.accountUserId + ':' + req.body.requestId).digest('hex').slice(0, 24)) : new ObjectId(req.params.id);
       const existing = await collection.findOne({ _id });
       if (method === 'post' && existing) return res.json({ ok: true });
+      if (kind === 'workshop' && method === 'patch' && existing?.workshopStage) {
+        return res.status(409).json({ ok: false, error: 'Use the workshop workflow to update this call.' });
+      }
       let isLegacyTask = false;
       let legacyExisting = null;
       if (method === 'patch' && !existing) {
@@ -578,6 +588,13 @@ export function callRouter(kind, { database = getDb } = {}) {
       try { data = { ...data, ...validateCall(data, kind) }; }
       catch (error) { error.status = 400; throw error; }
       if (assignment) data = { ...data, ...assignment.fields };
+      if (kind === 'workshop' && method === 'post') {
+        data = {
+          ...data, status: 'Waiting', assignedTo: '', assignedToId: null, scheduledDate: '',
+          workshopStage: 'received', workshopVersion: 0,
+          workshop: { receivedAt: now, receiptReference: String(req.body.receiptReference || '').trim().slice(0, 160), receivedCondition: String(req.body.receivedCondition || '').trim().slice(0, 500) },
+        };
+      }
       if (method === 'post') {
         const creator = kind === 'service' ? await callAccount(db, req.accountUserId) : null;
         await collection.updateOne({ _id }, { $setOnInsert: { ...data, createdBy: req.accountUserId, ...(kind === 'service' ? { createdByName: creator?.name || 'User', ...(assignment?.selfRequest ? { requestedAssigneeName: creator?.name || 'User' } : {}), assignmentHistory: assignment.history ? [assignment.history] : [] } : {}), createdAt: now, updatedAt: now } }, { upsert: true });

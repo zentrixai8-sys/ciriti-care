@@ -1826,9 +1826,9 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
     hr: ['hr', 'expenses', 'training'],
     sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'interested-leads', 'gps'],
     accounts: ['billing', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
-    inventory: ['catalog', 'parts', 'store', 'delivery', 'orthopaedic-implant', 'training'],
+    inventory: ['catalog', 'parts', 'store', 'workshop-calls', 'delivery', 'orthopaedic-implant', 'training'],
   };
-  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : key === 'followup' ? ['followup', 'interested-leads'] : [key]) as PageKey[] : departmentPages[user.role];
+  const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'workshop-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'workshop-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : key === 'followup' ? ['followup', 'interested-leads'] : [key]) as PageKey[] : departmentPages[user.role];
   const navSections: NavSection[] = isEmployee ? [
     { title: 'My work', items: [
       { key: 'dashboard', label: 'Home', icon: LayoutDashboard },
@@ -2293,14 +2293,14 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'training' && <TrainingVideosPage canManage={['admin', 'superadmin'].includes(user.role)} />}
                 {page === 'files' && <UploadedFilesPage />}
                 {page === 'reports' && <ReportsPage user={profile} />}
-                {page === 'store' && <StoreManagementPage user={profile} />}
+                {page === 'store' && <StoreManagementPage user={profile} onWorkshop={['admin', 'superadmin', 'inventory'].includes(user.role) ? () => go('workshop-calls') : undefined} />}
                 {page === 'parts' && <PartsPage />}
                 {page === 'hr' && <HrPage user={profile} tab={hrTab} onTabChange={setHrTab} />}
                 {page === 'mark-attendance' && <div className="mx-auto w-full max-w-md"><MarkAttendanceCard user={profile} /></div>}
                 {page === 'attendance' && <AttendancePage user={profile} admin={false} />}
                 {page === 'master' && ['admin', 'superadmin'].includes(profile.role) && <ProductMasterPage />}
                 {page === 'service-calls' && <CallsPage kind="service" user={profile} />}
-                {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} />}
+                {page === 'workshop-calls' && <CallsPage kind="workshop" user={profile} onBilling={() => go('billing')} />}
                 {page === 'pms' && <PmsPage user={profile} />}
                 {page === 'equipment' && <CustomerEquipmentPage />}
                 {page === 'amc' && <AmcManagementPage />}

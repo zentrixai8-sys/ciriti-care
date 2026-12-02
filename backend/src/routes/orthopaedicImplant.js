@@ -6,16 +6,16 @@ const router = Router();
 const CASES_COL = 'ortho_implant_cases';
 const ITEMS_COL = 'ortho_implant_items';
 
-const STAGES = [
-  'requested',
-  'ready',
-  'dispatched',
-  'handover_confirmed',
-  'consumed',
-  'reconciled',
-  'billed',
-  'closed',
-];
+const NEXT_STAGE = {
+  requested: 'handover_confirmed', ready: 'handover_confirmed', dispatched: 'handover_confirmed',
+  handover_confirmed: 'reconciled', consumed: 'reconciled', reconciled: 'closed', billed: 'closed',
+};
+const STAGE_FILTERS = {
+  requested: ['requested', 'ready', 'dispatched'],
+  handover_confirmed: ['handover_confirmed', 'consumed'],
+  reconciled: ['reconciled', 'billed'],
+  closed: ['closed'],
+};
 
 const num = (v, fallback = 0) => {
   const n = Number(v);
@@ -69,24 +69,6 @@ function normalizeItem(raw = {}) {
   };
 }
 
-function computeBilling(items = [], discountPercent = 0) {
-  let subtotal = 0;
-  let gstAmount = 0;
-  for (const it of items) {
-    const qty = Math.max(0, num(it.usedQty, 0));
-    const lineBase = qty * Math.max(0, num(it.unitPrice, 0));
-    const afterDisc = lineBase * (1 - Math.max(0, Math.min(100, num(discountPercent, 0))) / 100);
-    const lineGst = afterDisc * (Math.max(0, num(it.gstPercent, 5)) / 100);
-    subtotal += afterDisc;
-    gstAmount += lineGst;
-  }
-  return {
-    subtotal: Math.round(subtotal * 100) / 100,
-    gstAmount: Math.round(gstAmount * 100) / 100,
-    totalAmount: Math.round((subtotal + gstAmount) * 100) / 100,
-  };
-}
-
 async function adjustStock(db, items = [], mode) {
   // mode: 'reserve' | 'release_reserve' | 'dispatch_consume_return'
   for (const it of items) {
@@ -115,7 +97,6 @@ async function adjustStock(db, items = [], mode) {
         const usedAndLost = Math.max(0, num(it.usedQty, 0)) + Math.max(0, num(it.damagedQty, 0)) + Math.max(0, num(it.missingQty, 0));
         const decStock = Math.min(Math.max(0, num(existing.stockQty, 0)), usedAndLost);
         const setFields = { updatedAt: new Date() };
-        if (num(it.returnedOkQty, 0) > 0) setFields.sterilityStatus = 'Pending CSSD';
         await db.collection(ITEMS_COL).updateOne(
           { _id },
           {
@@ -161,7 +142,6 @@ router.get('/summary', async (_req, res) => {
             totalItems: { $sum: 1 },
             totalStock: { $sum: { $ifNull: ['$stockQty', 0] } },
             totalReserved: { $sum: { $ifNull: ['$reservedQty', 0] } },
-            needsCssd: { $sum: { $cond: [{ $in: ['$sterilityStatus', ['Pending CSSD', 'Needs Sterilization', 'In CSSD']] }, 1, 0] } },
             expiringSoon: {
               $sum: {
                 $cond: [
@@ -194,7 +174,7 @@ router.get('/summary', async (_req, res) => {
         _id: undefined,
       },
       inventory: {
-        totalItems: 0, totalStock: 0, totalReserved: 0, needsCssd: 0, expiringSoon: 0, expired: 0,
+        totalItems: 0, totalStock: 0, totalReserved: 0, expiringSoon: 0, expired: 0,
         ...(itemAgg[0] || {}),
         _id: undefined,
       },
@@ -212,7 +192,6 @@ router.get('/items', async (req, res) => {
     const q = regexEsc(req.query.q);
     const kind = str(req.query.kind, 40);
     const category = str(req.query.category, 40);
-    const sterilityStatus = str(req.query.sterilityStatus, 40);
     const page = pageNum(req.query.page);
     const limit = Math.min(100, Math.max(10, num(req.query.limit, 25)));
 
@@ -224,7 +203,6 @@ router.get('/items', async (req, res) => {
     }
     if (kind && kind !== 'All') filter.kind = kind;
     if (category && category !== 'All') filter.category = category;
-    if (sterilityStatus && sterilityStatus !== 'All') filter.sterilityStatus = sterilityStatus;
 
     const [rows, total] = await Promise.all([
       db.collection(ITEMS_COL).find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
@@ -253,7 +231,6 @@ router.post('/items', async (req, res) => {
       batchLotNo: str(b.batchLotNo, 80),
       serialNo: str(b.serialNo, 80),
       expiryDate: str(b.expiryDate, 20),
-      sterilityStatus: str(b.sterilityStatus, 40) || 'Sterile',
       stockQty: Math.max(0, num(b.stockQty, 1)),
       reservedQty: 0,
       unitPrice: Math.max(0, num(b.unitPrice, 0)),
@@ -279,7 +256,7 @@ router.patch('/items/:id', async (req, res) => {
     if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid item id.' });
     const b = req.body || {};
     const update = { updatedAt: new Date() };
-    for (const k of ['code', 'name', 'kind', 'category', 'batchLotNo', 'serialNo', 'expiryDate', 'sterilityStatus', 'location', 'notes']) {
+    for (const k of ['code', 'name', 'kind', 'category', 'batchLotNo', 'serialNo', 'expiryDate', 'location', 'notes']) {
       if (b[k] !== undefined) update[k] = str(b[k], k === 'notes' ? 400 : 200);
     }
     if (b.stockQty !== undefined) update.stockQty = Math.max(0, num(b.stockQty, 0));
@@ -332,7 +309,7 @@ router.get('/cases', async (req, res) => {
         [k]: { $regex: q, $options: 'i' },
       }));
     }
-    if (stage && stage !== 'all') filter.stage = stage;
+    if (stage && stage !== 'all') filter.stage = { $in: STAGE_FILTERS[stage] || [stage] };
     if (priority && priority !== 'All') filter.priority = priority;
     if (exceptionOnly) filter.exceptionFlag = { $nin: ['None', '', null] };
 
@@ -361,6 +338,9 @@ router.post('/cases', async (req, res) => {
     const now = new Date();
     const caseNo = await nextCode(db, CASES_COL, 'ORT');
     const items = Array.isArray(b.items) ? b.items.map(normalizeItem).filter((i) => i.itemName) : [];
+    if (!items.length || items.some(item => item.kind !== 'Implant')) {
+      return res.status(400).json({ ok: false, error: 'Add at least one implant. Only implants are included in delivery cases.' });
+    }
 
     const doc = {
       caseNo,
@@ -382,7 +362,6 @@ router.post('/cases', async (req, res) => {
       handover: {},
       consumption: {},
       reconciliation: {},
-      billing: { ...computeBilling(items, 0), paymentStatus: 'Pending', paidAmount: 0, creditDays: 30 },
       exceptionFlag: 'None',
       exceptionNote: '',
       timeline: [{ stage: 'requested', action: 'Request ticket created & stock reserved', by: actorName(req), at: now.toISOString(), note: str(b.callNotes, 250) }],
@@ -411,15 +390,29 @@ router.patch('/cases/:id/stage', async (req, res) => {
 
     const b = req.body || {};
     const targetStage = str(b.stage, 40);
+    if (targetStage && NEXT_STAGE[existing.stage] !== targetStage) {
+      return res.status(409).json({ ok: false, error: 'Only the next implant delivery stage is available.' });
+    }
     const now = new Date();
     const by = actorName(req);
     const update = { updatedAt: now };
     let note = str(b.note, 300);
 
-    if (Array.isArray(b.items)) {
-      update.items = b.items.map(normalizeItem).filter((i) => i.itemName);
-    }
-    const items = update.items || existing.items || [];
+    const savedItems = existing.items || [];
+    const quantities = Array.isArray(b.items) ? b.items : [];
+    const items = savedItems.map((item, index) => {
+      const input = quantities[index] || {};
+      if (targetStage === 'handover_confirmed' && existing.stage !== 'dispatched') {
+        return { ...item, dispatchedQty: num(input.dispatchedQty, item.dispatchedQty) };
+      }
+      if (targetStage === 'reconciled') {
+        const usedQty = b.surgeryPerformed === true ? num(input.usedQty, item.usedQty) : 0;
+        const damagedQty = num(input.damagedQty, item.damagedQty || 0);
+        const missingQty = num(input.missingQty, item.missingQty || 0);
+        return { ...item, usedQty, damagedQty, missingQty, returnedOkQty: item.dispatchedQty - usedQty - damagedQty - missingQty };
+      }
+      return item;
+    });
 
     // Handle exception / reschedule without forcing stage forward
     if (b.exceptionFlag !== undefined) {
@@ -429,38 +422,32 @@ router.patch('/cases/:id/stage', async (req, res) => {
       note = note || `Exception updated: ${update.exceptionFlag}`;
     }
 
-    if (targetStage && STAGES.includes(targetStage)) {
+    if (targetStage) {
       update.stage = targetStage;
 
-      if (targetStage === 'ready') {
-        update.readiness = {
-          sterilizationVerified: Boolean(b.sterilizationVerified ?? true),
-          cssdBatchNo: str(b.cssdBatchNo, 80),
-          qcCheckedBy: str(b.qcCheckedBy, 120) || by,
-          kitChecklistComplete: Boolean(b.kitChecklistComplete ?? true),
-          serialLotLocked: true,
-          qcNotes: str(b.qcNotes, 300),
-          preparedAt: now.toISOString(),
-        };
-        note = note || 'Asset readiness, sterility & serial/lot lock verified';
-      } else if (targetStage === 'dispatched') {
-        const challanNo = existing.challanNo || (await nextCode(db, CASES_COL, 'DC-ORT'));
-        update.challanNo = challanNo;
-        update.deliveryExecutive = str(b.deliveryExecutive, 120);
+      if (targetStage === 'handover_confirmed') {
+        if (items.some(item => !Number.isSafeInteger(item.dispatchedQty) || item.dispatchedQty < 0 || item.dispatchedQty > item.requestedQty)) {
+          return res.status(400).json({ ok: false, error: 'Delivered quantities must be whole numbers within the registered quantities.' });
+        }
+        const receiverName = str(b.receiverName, 120);
+        const receiverRole = str(b.receiverRole, 60);
+        const challanItems = items.filter(item => item.kind === 'Implant' && item.dispatchedQty > 0)
+          .map(({ itemName, batchLotNo, serialNo, dispatchedQty }) => ({ itemName, batchLotNo, serialNo, dispatchedQty }));
+        if (!receiverName || !['Doctor', 'HOD'].includes(receiverRole) || !challanItems.length) {
+          return res.status(400).json({ ok: false, error: 'Enter the receiving doctor or HOD and record at least one dispatched implant.' });
+        }
+        update.challanNo = existing.challanNo || (await nextCode(db, CASES_COL, 'DC-ORT'));
+        update.items = items;
+        update.deliveryExecutive = str(b.deliveryExecutive, 120) || existing.deliveryExecutive || by;
         update.dispatch = {
-          challanNo,
-          deliveryExecutive: str(b.deliveryExecutive, 120),
-          deliveryPhone: str(b.deliveryPhone, 30),
-          vehicleRoute: str(b.vehicleRoute, 120),
-          dropOffPoint: str(b.dropOffPoint, 120) || 'OT / Central Sterile',
-          sealedBoxCount: Math.max(1, num(b.sealedBoxCount, 1)),
-          dispatchedAt: now.toISOString(),
+          ...existing.dispatch, challanNo: update.challanNo, deliveryExecutive: update.deliveryExecutive,
+          dispatchedAt: existing.dispatch?.dispatchedAt || now.toISOString(),
         };
-        note = note || `Dispatched via ${update.dispatch.deliveryExecutive || 'Field Staff'} (${challanNo})`;
-      } else if (targetStage === 'handover_confirmed') {
         update.handover = {
-          receiverName: str(b.receiverName, 120),
-          receiverRole: str(b.receiverRole, 60) || 'OT Staff',
+          receiverName,
+          receiverRole,
+          challanItems,
+          challanCopies: 4,
           receiverPhone: str(b.receiverPhone, 30),
           boxSealVerified: Boolean(b.boxSealVerified ?? true),
           trayCount: Math.max(1, num(b.trayCount, 1)),
@@ -471,20 +458,20 @@ router.patch('/cases/:id/stage', async (req, res) => {
         };
         if (existing.exceptionFlag === 'Unconfirmed Handover') update.exceptionFlag = 'None';
         note = note || `Handover confirmed by ${update.handover.receiverName || 'Hospital Staff'}`;
-      } else if (targetStage === 'consumed') {
+      } else if (targetStage === 'reconciled') {
+        if (typeof b.surgeryPerformed !== 'boolean' || items.some(item =>
+          [item.usedQty, item.returnedOkQty, item.damagedQty, item.missingQty].some(qty => !Number.isSafeInteger(qty) || qty < 0)
+        )) {
+          return res.status(400).json({ ok: false, error: 'Select whether surgery was performed and check the pickup quantities for each implant.' });
+        }
+        update.items = items;
         update.consumption = {
-          patientRef: str(b.patientRef, 80),
-          surgeonConfirmed: Boolean(b.surgeonConfirmed ?? true),
-          surgeryNotes: str(b.surgeryNotes, 400),
+          surgeryPerformed: b.surgeryPerformed,
+          patientRef: b.surgeryPerformed ? str(b.patientRef, 80) : '',
+          surgeryNotes: b.surgeryPerformed ? str(b.surgeryNotes, 400) : '',
           loggedBy: by,
           loggedAt: now.toISOString(),
         };
-        update.billing = {
-          ...(existing.billing || {}),
-          ...computeBilling(items, existing.billing?.discountPercent || 0),
-        };
-        note = note || 'Post-surgery implant consumption & batch traceability logged';
-      } else if (targetStage === 'reconciled') {
         const totalDispatched = items.reduce((s, i) => s + num(i.dispatchedQty, 0), 0);
         const totalUsed = items.reduce((s, i) => s + num(i.usedQty, 0), 0);
         const totalReturnedOk = items.reduce((s, i) => s + num(i.returnedOkQty, 0), 0);
@@ -494,7 +481,6 @@ router.patch('/cases/:id/stage', async (req, res) => {
 
         update.reconciliation = {
           returnPickupBy: str(b.returnPickupBy, 120) || by,
-          reSterilizationStatus: str(b.reSterilizationStatus, 60) || 'Pending CSSD',
           totalDispatched,
           totalUsed,
           totalReturnedOk,
@@ -513,40 +499,11 @@ router.patch('/cases/:id/stage', async (req, res) => {
           update.reconciliation.stockRestored = true;
         }
         note = note || `Return & reconciliation logged (Used: ${totalUsed}, Returned OK: ${totalReturnedOk})`;
-      } else if (targetStage === 'billed') {
-        const invoiceNo = existing.invoiceNo || (await nextCode(db, CASES_COL, 'INV-ORT'));
-        const discountPercent = num(b.discountPercent, existing.billing?.discountPercent || 0);
-        const creditDays = Math.max(0, num(b.creditDays, existing.billing?.creditDays || 30));
-        const totals = computeBilling(items, discountPercent);
-        const paidAmount = Math.max(0, num(b.paidAmount, existing.billing?.paidAmount || 0));
-        const paymentStatus = paidAmount >= totals.totalAmount && totals.totalAmount > 0 ? 'Paid' : paidAmount > 0 ? 'Partial' : 'Pending';
-        update.invoiceNo = invoiceNo;
-        update.billing = {
-          invoiceNo,
-          rateContractApplied: str(b.rateContractApplied, 120) || 'Standard Hospital Rate',
-          discountPercent,
-          creditDays,
-          ...totals,
-          paidAmount,
-          paymentStatus,
-          paymentRef: str(b.paymentRef, 120),
-          billedAt: now.toISOString(),
-        };
-        note = note || `GST Invoice ${invoiceNo} generated (₹${totals.totalAmount})`;
       } else if (targetStage === 'closed') {
         update.closedAt = now.toISOString();
         update.closedBy = by;
-        if (b.paidAmount !== undefined || b.paymentStatus) {
-          const prev = existing.billing || {};
-          const paidAmount = b.paidAmount !== undefined ? num(b.paidAmount, prev.paidAmount || 0) : (prev.paidAmount || 0);
-          update.billing = {
-            ...prev,
-            paidAmount,
-            paymentStatus: str(b.paymentStatus, 30) || (paidAmount >= (prev.totalAmount || 0) ? 'Paid' : 'Partial'),
-            paymentRef: str(b.paymentRef, 120) || prev.paymentRef || '',
-          };
-        }
-        note = note || 'Case financially settled & closed';
+        update.billingConfirmation = { confirmedAt: now.toISOString(), confirmedBy: by, note: str(b.billingNote, 300) };
+        note = 'Confirmed for billing and closed';
       }
     }
 
@@ -559,10 +516,11 @@ router.patch('/cases/:id/stage', async (req, res) => {
     };
 
     const row = await db.collection(CASES_COL).findOneAndUpdate(
-      { _id: new ObjectId(id) },
+      { _id: new ObjectId(id), stage: existing.stage },
       { $set: update, $push: { timeline: timelineEntry } },
       { returnDocument: 'after' }
     );
+    if (!row) return res.status(409).json({ ok: false, error: 'The case stage changed. Reopen the case and try again.' });
     res.json({ ok: true, row });
   } catch (err) {
     console.error('[ortho case stage]', err);
