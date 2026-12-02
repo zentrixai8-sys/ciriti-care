@@ -4012,15 +4012,15 @@ html.pre .hero-dot {
   .erp-mobile-table .erp-mobile-value { display: block; }
   .erp-mobile-table td[data-label] :is(button, a) { min-height: 32px; }
   .erp-mobile-table td[data-label] > .truncate { white-space: normal; }
-  .erp-mobile-table.service-call-table { padding: 0; }
-  .service-call-table tbody tr { border-bottom: 1px solid #e2e8f0; }
-  .service-call-table :is(.service-call-collapsed, .service-call-editing) > td[data-label],
-  .service-call-table td[data-label].service-call-empty-site { display: none; }
-  .service-call-table td[data-label="Action"] { display: block; }
-  .service-call-table td[data-label="Action"].service-call-desktop-action { display: none; }
-  .service-call-table td[data-label="Action"]::before { display: none; }
-  .service-call-table td[data-label="Action"] button { min-height: 44px; }
-  .service-call-table tr:not(.service-call-collapsed) > td[data-label="Customer"] { border-top: 1px solid #f1f5f9; }
+  .erp-mobile-table.call-card-table { padding: 0; }
+  .call-card-table tbody tr { border-bottom: 1px solid #e2e8f0; }
+  .call-card-table :is(.call-card-collapsed, .call-card-editing) > td[data-label],
+  .call-card-table td[data-label].service-call-empty-site { display: none; }
+  .call-card-table td[data-label="Action"] { display: block; }
+  .call-card-table td[data-label="Action"].service-call-desktop-action { display: none; }
+  .call-card-table td[data-label="Action"]::before { display: none; }
+  .call-card-table td[data-label="Action"] button { min-height: 44px; }
+  .call-card-table tr:not(.call-card-collapsed) > td[data-label="Customer"] { border-top: 1px solid #f1f5f9; }
 }
 
 /* ───────── System accent theme ─────────
