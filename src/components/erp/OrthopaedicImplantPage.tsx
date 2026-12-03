@@ -1,60 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity, AlertTriangle, CheckCircle2, ClipboardCheck, Download, Eye, FileText, Share2,
-  Package, Plus, RotateCcw, Search, Trash2, Truck, Upload, X,
+  Activity, AlertTriangle, ClipboardCheck, Eye, Package, Plus, Search, Trash2, X,
 } from 'lucide-react';
-import {
-  erpApi, fmtDate, fmtMoney,
-  type OrthoCaseItem, type OrthoImplantCase, type OrthoImplantItem, type OrthoStage,
-} from './erpApi';
+import { erpApi, fmtDate, fmtMoney, type OrthoImplantCase, type OrthoImplantItem } from './erpApi';
 import { PaginationBar } from './PaginationBar';
 import { LoadingSkeleton } from './LoadingSkeleton';
-import { CustomSelect } from './CustomSelect';
-import { uploadToCloudinary } from '../../utils/cloudinary';
-import { createImplantChallan } from './implantChallanPdf';
+import { STAGE_META, stageInfo } from './orthoStages';
+import { Stage1CallRegisterForm, type Stage1Payload } from './OrthoStageForms';
+import { OrthoCaseWorkflowModal } from './OrthoCaseWorkflowModal';
 
-const STAGE_META: { key: OrthoStage; step: number; label: string; short: string; tone: string }[] = [
-  { key: 'requested', step: 1, label: '1. Call Register', short: 'Request', tone: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { key: 'handover_confirmed', step: 2, label: '2. Delivery with Challan', short: 'Delivery', tone: 'bg-teal-50 text-teal-700 border-teal-200' },
-  { key: 'reconciled', step: 3, label: '3. Pickup & Consumption', short: 'Pickup', tone: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-  { key: 'closed', step: 4, label: '4. Confirm for Billing & Close', short: 'Closed', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-];
-
-const stageInfo = (stage: OrthoStage) => {
-  const current = stage === 'consumed' ? 'handover_confirmed' : stage === 'billed' ? 'reconciled' : stage;
-  return STAGE_META.find(item => item.key === current) || STAGE_META[0];
-};
-
-const nextStageOf = (stage: OrthoStage) => STAGE_META[stageInfo(stage).step]?.key ?? null;
-
-const EXCEPTIONS = [
-  'None',
-  'Surgery Postponed',
-  'Cancelled',
-  'Partial Dispatch',
-  'Missing Tray/Part',
-  'Damaged Seal/Item',
-  'Unconfirmed Handover',
-];
-
-const emptyItemRow = (): OrthoCaseItem => ({
-  itemId: '',
-  itemName: '',
-  kind: 'Implant',
-  batchLotNo: '',
-  serialNo: '',
-  expiryDate: '',
-  requestedQty: 1,
-  dispatchedQty: 1,
-  usedQty: 0,
-  openedUnusedQty: 0,
-  returnedOkQty: 0,
-  damagedQty: 0,
-  missingQty: 0,
-  unitPrice: 0,
-  gstPercent: 5,
-  varianceReason: '',
-});
 
 export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: boolean }> = ({
   userName = '',
@@ -92,20 +46,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
   const [editItem, setEditItem] = useState<OrthoImplantItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
-
-  // Create Case Form
-  const [caseForm, setCaseForm] = useState({
-    hospitalName: '',
-    surgeonName: '',
-    surgeonPhone: '',
-    surgeryType: 'Trauma',
-    surgeryDate: new Date().toISOString().slice(0, 10),
-    surgeryTime: '10:00',
-    priority: 'Normal' as 'Normal' | 'Urgent' | 'Emergency',
-    supplyMode: 'Loaner / Consignment' as 'Loaner / Consignment' | 'Direct Sale',
-    callNotes: '',
-    items: [emptyItemRow()],
-  });
 
   // Inventory Item Form
   const [itemForm, setItemForm] = useState({
@@ -192,31 +132,16 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
     await Promise.all([loadSummary(), loadAllInventory()]);
   };
 
-  const handleCreateCase = async (e: React.FormEvent) => {
-    e.preventDefault();
+  /** Stage 1 — persist the call register sheet and reserve stock. */
+  const handleCreateCase = async (values: Stage1Payload) => {
     setSaving(true);
     setErr('');
     try {
-      const cleanItems = caseForm.items.filter((i) => i.itemName.trim());
-      if (!cleanItems.length) throw new Error('Add at least one implant or instrument set.');
       await erpApi.createOrthoCase({
-        ...caseForm,
-        requestedBy: userName,
-        items: cleanItems,
+        ...values,
+        requestedBy: values.coordinator || userName,
       });
       setCreateCaseOpen(false);
-      setCaseForm({
-        hospitalName: '',
-        surgeonName: '',
-        surgeonPhone: '',
-        surgeryType: 'Trauma',
-        surgeryDate: new Date().toISOString().slice(0, 10),
-        surgeryTime: '10:00',
-        priority: 'Normal',
-        supplyMode: 'Loaner / Consignment',
-        callNotes: '',
-        items: [emptyItemRow()],
-      });
       setTab('cases');
       setCaseQuery('');
       setStageFilter('all');
@@ -438,7 +363,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
                     stageFilter === s.key ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {s.step <= 7 ? `${s.step}. ${s.short}` : s.short} ({summary.cases[s.key] || 0})
+                  {s.step}. {s.short} ({summary.cases[s.key] || 0})
                 </button>
               ))}
             </div>
@@ -736,200 +661,33 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
           </div>
         </div>
       )}
-
-      {/* ───────────────────────── CREATE REQUEST MODAL (STAGE 1) ───────────────────────── */}
+      {/* ───────────────────────── STAGE 1 FORM — CALL REGISTER ───────────────────────── */}
       {createCaseOpen && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">Stage 1: New Implant / Set Request</h2>
-                <p className="text-xs text-slate-500">Create request ticket & reserve stock for surgery</p>
+                <h2 className="text-base font-extrabold text-slate-900">New Orthopaedic Implant Case</h2>
+                <p className="text-xs text-slate-500">Stage 1 of 4 · log the call and reserve stock for surgery</p>
               </div>
-              <button type="button" onClick={() => setCreateCaseOpen(false)} className="rounded-full bg-slate-100 p-2 text-slate-500"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setCreateCaseOpen(false)} aria-label="Close call register form" className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200">
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <form onSubmit={handleCreateCase} className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Hospital / Client *</label>
-                  <input required value={caseForm.hospitalName} onChange={(e) => setCaseForm({ ...caseForm, hospitalName: e.target.value })} placeholder="Hospital name" className="h-9 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-teal-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Surgeon Name *</label>
-                  <input required value={caseForm.surgeonName} onChange={(e) => setCaseForm({ ...caseForm, surgeonName: e.target.value })} placeholder="Dr. ..." className="h-9 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-teal-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Surgeon / OT Phone</label>
-                  <input value={caseForm.surgeonPhone} onChange={(e) => setCaseForm({ ...caseForm, surgeonPhone: e.target.value })} placeholder="Mobile number" className="h-9 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-teal-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Surgery Specialty</label>
-                  <CustomSelect
-                    value={caseForm.surgeryType}
-                    onChange={(v) => setCaseForm({ ...caseForm, surgeryType: v })}
-                    options={['Trauma', 'Spine', 'Arthroplasty', 'Arthroscopy', 'Other'].map((x) => ({ value: x, label: x }))}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Surgery Date</label>
-                  <input type="date" value={caseForm.surgeryDate} onChange={(e) => setCaseForm({ ...caseForm, surgeryDate: e.target.value })} className="h-9 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-teal-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Surgery Time</label>
-                  <input type="time" value={caseForm.surgeryTime} onChange={(e) => setCaseForm({ ...caseForm, surgeryTime: e.target.value })} className="h-9 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-teal-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Priority</label>
-                  <CustomSelect
-                    value={caseForm.priority}
-                    onChange={(v) => setCaseForm({ ...caseForm, priority: v as 'Normal' | 'Urgent' | 'Emergency' })}
-                    options={['Normal', 'Urgent', 'Emergency'].map((x) => ({ value: x, label: x }))}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold text-slate-600">Supply Mode</label>
-                  <CustomSelect
-                    value={caseForm.supplyMode}
-                    onChange={(v) => setCaseForm({ ...caseForm, supplyMode: v as 'Loaner / Consignment' | 'Direct Sale' })}
-                    options={['Loaner / Consignment', 'Direct Sale'].map((x) => ({ value: x, label: x }))}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <label className="font-bold text-slate-700">Requested Implants & Instrument Sets</label>
-                  <button
-                    type="button"
-                    onClick={() => setCaseForm({ ...caseForm, items: [...caseForm.items, emptyItemRow()] })}
-                    className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-teal-700 hover:bg-teal-100"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add Item
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  {caseForm.items.map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-                      <div className="col-span-12 sm:col-span-5">
-                        <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Pick from Master or Type Name</label>
-                        {allInventory.length > 0 && (
-                          <select
-                            value={row.itemId}
-                            onChange={(e) => {
-                              const picked = allInventory.find((i) => i._id === e.target.value);
-                              const next = [...caseForm.items];
-                              if (picked) {
-                                next[idx] = {
-                                  ...next[idx],
-                                  itemId: picked._id,
-                                  itemName: picked.name,
-                                  kind: picked.kind,
-                                  batchLotNo: picked.batchLotNo,
-                                  serialNo: picked.serialNo,
-                                  expiryDate: picked.expiryDate,
-                                  unitPrice: picked.unitPrice,
-                                  gstPercent: picked.gstPercent,
-                                };
-                              } else {
-                                next[idx] = { ...next[idx], itemId: '' };
-                              }
-                              setCaseForm({ ...caseForm, items: next });
-                            }}
-                            className="mb-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px]"
-                          >
-                            <option value="">-- Custom / Select Master --</option>
-                            {allInventory.filter(inv => inv.kind === 'Implant').map((inv) => (
-                              <option key={inv._id} value={inv._id}>
-                                {inv.name} ({inv.kind} · Avail: {Math.max(0, (inv.stockQty || 0) - (inv.reservedQty || 0))})
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <input
-                          required
-                          value={row.itemName}
-                          onChange={(e) => {
-                            const next = [...caseForm.items];
-                            next[idx] = { ...next[idx], itemName: e.target.value };
-                            setCaseForm({ ...caseForm, items: next });
-                          }}
-                          placeholder="Implant / Tray name"
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"
-                        />
-                      </div>
-                      <div className="col-span-6 sm:col-span-2">
-                        <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Lot / Batch</label>
-                        <input
-                          value={row.batchLotNo}
-                          onChange={(e) => {
-                            const next = [...caseForm.items];
-                            next[idx] = { ...next[idx], batchLotNo: e.target.value };
-                            setCaseForm({ ...caseForm, items: next });
-                          }}
-                          placeholder="LOT-..."
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2"
-                        />
-                      </div>
-                      <div className="col-span-6 sm:col-span-2">
-                        <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Qty</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={row.requestedQty}
-                          onChange={(e) => {
-                            const q = Math.max(1, Number(e.target.value) || 1);
-                            const next = [...caseForm.items];
-                            next[idx] = { ...next[idx], requestedQty: q, dispatchedQty: q };
-                            setCaseForm({ ...caseForm, items: next });
-                          }}
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2"
-                        />
-                      </div>
-                      <div className="col-span-10 sm:col-span-2">
-                        <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Rate (₹)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={row.unitPrice}
-                          onChange={(e) => {
-                            const next = [...caseForm.items];
-                            next[idx] = { ...next[idx], unitPrice: Math.max(0, Number(e.target.value) || 0) };
-                            setCaseForm({ ...caseForm, items: next });
-                          }}
-                          className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2"
-                        />
-                      </div>
-                      <div className="col-span-2 sm:col-span-1 flex items-end justify-end">
-                        {caseForm.items.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => setCaseForm({ ...caseForm, items: caseForm.items.filter((_, i) => i !== idx) })}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-bold text-slate-600">Call / Surgical Specs Notes</label>
-                <textarea rows={2} value={caseForm.callNotes} onChange={(e) => setCaseForm({ ...caseForm, callNotes: e.target.value })} placeholder="Sizes requested, special trays, gate/OT notes..." className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-teal-500" />
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button type="button" onClick={() => setCreateCaseOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">Cancel</button>
-                <button disabled={saving} type="submit" className="rounded-xl bg-teal-600 px-5 py-2 font-bold text-white hover:bg-teal-700 disabled:opacity-60">
-                  {saving ? 'Saving...' : 'Create Request & Reserve Stock'}
-                </button>
-              </div>
-            </form>
+            <div className="flex-1 overflow-y-auto">
+              <Stage1CallRegisterForm
+                userName={userName}
+                inventory={allInventory}
+                busy={saving}
+                error={err}
+                onCancel={() => setCreateCaseOpen(false)}
+                onSubmit={handleCreateCase}
+              />
+            </div>
           </div>
         </div>
       )}
+
 
       {/* ───────────────────────── ADD / EDIT INVENTORY MODAL ───────────────────────── */}
       {itemModalOpen && (
@@ -1013,7 +771,7 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
 
       {/* ───────────────────────── CASE DETAIL & DELIVERY WORKFLOW MODAL ───────────────────────── */}
       {activeCase && (
-        <CaseWorkflowModal
+        <OrthoCaseWorkflowModal
           orthoCase={activeCase}
           userName={userName}
           onClose={() => setActiveCase(null)}
@@ -1023,383 +781,6 @@ export const OrthopaedicImplantPage: React.FC<{ userName?: string; canDelete?: b
           }}
         />
       )}
-    </div>
-  );
-};
-
-/* ───────────────────────── 7-STAGE CASE MODAL ───────────────────────── */
-const CaseWorkflowModal: React.FC<{
-  orthoCase: OrthoImplantCase;
-  userName: string;
-  onClose: () => void;
-  onUpdated: (updated: OrthoImplantCase) => Promise<void>;
-}> = ({ orthoCase, userName, onClose, onUpdated }) => {
-  const next = nextStageOf(orthoCase.stage);
-  const [items, setItems] = useState<OrthoCaseItem[]>(orthoCase.items || []);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [challanMessage, setChallanMessage] = useState('');
-
-  // Stage-specific fields
-  const [deliveryExecutive, setDeliveryExecutive] = useState(orthoCase.deliveryExecutive || '');
-
-  const [receiverName, setReceiverName] = useState(orthoCase.surgeonName || '');
-  const [receiverRole, setReceiverRole] = useState('Doctor');
-  const [receiverPhone, setReceiverPhone] = useState(orthoCase.surgeonPhone || '');
-  const [proofPhotoUrl, setProofPhotoUrl] = useState('');
-
-  const [patientRef, setPatientRef] = useState('');
-  const [surgeryNotes, setSurgeryNotes] = useState('');
-  const [surgeryPerformed, setSurgeryPerformed] = useState(orthoCase.stage === 'consumed' ? 'yes' : '');
-  const [billingNote, setBillingNote] = useState('');
-
-  const [returnPickupBy, setReturnPickupBy] = useState(userName || '');
-
-
-  const [exceptionFlag, setExceptionFlag] = useState(orthoCase.exceptionFlag || 'None');
-  const [exceptionNote, setExceptionNote] = useState(orthoCase.exceptionNote || '');
-  const [rescheduledDate, setRescheduledDate] = useState(orthoCase.surgeryDate || '');
-  const confirmedHandover = !!orthoCase.handover?.handoverConfirmedAt;
-  const receiverDigits = (orthoCase.handover?.receiverPhone || '').replace(/\D/g, '');
-  const whatsappRecipient = receiverDigits.length === 10 ? `91${receiverDigits}` : receiverDigits.length > 10 ? receiverDigits : '';
-
-  const deliverChallan = async (share: boolean) => {
-    setErr(''); setChallanMessage('');
-    try {
-      const file = createImplantChallan(orthoCase);
-      if (share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Implant delivery challan' });
-        return;
-      }
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      if (share) setChallanMessage('PDF downloaded. Attach it when sending to the receiving doctor or HOD.');
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      setErr(error instanceof Error ? error.message : 'Could not prepare the challan.');
-    }
-  };
-
-  useEffect(() => {
-    setItems(orthoCase.items || []);
-  }, [orthoCase]);
-
-  const handleUploadProof = async (file?: File) => {
-    if (!file) return;
-    try {
-      const up = await uploadToCloudinary(file, { folder: 'ortho-handover' });
-      if (up.url) setProofPhotoUrl(up.url);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Upload failed');
-    }
-  };
-
-  const submitStage = async (targetStage: OrthoStage) => {
-    if (targetStage === 'reconciled' && !surgeryPerformed) {
-      setErr('Select whether the surgery was performed.');
-      return;
-    }
-    setBusy(true);
-    setErr('');
-    try {
-      const res = await erpApi.updateOrthoCaseStage(orthoCase._id, {
-        stage: targetStage,
-        items,
-        deliveryExecutive,
-        receiverName,
-        receiverRole,
-        receiverPhone,
-        proofPhotoUrl,
-        patientRef,
-        surgeryNotes,
-        surgeryPerformed: surgeryPerformed === 'yes',
-        billingNote,
-        returnPickupBy,
-      });
-      await onUpdated(res.row);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not update stage');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveException = async () => {
-    setBusy(true);
-    setErr('');
-    try {
-      const res = await erpApi.updateOrthoCaseStage(orthoCase._id, {
-        exceptionFlag,
-        exceptionNote,
-        rescheduledDate,
-      });
-      await onUpdated(res.row);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Failed to save exception');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-black text-teal-700">{orthoCase.caseNo}</span>
-              <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${stageInfo(orthoCase.stage).tone}`}>
-                {stageInfo(orthoCase.stage).label}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {orthoCase.hospitalName} · Dr. {orthoCase.surgeonName} · {orthoCase.surgeryType} ({fmtDate(orthoCase.surgeryDate)})
-            </p>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full bg-slate-100 p-2 text-slate-500"><X className="h-4 w-4" /></button>
-        </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
-          {err && <div className="rounded-xl bg-rose-50 px-3 py-2 font-semibold text-rose-700">{err}</div>}
-
-          {/* Delivery stepper */}
-          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-4">
-            {STAGE_META.map((s) => {
-              const currentStep = stageInfo(orthoCase.stage).step;
-              const done = s.step < currentStep || orthoCase.stage === 'closed';
-              const active = s.step === currentStep;
-              return (
-                <div
-                  key={s.key}
-                  className={`rounded-xl border px-2 py-2 text-center text-[10px] font-bold ${
-                    active ? 'border-teal-600 bg-teal-600 text-white shadow-sm' : done ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-400'
-                  }`}
-                >
-                  <div>{`Stage ${s.step}`}</div>
-                  <div className="truncate">{s.short}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Item-wise Reconciliation Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            {next === 'reconciled' && (
-              <label className="mb-3 block p-3 font-bold text-slate-800">Was surgery performed?
-                <select value={surgeryPerformed} onChange={e => setSurgeryPerformed(e.target.value)} className="ml-2 min-h-11 rounded-xl border border-slate-300 bg-white px-3">
-                  <option value="">Select</option><option value="yes">Yes</option><option value="no">No</option>
-                </select>
-              </label>
-            )}
-            <table className="w-full text-left text-[11px]">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500">
-                <tr>
-                  <th className="px-2.5 py-2">Implant / Set</th>
-                  <th className="px-2.5 py-2">Lot / Exp</th>
-                  <th className="px-2.5 py-2 text-center">Disp</th>
-                  <th className="px-2.5 py-2 text-center">Consumed</th>
-                  <th className="px-2.5 py-2 text-center">Returned</th>
-                  <th className="px-2.5 py-2 text-center">Dmg/Miss</th>
-                  <th className="px-2.5 py-2 text-right">Rate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((it, idx) => (
-                  <tr key={idx}>
-                    <td className="px-2.5 py-2 font-semibold text-slate-900">{it.itemName}</td>
-                    <td className="px-2.5 py-2 text-slate-500">{it.batchLotNo || '—'} {it.expiryDate ? `· ${fmtDate(it.expiryDate)}` : ''}</td>
-                    <td className="px-2.5 py-2 text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        value={it.dispatchedQty}
-                        disabled={next !== 'handover_confirmed' || orthoCase.stage === 'dispatched'}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx] = { ...copy[idx], dispatchedQty: Math.max(0, Number(e.target.value) || 0) };
-                          setItems(copy);
-                        }}
-                        className="h-7 w-12 rounded border border-slate-200 text-center"
-                      />
-                    </td>
-                    <td className="px-2.5 py-2 text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        aria-label={`Consumed quantity for ${it.itemName}`}
-                        value={next === 'reconciled' && surgeryPerformed !== 'yes' ? 0 : it.usedQty}
-                        disabled={next !== 'reconciled' || surgeryPerformed !== 'yes'}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx] = { ...copy[idx], usedQty: Math.max(0, Number(e.target.value) || 0) };
-                          setItems(copy);
-                        }}
-                        className="h-7 w-12 rounded border border-purple-200 bg-purple-50/40 text-center font-bold"
-                      />
-                    </td>
-                    <td className="px-2.5 py-2 text-center">
-                      {next === 'reconciled' ? it.dispatchedQty - (surgeryPerformed === 'yes' ? it.usedQty : 0) - it.damagedQty - it.missingQty : it.returnedOkQty}
-                    </td>
-                    <td className="px-2.5 py-2 text-center">
-                      <div className="inline-flex gap-1">
-                        <input
-                          type="number"
-                          min={0}
-                          title="Damaged Qty"
-                          value={it.damagedQty}
-                          disabled={next !== 'reconciled'}
-                          onChange={(e) => {
-                            const copy = [...items];
-                            copy[idx] = { ...copy[idx], damagedQty: Math.max(0, Number(e.target.value) || 0) };
-                            setItems(copy);
-                          }}
-                          className="h-7 w-10 rounded border border-amber-200 text-center"
-                        />
-                        <input
-                          type="number"
-                          min={0}
-                          title="Missing Qty"
-                          value={it.missingQty}
-                          disabled={next !== 'reconciled'}
-                          onChange={(e) => {
-                            const copy = [...items];
-                            copy[idx] = { ...copy[idx], missingQty: Math.max(0, Number(e.target.value) || 0) };
-                            setItems(copy);
-                          }}
-                          className="h-7 w-10 rounded border border-rose-200 text-center"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-2.5 py-2 text-right font-semibold tabular-nums">{fmtMoney(it.unitPrice)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {confirmedHandover && (
-            <section className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50 p-4">
-              <div>
-                <h3 className="font-bold text-teal-950">Implant Delivery Challan</h3>
-                <p className="mt-1 text-slate-700">{[orthoCase.challanNo, orthoCase.handover?.receiverName, orthoCase.handover?.receiverRole, '4 copies'].filter(Boolean).join(' · ')}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void deliverChallan(false)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-300 bg-white px-3 font-bold text-teal-900"><Download aria-hidden="true" className="h-4 w-4" /> Download challan</button>
-                <button type="button" onClick={() => void deliverChallan(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-3 font-bold text-white"><Share2 aria-hidden="true" className="h-4 w-4" /> Share with doctor / HOD</button>
-              </div>
-              {challanMessage && <p role="status" className="text-slate-700">{challanMessage}{whatsappRecipient && <> <a href={`https://wa.me/${whatsappRecipient}`} target="_blank" rel="noopener noreferrer" className="font-bold underline">Open recipient WhatsApp</a></>}</p>}
-            </section>
-          )}
-
-          {/* Next Stage Action Panel */}
-          {next && (
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-teal-900">
-                  Next Action → {stageInfo(next).label}
-                </h3>
-              </div>
-
-              {next === 'handover_confirmed' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <input value={deliveryExecutive} onChange={e => setDeliveryExecutive(e.target.value)} placeholder="Delivered by" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" />
-                  <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Receiving Doctor / HOD Name" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <select value={receiverRole} onChange={(e) => setReceiverRole(e.target.value)} className="h-9 rounded-xl border border-slate-200 bg-white px-2.5">
-                    <option value="Doctor">Doctor</option>
-                    <option value="HOD">HOD</option>
-                  </select>
-                  <input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="Receiver Phone" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 font-semibold text-slate-700">
-                    <Upload className="h-3.5 w-3.5" /> {proofPhotoUrl ? 'Proof Uploaded' : 'Upload Signed Challan / Photo'}
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleUploadProof(e.target.files?.[0])} />
-                  </label>
-                </div>
-              )}
-
-              {next === 'reconciled' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {surgeryPerformed === 'yes' && <><input value={patientRef} onChange={e => setPatientRef(e.target.value)} placeholder="Patient / OT reference" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" /><input value={surgeryNotes} onChange={e => setSurgeryNotes(e.target.value)} placeholder="Consumption notes" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" /></>}
-                  <input value={returnPickupBy} onChange={(e) => setReturnPickupBy(e.target.value)} placeholder="Return Pick-up Executive" className="h-9 rounded-xl border border-slate-200 bg-white px-3" />
-                </div>
-              )}
-
-              {next === 'closed' && <textarea aria-label="Billing notes" value={billingNote} onChange={e => setBillingNote(e.target.value)} placeholder="Billing notes (optional)" className="min-h-16 w-full rounded-xl border border-slate-200 bg-white p-3" />}
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void submitStage(next)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-teal-700 disabled:opacity-60"
-                >
-                  {next === 'handover_confirmed' ? <Truck className="h-4 w-4" /> : next === 'reconciled' ? <RotateCcw className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {busy ? 'Saving...' : next === 'handover_confirmed' ? 'Confirm delivery & generate challan' : next === 'reconciled' ? 'Save pickup details' : 'Confirm for billing and close'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {orthoCase.billingConfirmation && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-              <p className="font-bold text-emerald-900">Confirmed for billing and closed</p>
-              <p className="mt-1 text-slate-700">{orthoCase.billingConfirmation.confirmedBy} · {fmtDate(orthoCase.billingConfirmation.confirmedAt)}</p>
-              {orthoCase.billingConfirmation.note && <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{orthoCase.billingConfirmation.note}</p>}
-            </div>
-          )}
-
-          {/* Historical billing summary */}
-          {orthoCase.billing?.billedAt && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-4">
-              <div><p className="text-[10px] text-slate-400 font-bold uppercase">Subtotal</p><p className="font-bold text-slate-900">{fmtMoney(orthoCase.billing.subtotal || 0)}</p></div>
-              <div><p className="text-[10px] text-slate-400 font-bold uppercase">GST</p><p className="font-bold text-slate-900">{fmtMoney(orthoCase.billing.gstAmount || 0)}</p></div>
-              <div><p className="text-[10px] text-slate-400 font-bold uppercase">Total Billed</p><p className="font-extrabold text-emerald-700">{fmtMoney(orthoCase.billing.totalAmount || 0)}</p></div>
-              <div><p className="text-[10px] text-slate-400 font-bold uppercase">Payment</p><p className="font-bold text-slate-800">{orthoCase.billing.paymentStatus || 'Pending'}</p></div>
-            </div>
-          )}
-
-          {/* Exceptions & Rescheduling */}
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3 space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Exceptions, Alerts & Rescheduling</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <select value={exceptionFlag} onChange={(e) => setExceptionFlag(e.target.value)} className="h-8 rounded-lg border border-rose-200 bg-white px-2">
-                {EXCEPTIONS.map((ex) => <option key={ex} value={ex}>{ex}</option>)}
-              </select>
-              <input type="date" value={rescheduledDate} onChange={(e) => setRescheduledDate(e.target.value)} className="h-8 rounded-lg border border-rose-200 bg-white px-2" />
-              <input value={exceptionNote} onChange={(e) => setExceptionNote(e.target.value)} placeholder="Exception / reschedule reason" className="h-8 rounded-lg border border-rose-200 bg-white px-2.5 sm:col-span-2" />
-            </div>
-            <div className="flex justify-end">
-              <button type="button" disabled={busy} onClick={() => void saveException()} className="rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700">
-                Save Exception / Reschedule
-              </button>
-            </div>
-          </div>
-
-          {/* Audit Timeline */}
-          {orthoCase.timeline && orthoCase.timeline.length > 0 && (
-            <div>
-              <p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                <FileText className="h-3.5 w-3.5" /> Audit Timeline
-              </p>
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                {[...orthoCase.timeline].reverse().map((ev, i) => (
-                  <div key={i} className="flex items-start justify-between gap-2 text-[11px]">
-                    <div>
-                      <span className="font-bold text-slate-800">{ev.action}</span>
-                      <span className="text-slate-500"> · by {ev.by}</span>
-                      {ev.note && <p className="text-[10px] text-slate-500">{ev.note}</p>}
-                    </div>
-                    <span className="shrink-0 text-[10px] text-slate-400">{fmtDate(ev.at)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 };

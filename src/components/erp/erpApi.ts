@@ -1193,6 +1193,8 @@ export interface OrthoCaseItem {
   itemId: string;
   itemName: string;
   kind: 'Implant' | 'Instrument Set' | 'Consumable';
+  /** Stage 2 challan column "Size / Spec" */
+  sizeSpec: string;
   batchLotNo: string;
   serialNo: string;
   expiryDate: string;
@@ -1205,6 +1207,8 @@ export interface OrthoCaseItem {
   missingQty: number;
   unitPrice: number;
   gstPercent: number;
+  /** Stage 3 column "Condition / Remarks" */
+  conditionRemarks?: string;
   varianceReason?: string;
 }
 
@@ -1233,20 +1237,48 @@ export interface OrthoImplantCase {
   supplyMode: 'Loaner / Consignment' | 'Direct Sale';
   callNotes?: string;
   requestedBy?: string;
+  /* ── Stage 1: Call Register ── */
+  callDate?: string;
+  callTime?: string;
+  patientName?: string;
+  patientAge?: string;
+  patientGender?: 'Male' | 'Female' | 'Other' | '';
+  coordinator?: string;
+  requestedImplantsSummary?: string;
   challanNo?: string;
   invoiceNo?: string;
   deliveryExecutive?: string;
   items: OrthoCaseItem[];
   readiness?: Record<string, unknown>;
   dispatch?: Record<string, unknown>;
+  /* ── Stage 2: Delivery with Challan ── */
   handover?: {
     receiverName?: string; receiverRole?: string; receiverPhone?: string; handoverConfirmedAt?: string;
     proofPhotoUrl?: string; signedChallanUrl?: string; challanCopies?: number;
-    challanItems?: Pick<OrthoCaseItem, 'itemName' | 'batchLotNo' | 'serialNo' | 'dispatchedQty'>[];
+    dispatchDate?: string; dispatchTime?: string; deliveredBy?: string;
+    loanerTraySent?: boolean; loanerTrayCount?: number;
+    otStoreSignStamp?: string; otStoreStampUrl?: string;
+    challanItems?: Pick<OrthoCaseItem, 'itemName' | 'sizeSpec' | 'batchLotNo' | 'serialNo' | 'expiryDate' | 'dispatchedQty'>[];
   };
-  consumption?: Record<string, unknown>;
-  reconciliation?: Record<string, unknown>;
-  billingConfirmation?: { confirmedAt: string; confirmedBy: string; note?: string };
+  /* ── Stage 3: Pickup & Consumed ── */
+  consumption?: {
+    surgeryPerformed?: boolean; notPerformedReason?: string; patientRef?: string; surgeryNotes?: string;
+    loggedBy?: string; loggedAt?: string;
+  };
+  reconciliation?: {
+    pickupDate?: string; pickedUpBy?: string; returnPickupBy?: string;
+    otInchargeName?: string; otSurgeonSign?: string; otSurgeonSignUrl?: string;
+    totalDispatched?: number; totalUsed?: number; totalReturnedOk?: number;
+    totalDamaged?: number; totalMissing?: number; balanced?: boolean;
+    stockRestored?: boolean; reconciledAt?: string;
+  };
+  /* ── Stage 4: Confirm for Billing & Close ── */
+  billingConfirmation?: {
+    confirmedAt: string; confirmedBy: string; note?: string;
+    billingStatus?: 'Confirm' | 'No Bill' | 'Hold';
+    poRefNo?: string; invoiceNo?: string; finalBillAmount?: number;
+    caseClosureDate?: string; caseStatus?: 'Closed' | 'Pending'; closingRemarks?: string;
+  };
   billing?: {
     invoiceNo?: string;
     rateContractApplied?: string;
