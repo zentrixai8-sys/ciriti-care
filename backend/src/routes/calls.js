@@ -152,8 +152,8 @@ async function notifyServiceUser(db, recipientId, title, body, callId, page = 's
 export function callRouter(kind, { database = getDb } = {}) {
   const router = Router(), config = CALL_CONFIG[kind];
   router.use((req, res, next) => (callAdmin(req.accountRole) || workshopRoles.includes(req.accountRole) || (kind === 'workshop' && req.accountRole === 'inventory')) ? next() : res.status(403).json({ ok: false, error: 'You do not have access to these calls.' }));
-  if (kind === 'workshop') registerWorkshopRoutes(router, database, config.collection, (db, recipientId, row) =>
-    notifyServiceUser(db, recipientId, 'Workshop call assigned — Please accept', [row.customerName, row.equipmentName].filter(Boolean).join(' · '), row._id, 'workshop-calls'));
+  if (kind === 'workshop') registerWorkshopRoutes(router, database, config.collection, (db, recipientId, row, title) =>
+    notifyServiceUser(db, recipientId, title || 'Workshop call assigned — Please accept', [row.customerName, row.equipmentName].filter(Boolean).join(' · '), row._id, 'workshop-calls'));
   if (kind === 'service') {
     router.get('/materials', async (req, res) => {
       const q = literalStoreSearch(req.query.q);

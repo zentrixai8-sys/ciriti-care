@@ -610,7 +610,7 @@ export const erpApi = {
   callAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/service-calls/assignees?${new URLSearchParams({ q })}`),
   callMaterials: (q: string) => getJson<{ rows: { _id: string; name: string; sku?: string; unit?: string }[] }>(`/service-calls/materials?${new URLSearchParams({ q })}`),
   workshopAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/workshop-calls/assignees?${new URLSearchParams({ q })}`),
-  workshopAction: (id: string, data: Record<string, string>) => patchJson<{ ok: boolean; row: CallRecord }>(`/workshop-calls/${id}/workflow`, data),
+  workshopAction: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/workshop-calls/${id}/workflow`, data),
   updateCallProgress: (id: string, data: { status: string; notes: string }) => patchJson<{ ok: boolean }>(`/service-calls/${id}/progress`, data),
   callCustomers: (kind: CallKind, q: string) => getJson<{ ok: boolean; rows: CallCustomerOption[] }>(`/${kind}-calls/customers?${new URLSearchParams({ q })}`),
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
@@ -1275,18 +1275,26 @@ export interface WorkshopDetails {
   receiptReference?: string;
   receivedCondition?: string;
   repairPlan?: string;
+  serviceCharges?: number;
+  otherCharges?: number;
+  estimatedTotal?: number;
+  approvalParts?: { partName: string; itemName?: string; qty: number; amount: number }[];
   approvedAt?: string;
   approvalNote?: string;
   partsIndent?: { items: string; requestedAt?: string; receivedAt?: string; receiptReference?: string };
   repairReport?: string;
   repairEngineer?: string;
   reportSubmittedAt?: string;
-  invoice?: { id: string; number: number; date?: string };
+  invoice?: { id?: string; number: number | string; url?: string; date?: string };
+  invoiceUrl?: string;
+  invoiceRef?: string;
+  billMadeAt?: string;
   dispatchInstructions?: string;
   courier?: string;
   trackingNumber?: string;
   installationInstructions?: string;
   installationReport?: string;
+  installationPhotoUrl?: string;
   invoiceDeposit?: string;
   closedAt?: string;
 }

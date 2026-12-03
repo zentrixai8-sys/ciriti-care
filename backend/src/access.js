@@ -6,7 +6,7 @@ import { tokenHash } from './push.js';
 const endpoints = {
   hr: ['expenses', 'career-jobs', 'team', 'employees', 'attendance', 'leaves', 'payroll', 'payslips'],
   sales: ['customer-equipment', 'enquiries', 'customers', 'customers-list', 'quotations', 'sales-orders', 'targets', 'sales-visits', 'follow-ups', 'visits', 'gps-logs', 'tasks', 'broadcasts'],
-  accounts: ['expenses', 'billings', 'payment-followups', 'company-settings'],
+  accounts: ['expenses', 'billings', 'payment-followups', 'company-settings', 'workshop-calls'],
   inventory: ['products', 'parts', 'store-management', 'workshop-calls'],
 };
 export function canAccess(role, path, method = 'GET', pages) {

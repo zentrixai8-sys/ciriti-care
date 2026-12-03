@@ -54,8 +54,9 @@ import { TasksPage } from './TasksPage';
 import { useChartStyle, usePaletteColors, useApplyFont, useApplyTheme, applyUiSettings, type ChartStyle } from './chartPrefs';
 import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
+import { BillToMadePage } from './BillToMadePage';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'interested-leads' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'bill-to-made' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'interested-leads' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -102,6 +103,7 @@ const ADMIN_NAV: NavSection[] = [
       { key: 'quotation', label: 'Quotation', icon: FileText },
       { key: 'so', label: 'Sales Orders', icon: Truck },
       { key: 'billing', label: 'Billing', icon: Receipt },
+      { key: 'bill-to-made', label: 'Bill to Made', icon: Receipt },
       { key: 'payments', label: 'Payment Follow-up', icon: Wallet },
       { key: 'customers', label: 'Customers', icon: Building2 },
       { key: 'equipment', label: 'Customer Equipment', icon: Package },
@@ -170,6 +172,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   enquiry: 'Website Enquiries',
   quotation: 'Quotations',
   billing: 'Billing',
+  'bill-to-made': 'Bill to Made',
   payments: 'Payment Follow-up',
   employees: 'Employees',
   customers: 'Customers',
@@ -1824,7 +1827,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr', 'expenses', 'training'],
     sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'interested-leads', 'gps'],
-    accounts: ['billing', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
+    accounts: ['billing', 'bill-to-made', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
     inventory: ['catalog', 'parts', 'store', 'workshop-calls', 'delivery', 'orthopaedic-implant', 'training'],
   };
   const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'workshop-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'workshop-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : key === 'followup' ? ['followup', 'interested-leads'] : [key]) as PageKey[] : departmentPages[user.role];
@@ -1834,9 +1837,12 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
       { key: 'mark-attendance', label: 'Mark Attendance', icon: CalendarCheck },
       { key: 'attendance', label: 'Attendance', icon: CalendarRange },
       { key: 'leaves', label: 'My Leaves', icon: CalendarRange },
-      ...ADMIN_NAV.flatMap((section) => section.items).filter((item) => !['dashboard', 'attendance', 'leaves'].includes(item.key)),
     ].filter((item) => allowedPages?.includes(item.key as PageKey)) as NavItem[] },
-  ] : allowedPages
+    ...ADMIN_NAV.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !['dashboard', 'attendance', 'leaves'].includes(item.key) && allowedPages?.includes(item.key as PageKey)),
+    })),
+  ].filter((section) => section.items.length) : allowedPages
     ? ADMIN_NAV.map((section) => ({ ...section, title: user.role === 'accounts' && section.title === 'Sales' ? 'Accounts' : section.title, items: section.items.filter((item) => item.key !== 'interested-leads' && allowedPages.includes(item.key)) })).filter((section) => section.items.length)
     : ADMIN_NAV.map(section => ({ ...section, items: section.items.filter(item => item.key !== 'interested-leads' && (item.key !== 'master' || ['admin', 'superadmin'].includes(user.role))) })).filter((section) => section.items.length);
   const nav = navSections.flatMap((s) => s.items);
@@ -2285,6 +2291,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'enquiry' && <EnquiryPage />}
                 {page === 'quotation' && <QuotationPage user={profile} />}
                 {page === 'billing' && <BillingPage />}
+                {page === 'bill-to-made' && <BillToMadePage />}
                 {page === 'payments' && <PaymentFollowUpPage />}
                 {page === 'employees' && <EmployeePage />}
                 {page === 'customers' && <CustomerPage />}

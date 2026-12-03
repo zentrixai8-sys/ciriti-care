@@ -47,6 +47,7 @@ export function registerWorkshopRoutes(router, database, collectionName, notifyA
       });
       if (!result.matchedCount) fail(409, 'This call changed. Reopen it and try again.');
       if (input.action === 'assign') await notifyAssignment(db, update.fields.pendingAssigneeId, row);
+      if (input.action === 'assign_installation') await notifyAssignment(db, update.fields.assignedToId, row, 'Workshop installation assigned');
       res.json({ ok: true, row: await collection.findOne({ _id: row._id }) });
     } catch (error) {
       res.status(error.status || 500).json({ ok: false, error: error.status ? error.message : 'Could not update the workshop call.' });
@@ -86,9 +87,32 @@ export async function workshopTransition(db, row, input, role, userId, now) {
     case 'decline_assignment':
       allowed(pendingEngineer, 'awaiting_acceptance');
       return step('received', 'Waiting', { ...clearPending, assignmentStatus: 'declined' });
-    case 'request_approval':
+    case 'request_approval': {
       allowed(engineer, 'assigned', 'parts_received');
-      return step('approval_requested', 'Hold', { 'workshop.repairPlan': notes('Diagnosis and repair plan'), 'workshop.approvedAt': null });
+      const num = (v) => { const n = Number(v || 0); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+      const serviceCharges = num(input.serviceCharges);
+      const otherCharges = num(input.otherCharges);
+      const rawParts = Array.isArray(input.parts) ? input.parts : [];
+      const approvalParts = rawParts
+        .slice(0, 50)
+        .map((p) => ({
+          partName: text(p?.partName).slice(0, 160),
+          itemName: text(p?.itemName).slice(0, 160),
+          qty: Math.max(1, Math.floor(Number(p?.qty) || 1)),
+          amount: num(p?.amount),
+        }))
+        .filter((p) => p.partName || p.itemName || p.amount > 0);
+      const partsTotal = approvalParts.reduce((sum, p) => sum + p.amount, 0);
+      const estimatedTotal = Math.round((serviceCharges + otherCharges + partsTotal) * 100) / 100;
+      return step('approval_requested', 'Hold', {
+        'workshop.repairPlan': notes('Diagnosis and repair plan'),
+        'workshop.serviceCharges': serviceCharges,
+        'workshop.otherCharges': otherCharges,
+        'workshop.approvalParts': approvalParts,
+        'workshop.estimatedTotal': estimatedTotal,
+        'workshop.approvedAt': null,
+      });
+    }
     case 'approve':
       allowed(admin, 'approval_requested');
       return step('approved', 'Active', { 'workshop.approvedAt': now, 'workshop.approvalNote': text(input.notes) });
@@ -136,6 +160,21 @@ export async function workshopTransition(db, row, input, role, userId, now) {
       if (!sameBuyer) fail(400, 'The invoice buyer must match the workshop customer.');
       return step('invoiced', 'Waiting', { 'workshop.invoice': { id: String(invoice._id), number: invoiceNo, date: invoice.invoiceDate } });
     }
+    case 'bill_made': {
+      allowed(admin || role === 'accounts', 'billing');
+      const invoiceUrl = text(input.invoiceUrl).slice(0, 1000);
+      const invoiceNo = text(input.invoiceNo).slice(0, 80);
+      const fields = {
+        'workshop.billMadeAt': now,
+        'workshop.billMadeBy': String(userId),
+      };
+      if (invoiceUrl) fields['workshop.invoiceUrl'] = invoiceUrl;
+      if (invoiceNo) fields['workshop.invoiceRef'] = invoiceNo;
+      if (invoiceNo || invoiceUrl) {
+        fields['workshop.invoice'] = { number: invoiceNo || 'Uploaded', url: invoiceUrl || undefined, date: now };
+      }
+      return step('invoiced', 'Waiting', fields);
+    }
     case 'plan_courier':
       allowed(admin, 'invoiced');
       return step('courier', 'Waiting', { 'workshop.dispatchInstructions': text(input.notes) });
@@ -156,11 +195,18 @@ export async function workshopTransition(db, row, input, role, userId, now) {
         'workshop.installationInstructions': text(input.notes),
       });
     }
+    case 'close_ticket':
+      allowed(admin, 'invoiced');
+      return step('completed', 'Completed', {
+        'workshop.installationReport': text(input.notes) || 'Closed without installation',
+        'workshop.closedAt': now,
+      });
     case 'close_installation':
       allowed(engineer, 'installation');
       return step('completed', 'Completed', {
         'workshop.installationReport': notes('Installation report'),
-        'workshop.invoiceDeposit': required(input.invoiceDeposit, 'Invoice deposit reference or acknowledgement', 500),
+        'workshop.installationPhotoUrl': text(input.installationPhotoUrl, 1000),
+        'workshop.invoiceDeposit': text(input.invoiceDeposit, 500),
         'workshop.closedAt': now,
       });
     default:

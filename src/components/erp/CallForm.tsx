@@ -102,7 +102,6 @@ export function CallForm({ kind, initial, canManage, onClose, onSaved }: { kind:
         <div><p className="mb-1 text-xs font-semibold text-slate-800">Priority</p><CustomSelect ariaLabel="Call priority" value={form.priority} onChange={value => set('priority', value)} disabled={busy} options={['Low', 'Normal', 'High', 'Urgent'].map(value => ({ value, label: value }))} /></div>
         <label className="text-xs font-semibold text-slate-800 sm:col-span-2">Issue description *<textarea required maxLength={5000} rows={3} value={form.description} onChange={event => set('description', event.target.value)} placeholder="Describe the equipment issue" className={moduleField + ' resize-y'} /></label>
         {kind === 'workshop' && <>
-          <label className="min-w-0 text-xs font-semibold text-slate-800">Receipt / inward reference<input maxLength={160} value={form.receiptReference || ''} onChange={event => set('receiptReference', event.target.value)} className={moduleField} /></label>
           <label className="min-w-0 text-xs font-semibold text-slate-800 sm:col-span-2">Equipment condition at receipt<textarea maxLength={500} rows={2} value={form.receivedCondition || ''} onChange={event => set('receivedCondition', event.target.value)} placeholder="Condition and accessories received" className={moduleField} /></label>
         </>}
       </fieldset>

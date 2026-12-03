@@ -41,24 +41,32 @@ export function WorkshopStoreIndents({ lookups, onStockSaved }: { lookups: Store
     return () => { active = false; window.clearInterval(poll); };
   }, [page, revision]);
 
-  return <section className="space-y-3 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
+  return <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
     <div className="flex items-center gap-2">
-      <Package aria-hidden="true" className="h-5 w-5 text-slate-700" />
-      <h3 className="text-sm font-bold text-slate-950">Workshop spare-parts indents</h3>
+      <Package aria-hidden="true" className="h-5 w-5 text-amber-900" />
+      <h3 className="text-sm font-bold text-amber-950">Workshop Material / Spare-Parts Requests</h3>
       {!loading && !error && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{total} pending</span>}
     </div>
     {error ? <p role="alert" className="text-xs text-red-800">{error} <button type="button" className="font-bold underline" onClick={() => setRevision(value => value + 1)}>Retry</button></p>
       : loading ? <p role="status" className="text-xs text-slate-600">Loading workshop indents…</p>
       : !rows.length ? <p className="text-xs text-slate-600">No pending workshop indents.</p>
-      : <div className="grid gap-2 lg:grid-cols-2">{rows.map(call => (
-        <button key={call._id} type="button" onClick={() => setSelected(call)} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left hover:border-sky-300 hover:bg-sky-50">
-          <span className="min-w-0">
-            <span className="block break-words text-sm font-bold text-slate-900">{call.customerName}</span>
-            <span className="block break-words text-xs text-slate-600">{[call.equipmentName, call.assignedTo].filter(Boolean).join(' · ')}</span>
-            <span className="mt-1 block whitespace-pre-wrap break-words text-xs font-medium text-slate-800">{call.workshop?.partsIndent?.items}</span>
-          </span>
-          <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-800" />
-        </button>
+      : <div className="grid gap-2.5 md:grid-cols-2">{rows.map(call => (
+        <div key={call._id} className="flex flex-col justify-between gap-2 rounded-xl border border-amber-200 bg-white p-3">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-950">{call.customerName}</p>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Requested</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-600">Engineer: <strong className="text-slate-800">{call.assignedTo || '—'}</strong>{call.equipmentName ? ` · ${call.equipmentName}` : ''}</p>
+            <p className="mt-2 whitespace-pre-wrap break-words rounded bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-800">{call.workshop?.partsIndent?.items}</p>
+          </div>
+          <div className="flex justify-end pt-1">
+            <button type="button" onClick={() => setSelected(call)} className={storePrimary + ' !min-h-9 !px-3 !text-xs'}>
+              <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+              Record Stock OUT
+            </button>
+          </div>
+        </div>
       ))}</div>}
     {total > 25 && <div className="flex items-center justify-between gap-2 text-xs">
       <button type="button" disabled={page === 1} onClick={() => setPage(value => value - 1)} className={storeButton}>Previous</button>
