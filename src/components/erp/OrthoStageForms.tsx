@@ -324,6 +324,7 @@ export const Stage1CallRegisterForm: React.FC<{
 
 export interface Stage2Payload {
   challanNo: string; dispatchDate: string; dispatchTime: string; deliveredBy: string;
+  expectedPickupDate: string;
   loanerTraySent: boolean; loanerTrayCount: number;
   receiverName: string; receiverRole: string; receiverPhone: string;
   otStoreSignStamp: string; otStoreStampUrl: string; proofPhotoUrl: string;
@@ -343,6 +344,7 @@ export const Stage2DeliveryChallanForm: React.FC<{
     dispatchDate: now.toISOString().slice(0, 10),
     dispatchTime: now.toTimeString().slice(0, 5),
     deliveredBy: orthoCase.deliveryExecutive || userName,
+    expectedPickupDate: orthoCase.surgeryDate || '',
     loanerTraySent: false,
     loanerTrayCount: 1,
     receiverName: orthoCase.surgeonName || '',
@@ -387,6 +389,10 @@ export const Stage2DeliveryChallanForm: React.FC<{
 
         <Field label="Delivered By" required>
           <input required value={form.deliveredBy} onChange={(e) => set('deliveredBy', e.target.value)} placeholder="Delivery executive" className={INPUT_CLS} />
+        </Field>
+        <Field label="Expected Pickup Date" hint="When trays / unused implants are to be collected back">
+          <input type="date" value={form.expectedPickupDate} min={form.dispatchDate}
+            onChange={(e) => set('expectedPickupDate', e.target.value)} className={INPUT_CLS} />
         </Field>
         <Field label="Loaner Tray Sent">
           <YesNo name="loanerTray" value={form.loanerTraySent} onChange={(v) => set('loanerTraySent', v)} />
@@ -502,7 +508,7 @@ export const Stage3PickupConsumedForm: React.FC<{
   const [performed, setPerformed] = useState<'' | 'yes' | 'no'>('');
   const [form, setForm] = useState<Omit<Stage3Payload, 'surgeryPerformed'>>({
     notPerformedReason: '',
-    pickupDate: new Date().toISOString().slice(0, 10),
+    pickupDate: orthoCase.handover?.expectedPickupDate || new Date().toISOString().slice(0, 10),
     pickedUpBy: userName,
     patientRef: orthoCase.patientName || '',
     surgeryNotes: '',
@@ -844,6 +850,7 @@ export const Stage2Summary: React.FC<{ orthoCase: OrthoImplantCase }> = ({ ortho
         <ReadOnlyField label="Delivery Challan No." value={orthoCase.challanNo} />
         <ReadOnlyField label="Dispatch Date & Time" value={[h.dispatchDate, h.dispatchTime].filter(Boolean).join(' ')} />
         <ReadOnlyField label="Delivered By" value={h.deliveredBy || orthoCase.deliveryExecutive} />
+        <ReadOnlyField label="Expected Pickup Date" value={h.expectedPickupDate} />
         <ReadOnlyField label="Loaner Tray Sent" value={h.loanerTraySent ? `Yes (${h.loanerTrayCount || 1})` : 'No'} />
         <ReadOnlyField label="Received By" value={[h.receiverName, h.receiverRole].filter(Boolean).join(' · ')} />
         <ReadOnlyField label="Receiver Phone" value={h.receiverPhone} />

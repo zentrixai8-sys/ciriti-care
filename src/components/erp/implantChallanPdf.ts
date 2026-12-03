@@ -59,6 +59,7 @@ export function createImplantChallan(orthoCase: OrthoImplantCase) {
       `Handover confirmed: ${delivered}`,
       `Delivered by: ${handover?.deliveredBy || orthoCase.deliveryExecutive || '-'}`,
       `Loaner tray sent: ${handover?.loanerTraySent ? `Yes (${handover.loanerTrayCount || 1})` : 'No'}`,
+      `Expected pickup date: ${handover?.expectedPickupDate ? fmtDate(handover.expectedPickupDate) : '-'}`,
     ];
     for (const line of details) {
       const lines: string[] = doc.splitTextToSize(line, right - margin);

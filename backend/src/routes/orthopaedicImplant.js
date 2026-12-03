@@ -492,6 +492,7 @@ router.patch('/cases/:id/stage', async (req, res) => {
           dispatchDate,
           dispatchTime,
           deliveredBy,
+          expectedPickupDate: isoDate(b.expectedPickupDate),
           loanerTraySent: Boolean(b.loanerTraySent),
           loanerTrayCount: Math.max(0, num(b.loanerTrayCount, 0)),
           otStoreSignStamp: str(b.otStoreSignStamp, 160),

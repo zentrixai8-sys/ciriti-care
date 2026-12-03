@@ -1268,6 +1268,8 @@ export interface OrthoImplantCase {
     receiverName?: string; receiverRole?: string; receiverPhone?: string; handoverConfirmedAt?: string;
     proofPhotoUrl?: string; signedChallanUrl?: string; challanCopies?: number;
     dispatchDate?: string; dispatchTime?: string; deliveredBy?: string;
+    /** Stage 2 "Expected Pickup Date" — when trays / unused implants are to be collected back. */
+    expectedPickupDate?: string;
     loanerTraySent?: boolean; loanerTrayCount?: number;
     otStoreSignStamp?: string; otStoreStampUrl?: string;
     challanItems?: Pick<OrthoCaseItem, 'itemName' | 'sizeSpec' | 'batchLotNo' | 'serialNo' | 'expiryDate' | 'dispatchedQty'>[];
