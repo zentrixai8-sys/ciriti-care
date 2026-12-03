@@ -1168,11 +1168,11 @@ const DASHBOARD_DONUTS: DonutTile[] = [
   { label: 'Attendance',     icon: CalendarCheck, page: 'hr', tab: 'attendance', dataKey: 'attendance',  parts: ['Present', 'Leave', 'Half-day', 'Absent'] },
   { label: 'Sales',          icon: ShoppingCart, page: 'so', dataKey: 'sales',       parts: ['Won', 'Pipeline', 'Lost', 'Pending'] },
   { label: 'Sale Order',     icon: FileText, page: 'so', dataKey: 'salesOrders', parts: ['Fulfilled', 'Processing', 'Hold', 'Cancelled'] },
-  { label: 'Delivery', page: 'so', icon: Truck,         parts: ['Delivered', 'In-transit', 'Delayed', 'Returned'] },
+  { label: 'Delivery', page: 'orthopaedic-implant', dataKey: 'delivery', icon: Truck,         parts: ['Completed', 'Dispatched', 'Requested', 'In Progress'] },
   { label: 'Service Calls', page: 'service-calls', dataKey: 'serviceCalls', icon: Bell,          parts: ['Resolved', 'Open', 'Escalated', 'Pending'] },
   { label: 'Workshop Calls', page: 'workshop-calls', dataKey: 'workshopCalls', icon: Package,       parts: ['Completed', 'Active', 'Waiting', 'Hold'] },
-  { label: 'Amc Status', page: 'amc', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired', 'Lapsed'] },
-  { label: 'Bill To Make',   icon: Receipt, page: 'billing', dataKey: 'billing',     parts: ['Billed', 'Draft', 'Overdue', 'Pending'] },
+  { label: 'Amc Status', page: 'amc', dataKey: 'amcStatus', icon: ShieldCheck,   parts: ['Active', 'Due', 'Expired'] },
+  { label: 'Bill to Made',   icon: Receipt, page: 'bill-to-made', dataKey: 'billToMade',     parts: ['Pending Bill', 'Bill Made', 'Completed'] },
 ];
 
 const DashboardDonutGrid: React.FC<{ onGo: (page: PageKey, tab?: HrTab) => void }> = ({ onGo }) => {

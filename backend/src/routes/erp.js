@@ -3925,6 +3925,65 @@ router.get('/kpi-breakdowns', async (_req, res) => {
     }
 
     [out.serviceCalls, out.workshopCalls] = await Promise.all([callBreakdown(db, 'service'), callBreakdown(db, 'workshop')]);
+
+    // ── Delivery (Orthopaedic Implant cases) ──
+    if (await collectionExists(db, 'ortho_implant_cases')) {
+      const [row] = await db.collection('ortho_implant_cases').aggregate([
+        {
+          $group: {
+            _id: null,
+            completed: { $sum: { $cond: [{ $in: ['$stage', ['closed', 'billed']] }, 1, 0] } },
+            dispatched: { $sum: { $cond: [{ $in: ['$stage', ['dispatched', 'handover_confirmed']] }, 1, 0] } },
+            requested: { $sum: { $cond: [{ $in: ['$stage', ['requested', 'ready']] }, 1, 0] } },
+            inProgress: { $sum: { $cond: [{ $in: ['$stage', ['consumed', 'reconciled']] }, 1, 0] } },
+          },
+        },
+      ]).toArray();
+      out.delivery = {
+        parts: ['Completed', 'Dispatched', 'Requested', 'In Progress'],
+        segments: [row?.completed || 0, row?.dispatched || 0, row?.requested || 0, row?.inProgress || 0],
+      };
+    }
+
+    // ── AMC Status (AMC Management / customerequipments) ──
+    if (await collectionExists(db, 'customerequipments')) {
+      const start = new Date(); start.setHours(0, 0, 0, 0);
+      const todayIso = start.toISOString().slice(0, 10);
+      const [row] = await db.collection('customerequipments').aggregate([
+        {
+          $group: {
+            _id: null,
+            all: { $sum: 1 },
+            expired: { $sum: { $cond: [{ $and: [{ $ne: ['$endDate', null] }, { $lt: ['$endDate', start] }] }, 1, 0] } },
+            due: { $sum: { $cond: [{ $and: [{ $ne: ['$amcFollowUpOn', ''] }, { $ne: ['$amcFollowUpOn', null] }, { $lte: ['$amcFollowUpOn', todayIso] }] }, 1, 0] } },
+          },
+        },
+      ]).toArray();
+      const expired = row?.expired || 0;
+      const due = row?.due || 0;
+      const active = Math.max(0, (row?.all || 0) - expired);
+      out.amcStatus = { parts: ['Active', 'Due', 'Expired'], segments: [active, due, expired] };
+    }
+
+    // ── Bill to Made (Workshop billing queue) ──
+    const wsCol = process.env.MONGODB_WORKSHOP_CALLS_COLLECTION || 'workshopcalls';
+    if (await collectionExists(db, wsCol)) {
+      const [row] = await db.collection(wsCol).aggregate([
+        {
+          $group: {
+            _id: null,
+            pendingBill: { $sum: { $cond: [{ $eq: ['$workshopStage', 'billing'] }, 1, 0] } },
+            billMade: { $sum: { $cond: [{ $eq: ['$workshopStage', 'invoiced'] }, 1, 0] } },
+            completed: { $sum: { $cond: [{ $or: [{ $eq: ['$workshopStage', 'completed'] }, { $eq: ['$status', 'Completed'] }] }, 1, 0] } },
+          },
+        },
+      ]).toArray();
+      out.billToMade = {
+        parts: ['Pending Bill', 'Bill Made', 'Completed'],
+        segments: [row?.pendingBill || 0, row?.billMade || 0, row?.completed || 0],
+      };
+    }
+
     res.json({ ok: true, breakdowns: out });
   } catch (err) {
     console.error('[erp kpi-breakdowns] error:', err);
