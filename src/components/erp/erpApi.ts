@@ -576,6 +576,18 @@ export const erpApi = {
     patchJson<{ ok: boolean; row: OrthoImplantCase }>(`/orthopaedic-implants/cases/${id}/stage`, data),
   deleteOrthoCase: (id: string) =>
     deleteJson<{ ok: boolean }>(`/orthopaedic-implants/cases/${id}`),
+  collectionSummary: () =>
+    getJson<{ ok: boolean; summary: Record<string, number> }>('/contract-collection/summary'),
+  collectionCalls: (params: Record<string, string>) =>
+    getJson<{ ok: boolean; rows: ContractCollectionCall[]; total: number; page: number; limit: number }>(
+      `/contract-collection/calls?${new URLSearchParams(params)}`, { dedupe: false }
+    ),
+  createCollectionCall: (data: Record<string, unknown>) =>
+    postJson<{ ok: boolean; row: ContractCollectionCall }>('/contract-collection/calls', data),
+  updateCollectionCallStage: (id: string, data: Record<string, unknown>) =>
+    patchJson<{ ok: boolean; row: ContractCollectionCall }>(`/contract-collection/calls/${id}/stage`, data),
+  deleteCollectionCall: (id: string) =>
+    deleteJson<{ ok: boolean }>(`/contract-collection/calls/${id}`),
   reportOptions: () => getJson<ReportChoices>('/reports/options'),
   report: (kind: ReportKind, params: Record<string, string>) => getJson<ReportData>(`/reports/${kind}?${new URLSearchParams(params)}`),
   visitReportSubmissions: (params: Record<string, string>) => getJson<{ ok: boolean; rows: VisitReportSubmission[] }>(`/reports/visits/submissions?${new URLSearchParams(params)}`),
@@ -1295,6 +1307,86 @@ export interface OrthoImplantCase {
   exceptionFlag?: string;
   exceptionNote?: string;
   timeline?: { stage: string; action: string; by: string; at: string; note?: string }[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/* ───────────────────────── CONTRACT COLLECTION CALL ───────────────────────── */
+
+export type CollectionStage = 'planned' | 'visited' | 'closed';
+export type CollectionOutcome = 'Close' | 'Reschedule';
+export type CollectionPaymentMode = 'None' | 'Cash' | 'Cheque' | 'NEFT / RTGS' | 'UPI' | 'Adjustment';
+
+export interface CollectionVisit {
+  visitDate?: string;
+  visitTime?: string;
+  visitedBy?: string;
+  metPerson?: string;
+  metDesignation?: string;
+  siteConfirmed?: boolean;
+  discussionSummary?: string;
+  amountCollected?: number;
+  paymentMode?: CollectionPaymentMode;
+  paymentRef?: string;
+  receiptNo?: string;
+  proofPhotoUrl?: string;
+  visitRemarks?: string;
+  loggedBy?: string;
+  loggedAt?: string;
+}
+
+export interface CollectionCycle {
+  cycle: number;
+  plannedVisitDate?: string;
+  plannedVisitTime?: string;
+  visit?: CollectionVisit;
+  outcome?: CollectionOutcome;
+  rescheduleReason?: string;
+  commitmentDate?: string;
+  newVisitDate?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+}
+
+export interface ContractCollectionCall {
+  _id: string;
+  callNo: string;
+  stage: CollectionStage;
+  cycle: number;
+  /* ── Stage 1: Plan Visit by Own ── */
+  customerName: string;
+  customerId?: string;
+  contactPerson?: string;
+  phone?: string;
+  contractRef?: string;
+  invoiceRef?: string;
+  outstandingAmount: number;
+  dueDate?: string;
+  plannedVisitDate: string;
+  plannedVisitTime?: string;
+  location?: string;
+  assignedTo?: string;
+  priority: 'Normal' | 'Urgent' | 'Critical';
+  planNotes?: string;
+  plannedBy?: string;
+  plannedAt?: string;
+  /* ── Stage 2: Visit Customer / Site ── */
+  visit?: CollectionVisit;
+  /* ── Stage 3: Outcome — Close or Reschedule ── */
+  outcome?: {
+    outcome?: CollectionOutcome;
+    finalCollected?: number;
+    balanceRemaining?: number;
+    closureDate?: string;
+    closedBy?: string;
+    closingRemarks?: string;
+    decidedAt?: string;
+  };
+  totalCollected: number;
+  cycles?: CollectionCycle[];
+  closedAt?: string;
+  closedBy?: string;
+  timeline?: { stage: string; cycle?: number; action: string; by: string; at: string; note?: string }[];
   createdAt?: string;
   updatedAt?: string;
 }

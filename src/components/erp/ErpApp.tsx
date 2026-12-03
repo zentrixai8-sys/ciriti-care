@@ -2,6 +2,7 @@ import { TrainingVideosPage } from './TrainingVideosPage';
 import { UploadedFilesPage } from './UploadedFilesPage';
 import { DeliveryPage } from './DeliveryPage';
 import { OrthopaedicImplantPage } from './OrthopaedicImplantPage';
+import { ContractCollectionPage } from './ContractCollectionPage';
 import { TermsManagementPage } from './TermsManagementPage';
 import { StoreManagementPage } from './StoreManagementPage';
 import { PmsPage } from './PmsPage';
@@ -25,7 +26,7 @@ import {
   BarChart3, Video, Warehouse, LayoutDashboard, MessageSquare, FileText, ShoppingCart, Truck, Package,
   LogOut, Menu, X, Users, ChevronRight, Sparkles, Camera, Loader2,
   CalendarCheck, CalendarRange, Navigation, MapPin, MapPinned, Bell, BellRing, CheckCheck, CircleUser,
-  ArrowUpRight, Check, CheckCircle2, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList, FolderOpen,
+  ArrowUpRight, Check, CheckCircle2, Layers, Receipt, Wallet, UsersRound, Building2, Plus, ShieldCheck, Target, Settings, ListChecks, Trash2, ClipboardList, PhoneCall, FolderOpen,
 } from 'lucide-react';
 import { lockScroll } from '../../utils/smoothScroll';
 import { uploadToCloudinary } from '../../utils/cloudinary';
@@ -56,7 +57,7 @@ import { MyProfilePage } from './MyProfilePage';
 import { PushNotifications, disablePush, usePushSetup, type PushSetup } from './PushNotifications';
 import { BillToMadePage } from './BillToMadePage';
 
-type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'bill-to-made' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'interested-leads' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
+type PageKey = 'reports' | 'master' | 'amc' | 'training' | 'files' | 'delivery' | 'orthopaedic-implant' | 'collection-calls' | 'store' | 'service-calls' | 'workshop-calls' | 'pms' | 'expenses' | 'mark-attendance' | 'equipment' | 'dashboard' | 'tasks' | 'enquiry' | 'quotation' | 'billing' | 'bill-to-made' | 'payments' | 'employees' | 'customers' | 'catalog' | 'parts' | 'hr' | 'attendance' | 'leaves' | 'po' | 'so' | 'product' | 'followup' | 'interested-leads' | 'gps' | 'targets' | 'notices' | 'terms' | 'settings' | 'profile';
 
 function ComingSoonPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ className?: string }> }) {
   const reduced = useReducedMotion();
@@ -112,6 +113,7 @@ const ADMIN_NAV: NavSection[] = [
     ],
   },
   { items: [{ key: 'orthopaedic-implant', label: 'Orthopaedic Implant', icon: ClipboardList }] },
+  { items: [{ key: 'collection-calls', label: 'Contract Collection Call', icon: PhoneCall }] },
   {
     title: 'Support',
     items: [
@@ -165,7 +167,7 @@ const PAGE_TITLE: Record<PageKey, string> = {
   reports: 'Reports',
   master: 'Product Master',
   amc: 'AMC Management',
-  training: 'Training Videos', files: 'Uploaded Files', delivery: 'Delivery', 'orthopaedic-implant': 'Orthopaedic Implant', store: 'Store Management',
+  training: 'Training Videos', files: 'Uploaded Files', delivery: 'Delivery', 'orthopaedic-implant': 'Orthopaedic Implant', 'collection-calls': 'Contract Collection Call', store: 'Store Management',
   expenses: 'Expenses',
   dashboard: 'Dashboard',
   tasks: 'One-Time Tasks',
@@ -1826,8 +1828,8 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
   const isEmployee = ['employee', 'user', 'sales'].includes(user.role);
   const departmentPages: Record<string, PageKey[]> = {
     hr: ['hr', 'expenses', 'training'],
-    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'targets', 'followup', 'interested-leads', 'gps'],
-    accounts: ['billing', 'bill-to-made', 'payments', 'expenses', 'orthopaedic-implant', 'training'],
+    sales: ['equipment', 'tasks', 'enquiry', 'customers', 'quotation', 'so', 'delivery', 'orthopaedic-implant', 'collection-calls', 'targets', 'followup', 'interested-leads', 'gps'],
+    accounts: ['billing', 'bill-to-made', 'payments', 'expenses', 'orthopaedic-implant', 'collection-calls', 'training'],
     inventory: ['catalog', 'parts', 'store', 'workshop-calls', 'delivery', 'orthopaedic-implant', 'training'],
   };
   const allowedPages: PageKey[] | undefined = isEmployee ? ['dashboard', ...(user.pageAccess ?? DEFAULT_PAGE_ACCESS).filter((key) => !['dashboard', 'catalog', 'expenses', 'service-calls', 'workshop-calls', 'reports'].includes(key)), 'catalog', 'expenses', 'training', 'service-calls', 'workshop-calls', 'reports'].filter((key) => PAGE_ACCESS_OPTIONS.some((option) => option.key === key)).flatMap((key) => key === 'attendance' ? ['mark-attendance', 'attendance'] : key === 'followup' ? ['followup', 'interested-leads'] : [key]) as PageKey[] : departmentPages[user.role];
@@ -2340,6 +2342,7 @@ export const ErpApp: React.FC<ErpAppProps> = ({ user, onLogout: finishLogout }) 
                 {page === 'so' && <SalesOrdersPage columns={SO_COLUMNS} employee={isEmployee} canCreate={isEmployee || ['admin', 'superadmin'].includes(profile.role)} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
                 {page === 'delivery' && <DeliveryPage employee={isEmployee} canApprove={['admin', 'superadmin'].includes(profile.role)} userName={profile.name || ''} />}
                 {page === 'orthopaedic-implant' && <OrthopaedicImplantPage userName={profile.name || ''} canDelete={['admin', 'superadmin'].includes(profile.role)} />}
+                {page === 'collection-calls' && <ContractCollectionPage userName={profile.name || ''} canDelete={['admin', 'superadmin'].includes(profile.role)} />}
                 {page === 'terms' && <TermsManagementPage canEdit={['admin', 'superadmin'].includes(profile.role)} />}
                 {page === 'product' && <ListPage fetcher={erpApi.products} columns={PRODUCT_COLUMNS} emptyText="No products found." />}
               </div>

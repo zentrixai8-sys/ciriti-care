@@ -16,6 +16,7 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'billing', label: 'Billing' }, { key: 'payments', label: 'Payment Follow-up' },
   { key: 'notices', label: 'Notifications' },
   { key: 'orthopaedic-implant', label: 'Orthopaedic Implant' },
+  { key: 'collection-calls', label: 'Contract Collection Call' },
   { key: 'terms', label: 'Terms Management' },
 ] as const;
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls', 'orthopaedic-implant'] as const;
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls', 'orthopaedic-implant', 'collection-calls'] as const;

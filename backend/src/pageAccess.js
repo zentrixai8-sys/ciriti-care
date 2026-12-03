@@ -6,6 +6,7 @@ resources['service-calls'] = ['service-calls'];
 resources['workshop-calls'] = ['workshop-calls'];
 resources.pms = ['pms'];
 resources['orthopaedic-implant'] = ['orthopaedic-implants'];
+resources['collection-calls'] = ['contract-collection'];
 resources.terms = ['terms'];
 export const ALL_PAGE_ACCESS = Object.keys(resources);
 export function employeePageAccess(role, path, method, saved) {
