@@ -11,15 +11,26 @@ function audioContext() {
   if (!context && Constructor) context = new Constructor();
   return context;
 }
-export async function unlockNotificationAudio() {
+/**
+ * A browser starts the context suspended until the page has been interacted with, and
+ * mobile browsers suspend it again every time the app is backgrounded. Resuming has to
+ * be retried on each alert, otherwise the first trip to the home screen silences the app
+ * for the rest of the session.
+ */
+async function readyAudio() {
   try {
     const audio = audioContext();
-    if (audio && audio.state !== 'running') await audio.resume();
-    if (audio?.state !== 'running') return false;
-    if (pendingAlerts.size) void playNotificationSound(false, [...pendingAlerts]);
-    return true;
+    if (!audio) return null;
+    if (audio.state !== 'running') await audio.resume();
+    return audio.state === 'running' ? audio : null;
   }
-  catch { return false; }
+  catch { return null; }
+}
+export async function unlockNotificationAudio() {
+  const audio = await readyAudio();
+  if (!audio) return false;
+  if (pendingAlerts.size) void playNotificationSound(false, [...pendingAlerts]);
+  return true;
 }
 export async function playNotificationSound(test = false, eventIds: string | string[] = []) {
   if (!test && document.visibilityState !== 'visible') return false;
@@ -30,8 +41,8 @@ export async function playNotificationSound(test = false, eventIds: string | str
     if (!pendingAlerts.size) return false;
   }
   try {
-    const audio = context;
-    if (!audio || audio.state !== 'running') return false;
+    const audio = await readyAudio();
+    if (!audio) return false;
     if (!test && Date.now() - lastPlayed < 1200) {
       if (alertTimer === undefined) alertTimer = window.setTimeout(() => {
         alertTimer = undefined;
@@ -69,10 +80,9 @@ export function useNotificationSound(active: boolean) {
       window.dispatchEvent(new Event('criticare:push-received'));
     };
     document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('touchend', unlock, { passive: true });
     document.addEventListener('keydown', unlock);
-    const onVisible = () => {
-      if (!document.hidden && pendingAlerts.size) void playNotificationSound(false, [...pendingAlerts]);
-    };
+    const onVisible = () => { if (!document.hidden) void unlockNotificationAudio(); };
     document.addEventListener('visibilitychange', onVisible);
     navigator.serviceWorker?.addEventListener('message', receive);
     return () => {
@@ -83,6 +93,7 @@ export function useNotificationSound(active: boolean) {
       window.clearTimeout(alertTimer);
       alertTimer = undefined;
       document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('touchend', unlock);
       document.removeEventListener('keydown', unlock);
       navigator.serviceWorker?.removeEventListener('message', receive);
     };

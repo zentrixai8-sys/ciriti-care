@@ -126,12 +126,14 @@ export async function createServiceClosurePdf(
     problemObserved?: string;
     closureNote?: string;
     photoUrl?: string;
+    extraPhotoUrls?: string[];
     signatureUrl?: string;
     signedByName?: string;
     engineerName?: string;
   }
 ) {
   const photoUrl = opts.photoUrl || call.workflow?.proof?.photoUrl;
+  const extraPhotoUrls = (opts.extraPhotoUrls || call.workflow?.proof?.extraPhotoUrls || []).slice(0, 8);
   const signatureUrl = opts.signatureUrl || call.workflow?.signature?.signatureUrl;
   const [{ jsPDF }, logo, photo, signature] = await Promise.all([
     import('jspdf'),
@@ -139,6 +141,7 @@ export async function createServiceClosurePdf(
     reportImage(photoUrl, 'jpg'),
     reportImage(signatureUrl, 'png'),
   ]);
+  const extraPhotos = await Promise.all(extraPhotoUrls.map((url) => reportImage(url, 'jpg')));
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const margin = 7;
   const width = doc.internal.pageSize.getWidth();
@@ -322,6 +325,30 @@ export async function createServiceClosurePdf(
     font();
     doc.text(`Field Service Report ${reportNo}`, mid, 22, { align: 'center' });
     if (!image(photo, margin, 27, content, 248)) doc.text(photoUrl ? 'Machine photo unavailable.' : 'Machine photo not attached.', mid, 35, { align: 'center' });
+  }
+
+  // Extra equipment shots go on their own page, two per row, so the required proof photo
+  // above keeps a full page to itself.
+  const printableExtras = extraPhotos.filter(Boolean);
+  if (printableExtras.length) {
+    doc.addPage();
+    font(15);
+    doc.text('EQUIPMENT PHOTOS', mid, 15, { align: 'center' });
+    font();
+    doc.text(`Field Service Report ${reportNo}`, mid, 22, { align: 'center' });
+    const cellWidth = (content - 6) / 2;
+    const cellHeight = 80;
+    printableExtras.forEach((data, index) => {
+      const column = index % 2;
+      const row = Math.floor(index / 2) % 3;
+      if (index && column === 0 && row === 0) {
+        doc.addPage();
+        font(15);
+        doc.text('EQUIPMENT PHOTOS', mid, 15, { align: 'center' });
+        font();
+      }
+      image(data, margin + column * (cellWidth + 6), 28 + row * (cellHeight + 6), cellWidth, cellHeight);
+    });
   }
 
   const customer = (call.customerName || 'Client').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 70);

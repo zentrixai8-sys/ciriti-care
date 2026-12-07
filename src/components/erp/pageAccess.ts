@@ -19,4 +19,4 @@ export const PAGE_ACCESS_OPTIONS = [
   { key: 'collection-calls', label: 'Contract Collection Call' },
   { key: 'terms', label: 'Terms Management' },
 ] as const;
-export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls', 'orthopaedic-implant', 'collection-calls'] as const;
+export const DEFAULT_PAGE_ACCESS = ['attendance', 'leaves', 'so', 'quotation', 'tasks', 'equipment', 'amc', 'targets', 'followup', 'expenses', 'service-calls', 'orthopaedic-implant', 'collection-calls', 'reports', 'payments'] as const;

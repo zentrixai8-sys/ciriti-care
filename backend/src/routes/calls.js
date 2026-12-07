@@ -185,6 +185,10 @@ export function callRouter(kind, { database = getDb } = {}) {
       const url = String(value || '').trim();
       return url.length <= 2048 && /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/.+$/i.test(url) ? url : '';
     };
+    // An engineer photographs the equipment from several angles, so the one required
+    // proof shot is joined by a capped list of extras — capped so a report stays printable.
+    const reportMediaUrls = (value, max = 8) => (Array.isArray(value) ? value : [])
+      .map(reportMediaUrl).filter(Boolean).slice(0, max);
     router.get('/assignees', async (req, res) => {
       if (!callAdmin(req.accountRole)) return res.status(403).json({ ok: false, error: 'Only administrators can assign requests.' });
       try { res.json({ ok: true, rows: await callAssignees(await database(), req.query.q) }); }
@@ -301,9 +305,10 @@ export function callRouter(kind, { database = getDb } = {}) {
     });
     router.patch('/:id/report-media', async (req, res) => {
       if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
-      const { photoProofUrl, signatureUrl, signedByName } = req.body || {};
+      const { photoProofUrl, signatureUrl, signedByName, extraPhotoUrls } = req.body || {};
       const photo = reportMediaUrl(photoProofUrl), signature = reportMediaUrl(signatureUrl);
-      if ((!photo && !signature) || (photoProofUrl && !photo) || (signatureUrl && !signature)) {
+      const extras = reportMediaUrls(extraPhotoUrls);
+      if ((!photo && !signature && !extras.length) || (photoProofUrl && !photo) || (signatureUrl && !signature)) {
         return res.status(400).json({ ok: false, error: 'Upload a valid machine photo or customer signature.' });
       }
       try {
@@ -312,7 +317,8 @@ export function callRouter(kind, { database = getDb } = {}) {
         const scope = callAdmin(req.accountRole) ? {} : { assignedToId: { $in: [String(req.accountUserId), new ObjectId(String(req.accountUserId))] } };
         const match = { _id, ...scope, status: 'Resolved', assignmentStatus: { $ne: 'pending_acceptance' }, 'workflow.phone.canClosePhone': { $ne: true } };
         const fields = { updatedAt: now, updatedBy: req.accountUserId };
-        if (photo) fields['workflow.proof'] = { photoUrl: photo, capturedAt: now.toISOString() };
+        if (photo) fields['workflow.proof'] = { photoUrl: photo, extraPhotoUrls: extras, capturedAt: now.toISOString() };
+        else if (Array.isArray(extraPhotoUrls)) fields['workflow.proof.extraPhotoUrls'] = extras;
         if (signature) fields['workflow.signature'] = {
           signatureUrl: signature, signedByName: String(signedByName || '').trim().slice(0, 120), signedAt: now.toISOString(),
         };
@@ -460,7 +466,7 @@ export function callRouter(kind, { database = getDb } = {}) {
           note = 'Engineer confirmed material received';
         } else if (stage === 'photo_proof') {
           workflow.action = { ...(workflow.action || {}), jobDone: true, resolvedAt: now.toISOString() };
-          workflow.proof = { photoUrl: s(b.photoProofUrl, 600), capturedAt: now.toISOString() };
+          workflow.proof = { photoUrl: s(b.photoProofUrl, 600), extraPhotoUrls: reportMediaUrls(b.extraPhotoUrls), capturedAt: now.toISOString() };
           note = note || 'Photo proof of completed job captured';
         } else if (stage === 'signature') {
           workflow.signature = { signatureUrl: s(b.signatureUrl, 600), signedByName: s(b.signedByName, 120), signedAt: now.toISOString() };
@@ -469,7 +475,14 @@ export function callRouter(kind, { database = getDb } = {}) {
           const photo = reportMediaUrl(b.photoProofUrl || workflow.proof?.photoUrl);
           const signature = reportMediaUrl(b.signatureUrl || workflow.signature?.signatureUrl);
           if (!photo || !signature) return res.status(400).json({ ok: false, error: 'Upload the machine photo and customer signature before closing.' });
-          if (b.photoProofUrl) workflow.proof = { photoUrl: photo, capturedAt: now.toISOString() };
+          if (b.photoProofUrl || Array.isArray(b.extraPhotoUrls)) {
+            workflow.proof = {
+              ...(workflow.proof || {}),
+              photoUrl: photo,
+              ...(Array.isArray(b.extraPhotoUrls) ? { extraPhotoUrls: reportMediaUrls(b.extraPhotoUrls) } : {}),
+              capturedAt: now.toISOString(),
+            };
+          }
           if (b.signatureUrl) workflow.signature = { signatureUrl: signature, signedByName: s(b.signedByName, 120), signedAt: now.toISOString() };
           if (workflow.phone?.canClosePhone) workflow.phone = { ...workflow.phone, canClosePhone: false };
           workflow.action = { ...(workflow.action || {}), jobDone: true, resolvedAt: now.toISOString() };

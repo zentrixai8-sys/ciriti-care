@@ -633,7 +633,7 @@ export const erpApi = {
   storeServiceMaterialRequests: () => getJson<{ ok: boolean; rows: ServiceMaterialRequest[] }>('/store-management/service-material-requests'),
   issueServiceMaterialRequest: (id: string, dispatchKey: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, { dispatchKey }),
   updateServiceCallStage: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/stage`, data),
-  updateServiceReportMedia: (id: string, data: { photoProofUrl?: string; signatureUrl?: string; signedByName?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/report-media`, data),
+  updateServiceReportMedia: (id: string, data: { photoProofUrl?: string; extraPhotoUrls?: string[]; signatureUrl?: string; signedByName?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/report-media`, data),
   pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
   pmsEngineers: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/pms/engineers?${new URLSearchParams({ q })}`),
   savePmsTask: (data: PmsTask) => data._id ? patchJson<{ ok: boolean }>(`/pms/${data._id}`, data) : postJson<{ ok: boolean; id: string }>('/pms', data),
@@ -653,7 +653,10 @@ export const erpApi = {
   dismissNotifications: (ids: string[]) => postJson<{ ok: boolean }>('/notification-summary/dismiss', { ids }),
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; notices?: { _id: string; title: string; body: string; createdAt: string }[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string; page?: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
-  myDashboard: () => getJson<{ ok: boolean; personal: boolean; counts: Record<string, number>; recentTasks: Task[] }>('/dashboard'),
+  myDashboard: () => getJson<{
+    ok: boolean; personal: boolean; counts: Record<string, number>;
+    recentTasks: Task[]; myServiceCalls?: MyServiceCall[]; myOngoingCalls?: MyServiceCall[];
+  }>('/dashboard'),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
   // Real segment breakdowns for the dashboard KPI pie tiles (only tiles with data).
   kpiBreakdowns: () => getJson<{ ok: boolean; breakdowns: Record<string, { parts: string[]; segments: number[] }> }>('/kpi-breakdowns'),
@@ -1393,6 +1396,22 @@ export interface ContractCollectionCall {
   updatedAt?: string;
 }
 
+/** An assigned service call as shown on the employee home page. */
+export interface MyServiceCall {
+  _id: string;
+  customerName?: string;
+  equipmentName?: string;
+  serialNumber?: string;
+  status?: string;
+  priority?: string;
+  scheduledDate?: string;
+  taskTime?: string;
+  workflowStage?: string;
+  assignmentStatus?: string;
+  createdAt?: string;
+  needsAcceptance?: boolean;
+}
+
 export interface CallRecord { _id?: string; requestId?: string; customerName: string; contactPerson: string; phone: string; equipmentName: string; serialNumber: string; assignedTo: string; scheduledDate: string; description: string; notes: string; status: string; priority: string; createdAt?: string; ticketRaisedAt?: string | null; customerAddress?: string; customerEmail?: string; customerId?: string | null; equipmentId?: string | null; equipmentDetails?: CallEquipmentOption | null; assignedToId?: string | null; pendingAssigneeId?: string | null; pendingAssigneeName?: string; createdBy?: string; createdByName?: string; assignedAt?: string; canManage?: boolean; canUpdate?: boolean; requestSelfAssign?: boolean; assignmentStatus?: string; requestedAssigneeId?: string | null; requestedAssigneeName?: string; requestedAt?: string; siteType?: string; charges?: number; labourCharges?: number; otherCharges?: number; grandTotal?: number; servicePdf?: string; legacyStatus?: string; taskTime?: string; category?: string; source?: string; workflowStage?: ServiceWorkflowStage; workflow?: ServiceWorkflow; workflowTimeline?: ServiceTimelineEntry[]; receiptReference?: string; receivedCondition?: string; workshopStage?: WorkshopStage; workshop?: WorkshopDetails; workshopHistory?: { at: string; by: string; stage: WorkshopStage; action: string }[] }
 
 export type WorkshopStage = 'received' | 'awaiting_acceptance' | 'assigned' | 'approval_requested' | 'approved' | 'parts_requested' | 'parts_received' | 'billing' | 'invoiced' | 'courier' | 'installation' | 'completed';
@@ -1485,7 +1504,7 @@ export interface ServiceWorkflow {
     receivedBy?: string;
     receivedAt?: string;
   };
-  proof?: { photoUrl?: string; capturedAt?: string };
+  proof?: { photoUrl?: string; extraPhotoUrls?: string[]; capturedAt?: string };
   signature?: { signatureUrl?: string; signedByName?: string; signedAt?: string };
   report?: {
     reportUrl?: string; closureNote?: string; closedBy?: string; closedAt?: string;

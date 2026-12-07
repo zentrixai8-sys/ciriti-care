@@ -3671,7 +3671,13 @@ router.get('/dashboard', async (req, res) => {
       const ids = [new ObjectId(req.accountUserId), String(req.accountUserId)];
       const own = (field) => ({ [field]: { $in: ids } });
       const count = async (name, filter) => (await collectionExists(db, name)) ? db.collection(name).countDocuments(filter) : 0;
-      const [attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks] = await Promise.all([
+      // A service call counts as "mine" once it is assigned to me, or while it is waiting
+      // for me to accept it — the same scope the service calls page itself uses.
+      const serviceCallsCol = process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls';
+      const myOpenCalls = { $or: [own('assignedToId'), own('pendingAssigneeId')], status: { $ne: 'Resolved' } };
+      const today = new Date().toISOString().slice(0, 10);
+      const [attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks,
+        serviceCalls, amcDue, paymentFollowUps] = await Promise.all([
         count(COL.attendanceLogs, own('employeeId')),
         count(COL.leaves, { ...own('employeeId'), deletedAt: { $exists: false } }),
         count(COL.visits, own('employeeId')),
@@ -3679,10 +3685,37 @@ router.get('/dashboard', async (req, res) => {
         count(COL.salesOrders, own('salesPersonId')),
         count(COL.tasks, { ...own('assignedToId'), status: 'pending' }),
         count(COL.tasks, { ...own('assignedToId'), status: 'completed' }),
+        count(serviceCallsCol, myOpenCalls),
+        count('customerequipments', { amcFollowUpOn: { $nin: ['', null], $lte: today } }),
+        count(COL.billings, { 'followUp.nextDate': { $ne: null, $exists: true } }),
       ]);
       const recentTasks = (await collectionExists(db, COL.tasks))
         ? (await db.collection(COL.tasks).find(own('assignedToId')).sort({ createdAt: -1 }).limit(5).toArray()).map(clean) : [];
-      return res.json({ ok: true, personal: true, counts: { attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks }, recentTasks });
+      // The home page splits a service call in two: before the engineer accepts it the call
+      // is an inbox item needing a decision, and once accepted it becomes work in progress
+      // that belongs with the rest of the engineer's tasks.
+      const callFields = { customerName: 1, equipmentName: 1, serialNumber: 1, status: 1, priority: 1,
+        scheduledDate: 1, taskTime: 1, workflowStage: 1, assignmentStatus: 1, pendingAssigneeId: 1,
+        createdAt: 1, updatedAt: 1 };
+      const hasCalls = await collectionExists(db, serviceCallsCol);
+      const findCalls = async (filter, sort) => hasCalls
+        ? (await db.collection(serviceCallsCol).find(filter).project(callFields).sort(sort).limit(5).toArray()).map(clean)
+        : [];
+      const [inboxCalls, myOngoingCalls] = await Promise.all([
+        findCalls({ ...myOpenCalls, 'workflow.accepted': { $exists: false } }, { createdAt: -1, _id: -1 }),
+        findCalls({ ...own('assignedToId'), status: { $ne: 'Resolved' }, 'workflow.accepted': { $exists: true } },
+          { updatedAt: -1, createdAt: -1, _id: -1 }),
+      ]);
+      const myServiceCalls = inboxCalls.map((row) => ({
+        ...row,
+        needsAcceptance: row.assignmentStatus === 'pending_acceptance'
+          && String(row.pendingAssigneeId || '') === String(req.accountUserId),
+      }));
+      return res.json({
+        ok: true, personal: true,
+        counts: { attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks, serviceCalls, amcDue, paymentFollowUps },
+        recentTasks, myServiceCalls, myOngoingCalls,
+      });
     }
     const countSafe = async (name) =>
       (await collectionExists(db, name)) ? db.collection(name).countDocuments({}) : 0;

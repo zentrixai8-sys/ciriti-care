@@ -12,6 +12,9 @@ import { resolveServerFileUrl, uploadToCloudinary } from '../../utils/cloudinary
 import { createServiceClosurePdf, downloadServiceEstimatePdf, type EstimateLineItem } from './serviceEstimatePdf';
 
 type Mode = 'choose' | 'phone' | 'schedule' | 'visit_planned' | 'onsite' | 'close_onsite' | 'material';
+// Matches the cap the server applies to workflow.proof.extraPhotoUrls.
+const MAX_EQUIPMENT_PHOTOS = 8;
+const estimateFieldLabel = 'truncate text-[10px] font-bold uppercase tracking-wide text-slate-500';
 const serviceStatusOptions = [
   { value: 'phone', label: 'Closed Over the Call', icon: Phone },
   { value: 'schedule', label: 'Plan Onsite Visit', icon: MapPin },
@@ -71,6 +74,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
 
   // Onsite closure state (Photo + Signature + Report)
   const [photoProofUrl, setPhotoProofUrl] = useState(wf.proof?.photoUrl || '');
+  const [extraPhotoUrls, setExtraPhotoUrls] = useState<string[]>(wf.proof?.extraPhotoUrls || []);
   const [signatureUrl, setSignatureUrl] = useState(wf.signature?.signatureUrl || '');
   const [signedByName, setSignedByName] = useState(wf.signature?.signedByName || call.contactPerson || call.customerName || '');
   const [closureNote, setClosureNote] = useState(wf.report?.closureNote || '');
@@ -118,6 +122,29 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     }
   };
 
+  // Several shots at once: the engineer picks or takes them in one go, and the batch is
+  // uploaded together so a slow connection does not make them wait photo by photo.
+  const uploadExtraPhotos = async (files?: FileList | null) => {
+    const picked = [...(files || [])];
+    if (!picked.length) return;
+    const room = MAX_EQUIPMENT_PHOTOS - extraPhotoUrls.length;
+    if (room <= 0) {
+      setError(`You can attach up to ${MAX_EQUIPMENT_PHOTOS} equipment photos.`);
+      return;
+    }
+    setUploading(true); setError('');
+    try {
+      const uploaded = await Promise.all(picked.slice(0, room).map((file) => uploadToCloudinary(file, { folder: 'service-proof' })));
+      const urls = uploaded.map((up) => up.url).filter(Boolean) as string[];
+      if (urls.length) setExtraPhotoUrls((current) => [...current, ...urls].slice(0, MAX_EQUIPMENT_PHOTOS));
+      if (picked.length > room) setError(`Only ${room} more photo${room === 1 ? '' : 's'} could be attached.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Photo upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const uploadSignature = async (signature: string) => {
     if (!signature.startsWith('data:image/')) return signature;
     const response = await fetch(signature);
@@ -129,18 +156,21 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
     if (!call._id || busy || uploading) return;
     const photo = photoProofUrl !== wf.proof?.photoUrl ? photoProofUrl : '';
     const signature = signatureUrl !== (wf.signature?.signatureUrl || '') ? signatureUrl : '';
-    if (!photo && !signature) {
-      setError('Upload a new machine photo or draw the customer signature.');
+    const extrasChanged = extraPhotoUrls.join() !== (wf.proof?.extraPhotoUrls || []).join();
+    if (!photo && !signature && !extrasChanged) {
+      setError('Upload a new machine photo, add equipment photos or draw the customer signature.');
       return;
     }
     setBusy(true); setError('');
     try {
       const { row } = await erpApi.updateServiceReportMedia(call._id, {
         photoProofUrl: photo || undefined,
+        extraPhotoUrls: extrasChanged ? extraPhotoUrls : undefined,
         signatureUrl: signature ? await uploadSignature(signature) : undefined,
         signedByName,
       });
       setPhotoProofUrl(row.workflow?.proof?.photoUrl || '');
+      setExtraPhotoUrls(row.workflow?.proof?.extraPhotoUrls || []);
       setSignatureUrl(row.workflow?.signature?.signatureUrl || '');
       setEditingMedia(false);
       onSaved(row);
@@ -280,6 +310,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
       const { row } = await erpApi.updateServiceCallStage(call._id, {
         stage: 'closed',
         photoProofUrl,
+        extraPhotoUrls,
         signatureUrl: uploadedSig,
         signedByName,
         ...reportDetails,
@@ -316,6 +347,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
         problemObserved,
         closureNote,
         photoUrl: photoProofUrl,
+        extraPhotoUrls,
         signatureUrl: sig,
         signedByName,
       });
@@ -602,12 +634,26 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                       <Plus className="h-3 w-3" /> Add Item
                     </button>
                   </div>
+                  {/* Each box is captioned, because the numbers typed here become the
+                      quotation and a bare row of inputs does not say which is which. */}
                   {estimateItems.map((it, idx) => (
-                    <div key={idx} className="grid grid-cols-6 gap-2 sm:grid-cols-12">
-                      <input value={it.name} onChange={(e) => { const n = [...estimateItems]; n[idx].name = e.target.value; setEstimateItems(n); }} placeholder="Part / Service" className="col-span-6 min-w-0 min-h-11 sm:col-span-5 rounded-lg border border-slate-200 bg-white px-2" />
-                      <input type="number" aria-label="Quantity" inputMode="numeric" min={1} value={it.qty} onChange={(e) => { const n = [...estimateItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setEstimateItems(n); }} placeholder="Qty" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-center" />
-                      <input type="number" aria-label="Rate" inputMode="decimal" min={0} step="any" value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = e.target.value; setEstimateItems(n); }} placeholder="0" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
-                      <input type="number" aria-label="GST percent" inputMode="decimal" min={0} max={28} value={it.gstPercent} onChange={(e) => { const n = [...estimateItems]; n[idx].gstPercent = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="GST%" className="col-span-2 min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                    <div key={idx} className="grid grid-cols-6 items-end gap-2 sm:grid-cols-12">
+                      <label className="col-span-6 grid min-w-0 gap-0.5 sm:col-span-5">
+                        <span className={estimateFieldLabel}>Part / Service</span>
+                        <input value={it.name} onChange={(e) => { const n = [...estimateItems]; n[idx].name = e.target.value; setEstimateItems(n); }} placeholder="Part / Service" className="min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      </label>
+                      <label className="col-span-2 grid min-w-0 gap-0.5">
+                        <span className={estimateFieldLabel}>Qty</span>
+                        <input type="number" inputMode="numeric" min={1} value={it.qty} onChange={(e) => { const n = [...estimateItems]; n[idx].qty = Math.max(1, Number(e.target.value) || 1); setEstimateItems(n); }} placeholder="1" className="min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-center" />
+                      </label>
+                      <label className="col-span-2 grid min-w-0 gap-0.5">
+                        <span className={estimateFieldLabel}>Amount ₹</span>
+                        <input type="number" inputMode="decimal" min={0} step="any" value={it.rate} onChange={(e) => { const n = [...estimateItems]; n[idx].rate = e.target.value; setEstimateItems(n); }} placeholder="0" className="min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      </label>
+                      <label className="col-span-2 grid min-w-0 gap-0.5">
+                        <span className={estimateFieldLabel}>GST %</span>
+                        <input type="number" inputMode="decimal" min={0} max={28} value={it.gstPercent} onChange={(e) => { const n = [...estimateItems]; n[idx].gstPercent = Math.max(0, Number(e.target.value) || 0); setEstimateItems(n); }} placeholder="18" className="min-w-0 min-h-11 rounded-lg border border-slate-200 bg-white px-2" />
+                      </label>
                       <button type="button" aria-label="Remove estimate item" onClick={() => setEstimateItems(estimateItems.filter((_, i) => i !== idx))} className="col-span-6 flex min-h-11 sm:col-span-1 items-center justify-center rounded-lg bg-rose-50 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   ))}
@@ -707,14 +753,55 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 )}
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">1. Job Photo Proof *</label>
+                  {/* Two separate pickers: the camera one opens the phone camera straight away,
+                      the other reaches photos already taken on site. */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 font-bold text-slate-800 hover:bg-slate-100">
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3 font-bold text-white hover:bg-black">
                       {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                      {photoProofUrl ? 'Retake' : 'Take Photo'}
+                      <input type="file" accept="image/*" capture="environment" disabled={busy || uploading} className="hidden" onChange={(e) => { void uploadPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                    </label>
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 font-bold text-slate-800 hover:bg-slate-100">
+                      <Upload className="h-4 w-4" />
                       {photoProofUrl ? 'Change Photo' : 'Upload Photo'}
                       <input type="file" accept="image/*" disabled={busy || uploading} className="hidden" onChange={(e) => { void uploadPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
                     </label>
-                    {photoProofUrl && <img src={photoProofUrl} alt="Job proof" className="h-14 w-20 rounded-lg border border-slate-200 object-cover" />}
+                    {photoProofUrl && <img src={resolveServerFileUrl(photoProofUrl)} alt="Job proof" className="h-14 w-20 rounded-lg border border-slate-200 object-cover" />}
                   </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                    <label className="font-semibold text-slate-700">Equipment Photos (Optional)</label>
+                    <span className="text-[11px] font-semibold text-slate-500">{extraPhotoUrls.length}/{MAX_EQUIPMENT_PHOTOS}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 font-bold text-slate-800 hover:bg-slate-100 ${extraPhotoUrls.length >= MAX_EQUIPMENT_PHOTOS ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                      <Camera className="h-4 w-4" /> Take
+                      <input type="file" accept="image/*" capture="environment" disabled={busy || uploading || extraPhotoUrls.length >= MAX_EQUIPMENT_PHOTOS} className="hidden" onChange={(e) => { void uploadExtraPhotos(e.target.files); e.currentTarget.value = ''; }} />
+                    </label>
+                    <label className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 font-bold text-slate-800 hover:bg-slate-100 ${extraPhotoUrls.length >= MAX_EQUIPMENT_PHOTOS ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                      <Upload className="h-4 w-4" /> Add Photos
+                      <input type="file" accept="image/*" multiple disabled={busy || uploading || extraPhotoUrls.length >= MAX_EQUIPMENT_PHOTOS} className="hidden" onChange={(e) => { void uploadExtraPhotos(e.target.files); e.currentTarget.value = ''; }} />
+                    </label>
+                    {uploading && <Loader2 aria-label="Uploading photos" className="h-4 w-4 animate-spin text-slate-600" />}
+                  </div>
+                  {extraPhotoUrls.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {extraPhotoUrls.map((url, idx) => (
+                        <li key={url} className="relative">
+                          <a href={resolveServerFileUrl(url)} target="_blank" rel="noopener noreferrer">
+                            <img src={resolveServerFileUrl(url)} alt={`Equipment photo ${idx + 1}`} className="h-16 w-20 rounded-lg border border-slate-200 object-cover" />
+                          </a>
+                          <button type="button" disabled={busy || uploading} aria-label={`Remove equipment photo ${idx + 1}`}
+                            onClick={() => setExtraPhotoUrls(extraPhotoUrls.filter((_, i) => i !== idx))}
+                            className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 bg-white text-rose-600 shadow-sm disabled:opacity-50">
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <div>
@@ -770,6 +857,7 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                     <button type="button" disabled={busy || uploading} onClick={() => {
                       setSignatureUrl(wf.signature?.signatureUrl || '');
                       setPhotoProofUrl(wf.proof?.photoUrl || '');
+                      setExtraPhotoUrls(wf.proof?.extraPhotoUrls || []);
                       setSignedByName(wf.signature?.signedByName || call.contactPerson || call.customerName);
                       setError('');
                       setEditingMedia(false);
@@ -808,6 +896,15 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
                 <div className={standalone ? 'min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4' : 'min-w-0 rounded-lg bg-white p-2'}>
                   <p className="mb-1 font-semibold">Machine photo</p>
                   {photoProofUrl ? <a href={resolveServerFileUrl(photoProofUrl)} target="_blank" rel="noopener noreferrer" aria-label="Open machine photo"><img src={resolveServerFileUrl(photoProofUrl)} alt="Machine photo" className={standalone ? 'max-h-72 w-full rounded-lg object-contain' : 'h-20 w-full object-contain'} /></a> : <p className="text-slate-600">Not attached</p>}
+                  {extraPhotoUrls.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {extraPhotoUrls.map((url, idx) => (
+                        <a key={url} href={resolveServerFileUrl(url)} target="_blank" rel="noopener noreferrer">
+                          <img src={resolveServerFileUrl(url)} alt={`Equipment photo ${idx + 1}`} className="h-12 w-16 rounded border border-slate-200 object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className={standalone ? 'min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4' : 'min-w-0 rounded-lg bg-white p-2'}>
                   <p className="mb-1 font-semibold">Customer signature</p>
