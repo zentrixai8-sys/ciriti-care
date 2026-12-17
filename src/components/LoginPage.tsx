@@ -7,6 +7,7 @@ import { BUSINESS_INFO } from '../data/instrumentsData';
 import { ErpApp } from './erp/ErpApp';
 import { setErpSession, type ErpUser } from './erp/erpApi';
 import { ERP_SESSION_EXPIRED } from '../utils/erpSession';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 const SESSION_KEY = 'criticare.user';
 
@@ -34,7 +35,7 @@ function readSession(): ErpUser | null {
 const EASE = [0.2, 0.8, 0.25, 1] as const;
 
 // Backend base URL — set VITE_API_URL in .env. Empty value falls back to same-origin "/api".
-const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const API_URL = getApiBaseUrl();
 
 const PERKS = [
   { icon: ClipboardList, title: 'Track your quotations', text: 'See every RFQ and its status in one place.' },

@@ -1,5 +1,6 @@
 import { reportExpiredSession } from '../../utils/erpSession';
 import { setUploadAuthToken } from '../../utils/cloudinary';
+import { getApiBaseUrl } from '../../utils/apiBase';
 import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput, AmcCreateInput } from './amcTypes';
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
@@ -13,7 +14,7 @@ export interface ManagedUser { pageAccess?: string[]; empCode?: string; departme
 export interface CareerJob { applicationCount?: number; _id?: string; title: string; department: string; category: string; location: string; experience: string; type: string; description: string; responsibilities: string[]; qualifications: string[]; status: string; }
 // Tiny fetch helper for the ERP admin UI — all endpoints are read-only.
 
-const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const API_URL = getApiBaseUrl();
 
 let sessionToken: string | undefined;
 export function setErpSession(token?: string) {

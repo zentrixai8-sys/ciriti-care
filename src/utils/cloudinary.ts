@@ -1,6 +1,8 @@
 // The backend uploads files to Cloudinary and returns the saved delivery URL.
 
-const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+import { getApiBaseUrl } from './apiBase';
+
+const API_URL = getApiBaseUrl();
 
 let authToken: string | undefined;
 export function setUploadAuthToken(token?: string) {
