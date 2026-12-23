@@ -5,7 +5,10 @@
  * so mobile browsers can reach the local backend instead of their own loopback.
  */
 export function getApiBaseUrl(): string {
-  const raw = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+  let raw = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/$/, '');
+  if (raw && !/^https?:\/\//i.test(raw) && !raw.startsWith('/')) {
+    raw = `https://${raw}`;
+  }
   if (
     raw &&
     typeof window !== 'undefined' &&
