@@ -1,9 +1,10 @@
 import { reportExpiredSession } from '../../utils/erpSession';
+import { getApiBaseUrl } from '../../utils/apiBase';
 import { playNotificationSound, unlockNotificationAudio, useNotificationSound } from './notificationSound';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BellRing, CheckCircle2, Send, Smartphone, Volume2, X } from 'lucide-react';
 
-const api = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const api = getApiBaseUrl();
 const errorMessage = (error: unknown) => error instanceof TypeError ? 'Cannot reach the notification API. Check the backend URL, connection and allowed frontend origin, then retry.' : error instanceof Error ? error.message : 'Could not enable notifications.';
 const supported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let publicKey: Promise<string> | undefined;
