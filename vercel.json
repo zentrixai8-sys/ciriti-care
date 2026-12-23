@@ -89,7 +89,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://criticare-backend-production-e052c63e.up.railway.app/api/:path*"
+      "destination": "https://api.criticaremedicals.com/api/:path*"
     },
     {
       "source": "/products",

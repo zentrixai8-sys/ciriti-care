@@ -79,6 +79,9 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
   .map((o) => o.trim())
   .filter(Boolean);
 
+const isLocalLanOrigin = (origin) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/i.test(origin);
+
 const originMatches = (origin) =>
   allowedOrigins.some((pattern) => {
     if (pattern === '*') return true;
@@ -90,8 +93,10 @@ const originMatches = (origin) =>
 app.use(
   cors({
     origin(origin, cb) {
-      // Allow non-browser clients (curl, server-to-server) which send no Origin.
-      if (!origin || originMatches(origin)) return cb(null, true);
+      // Allow non-browser clients (curl, server-to-server) and local LAN dev origins.
+      if (!origin || originMatches(origin) || (process.env.NODE_ENV !== 'production' && isLocalLanOrigin(origin))) {
+        return cb(null, true);
+      }
       return cb(new Error(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
