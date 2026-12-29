@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, FileText, Loader2, Route, Send, Target, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, FileText, Loader2, Route, Send, ShoppingBag, Target, Users, Wallet } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser } from './erpApi';
 import { CustomSelect } from './CustomSelect';
 import { DirectoryStat } from './DirectoryStat';
@@ -12,7 +12,9 @@ const definitions = [
   { key: 'travel', title: 'Travel', icon: Route },
   { key: 'visits', title: 'Visits', icon: ClipboardCheck },
   { key: 'expenses', title: 'Expenses', icon: Wallet },
-  { key: 'sales', title: 'Sales', icon: BarChart3 }, { key: 'targets', title: 'Target vs achievement', icon: Target },
+  { key: 'sales', title: 'Sales', icon: BarChart3 },
+  { key: 'customer-sales', title: 'Customer-wise sales', icon: ShoppingBag },
+  { key: 'targets', title: 'Target vs achievement', icon: Target },
   { key: 'performance', title: 'Employee performance', icon: Users },
 ] as const;
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm disabled:cursor-not-allowed disabled:opacity-50';

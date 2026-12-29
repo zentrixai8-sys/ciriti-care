@@ -329,6 +329,124 @@ export function callRouter(kind, { database = getDb } = {}) {
         res.status(500).json({ ok: false, error: 'Could not save report attachments.' });
       }
     });
+    router.patch('/:id/transfer', async (req, res) => {
+      if (!callAdmin(req.accountRole)) return res.status(403).json({ ok: false, error: 'Only administrators can transfer service calls.' });
+      if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
+      const targetUserId = String(req.body?.targetUserId || '').trim();
+      const note = String(req.body?.note || '').trim().slice(0, 300);
+      if (!targetUserId || !ObjectId.isValid(targetUserId)) return res.status(400).json({ ok: false, error: 'Select a sales person to transfer this call to.' });
+      try {
+        const db = await database(), collection = db.collection(config.collection), now = new Date();
+        const _id = new ObjectId(req.params.id);
+        const existing = await collection.findOne({ _id });
+        if (!existing) return res.status(404).json({ ok: false, error: 'Service call not found.' });
+        if (existing.status === 'Resolved') return res.status(409).json({ ok: false, error: 'Resolved calls cannot be transferred.' });
+        const target = await callAccount(db, targetUserId);
+        if (!target || !['employee', 'user', 'sales'].includes(target.role) || ['inactive', 'disabled'].includes(target.status)) {
+          return res.status(400).json({ ok: false, error: 'Choose an active sales person or employee.' });
+        }
+        const currentHolderId = String(existing.assignedToId || existing.pendingAssigneeId || '');
+        if (currentHolderId && currentHolderId === String(target._id)) {
+          return res.status(409).json({ ok: false, error: `${target.name} is already assigned to this call.` });
+        }
+        const prevName = existing.assignedTo || existing.pendingAssigneeName || 'Unassigned';
+        const by = String(req.accountName || req.accountEmail || 'Admin').trim().slice(0, 120);
+        const historyEntry = {
+          pendingAssigneeId: String(target._id),
+          pendingAssigneeName: target.name,
+          transferredFromId: existing.assignedToId || existing.pendingAssigneeId || null,
+          transferredFromName: prevName,
+          assignedBy: req.accountUserId,
+          at: now,
+          via: 'admin-transfer',
+          ...(note ? { note } : {}),
+        };
+        const timelineEntry = {
+          stage: existing.workflowStage || 'assigned',
+          action: `Transferred to ${target.name}${prevName !== 'Unassigned' ? ` (from ${prevName})` : ''}`,
+          by,
+          at: now.toISOString(),
+          ...(note ? { note } : {}),
+        };
+        await collection.updateOne(
+          { _id },
+          {
+            $set: {
+              assignedToId: null,
+              assignedTo: '',
+              pendingAssigneeId: String(target._id),
+              pendingAssigneeName: target.name,
+              pendingAssignedAt: now,
+              pendingAssignedBy: req.accountUserId,
+              assignmentStatus: 'pending_acceptance',
+              transferredFromId: existing.assignedToId || existing.pendingAssigneeId || null,
+              transferredFromName: prevName,
+              transferredAt: now,
+              transferredBy: req.accountUserId,
+              updatedAt: now,
+              updatedBy: req.accountUserId,
+            },
+            $push: {
+              assignmentHistory: { $each: [historyEntry], $slice: -100 },
+              workflowTimeline: { $each: [timelineEntry], $slice: -200 },
+            },
+          }
+        );
+        await notifyServiceUser(
+          db,
+          String(target._id),
+          'Service call transferred to you — Please accept',
+          `${existing.customerName || 'Customer'} · ${existing.equipmentName || 'Equipment'}${note ? ` · ${note}` : ''}`,
+          _id,
+          'service-calls'
+        );
+        if (existing.assignedToId && String(existing.assignedToId) !== String(target._id)) {
+          await notifyServiceUser(
+            db,
+            String(existing.assignedToId),
+            'Service call transferred',
+            `${existing.customerName || 'Customer'} · ${existing.equipmentName || 'Equipment'} transferred to ${target.name}`,
+            _id,
+            'service-calls'
+          );
+        }
+        const updated = await collection.findOne({ _id });
+        res.json({ ok: true, row: serviceCallView(updated, req) });
+      } catch (err) {
+        console.error('[service transfer]', err);
+        res.status(500).json({ ok: false, error: 'Could not transfer service call.' });
+      }
+    });
+    router.patch('/:id/serial-number', async (req, res) => {
+      if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });
+      const serialNumber = String(req.body?.serialNumber ?? '').trim().slice(0, 160);
+      if (!serialNumber) return res.status(400).json({ ok: false, error: 'Serial number is required.' });
+      try {
+        const db = await database(), collection = db.collection(config.collection), now = new Date();
+        const _id = new ObjectId(req.params.id);
+        const scope = callAdmin(req.accountRole) ? {} : { assignedToId: { $in: [String(req.accountUserId), new ObjectId(String(req.accountUserId))] } };
+        const existing = await collection.findOne({ _id, ...scope });
+        if (!existing) return res.status(404).json({ ok: false, error: 'Call not found or not assigned to you.' });
+        const by = String(req.accountName || req.accountEmail || 'Staff').trim().slice(0, 120);
+        await collection.updateOne(
+          { _id },
+          {
+            $set: { serialNumber, updatedAt: now, updatedBy: req.accountUserId },
+            $push: { workflowTimeline: { $each: [{ stage: existing.workflowStage || 'accepted', action: `Serial number added: ${serialNumber}`, by, at: now.toISOString() }], $slice: -200 } },
+          }
+        );
+        if (existing.equipmentId && ObjectId.isValid(String(existing.equipmentId))) {
+          await db.collection('customerequipments').updateOne(
+            { _id: new ObjectId(String(existing.equipmentId)), $or: [{ serialNumber: { $exists: false } }, { serialNumber: '' }, { serialNumber: null }] },
+            { $set: { serialNumber, updatedAt: now } }
+          ).catch(() => {});
+        }
+        const updated = await collection.findOne({ _id });
+        res.json({ ok: true, row: serviceCallView(updated, req) });
+      } catch {
+        res.status(500).json({ ok: false, error: 'Could not update serial number.' });
+      }
+    });
     // 12-step end-to-end service workflow (admin or the assigned engineer).
     router.patch('/:id/stage', async (req, res) => {
       if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid call.' });

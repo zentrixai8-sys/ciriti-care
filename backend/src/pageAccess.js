@@ -20,7 +20,7 @@ export function employeePageAccess(role, path, method, saved) {
   if (resource === 'pms' && pages.includes('pms') && ['GET', 'PATCH'].includes(method)) return true;
   if (resource === 'expenses' && ['GET', 'POST'].includes(method)) return true;
   if (resource === 'upload' || resource === 'uploads') return true;
-  if (resource === 'push' || (path === '/settings/ui' && method === 'GET')) return true;
+  if (resource === 'push' || (['/settings/ui', '/settings/department-dashboards'].includes(path) && method === 'GET')) return true;
   if (path === '/profile/signature' && ['GET', 'PATCH'].includes(method)) return true;
   if (Object.entries(resources).some(([page, names]) => pages.includes(page) && names.includes(resource))) return true;
   if (method === 'GET') {

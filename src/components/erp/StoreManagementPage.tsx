@@ -157,7 +157,28 @@ export function StoreManagementPage({ user }: { user: ErpUser }) {
     {tab === 'history' && <CustomSelect ariaLabel="Movement history type" className="w-full sm:w-64" value={subFilter} onChange={value => { setSubFilter(value); setPage(1); }} options={[{ value: '', label: 'All movements & updates' }, ...Object.entries(movementLabels).map(([value, label]) => ({ value, label }))]} />}
     {contentError ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{contentError}<button className="ml-3 font-bold underline" onClick={() => setRevision(value => value + 1)}>Retry</button></p> : contentLoading ? <LoadingSkeleton layout="list" rows={5} label="Loading store records" /> : !visibleTotal ? <div className="rounded-3xl border border-slate-300 bg-white px-5 py-12 text-center"><Warehouse className="mx-auto h-10 w-10 text-slate-500" /><h3 className="mt-3 text-base font-bold text-slate-950">{tab === 'reorder' ? 'No items need reordering' : tab === 'engineers' ? 'No stock is pending with engineers' : tab === 'purchases' ? 'No supplier orders found' : tab === 'history' ? 'No movements in this period' : 'No stock items found'}</h3><p className="mx-auto mt-2 max-w-md text-sm text-slate-700">{tab === 'inventory' ? 'Add an item, then record an inward entry with its opening quantity or supplier invoice.' : 'Try another search, category or month where applicable.'}</p></div> : stockView && data ? <>
       <p className="text-xs font-semibold text-slate-700">{data.total} {tab === 'reorder' ? 'items to replenish' : 'stock items'}</p>
-      <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs font-bold text-slate-900"><tr>{(tab === 'reorder' ? ['Item / SKU', 'Stock level', 'Available / target', 'Already ordered', 'Order recommendation', 'Supplier', 'Actions'] : ['Item / SKU', 'Stock level', 'Available stock', 'Balances', 'Category / location', 'Supplier / reorder', 'Actions']).map(label => <th key={label} className="p-3.5">{label}</th>)}</tr></thead><tbody>{data.rows.map(item => <tr key={item._id} className={`border-b border-slate-200 last:border-0 ${['low', 'out'].includes(item.stockStatus || '') ? 'bg-rose-50/30' : item.stockStatus === 'high' ? 'bg-emerald-50/20' : 'bg-amber-50/20'}`}>
+      <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm sm:hidden">
+        {data.rows.map(item => {
+          const qty = item.availableQuantity ?? item.quantity ?? 0;
+          return (
+            <button
+              key={item._id}
+              type="button"
+              onClick={() => item._id && setModal({ kind: 'details', itemId: item._id })}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50 active:bg-slate-100"
+            >
+              <span className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900">{item.name}</span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-bold tabular-nums ${qty <= 0 ? 'bg-rose-100 text-rose-800' : ['low', 'out'].includes(item.stockStatus || '') ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>
+                  {qty} {item.unit || 'Units'}
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-sm sm:block"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-slate-300 bg-slate-100 text-xs font-bold text-slate-900"><tr>{(tab === 'reorder' ? ['Item / SKU', 'Stock level', 'Available / target', 'Already ordered', 'Order recommendation', 'Supplier', 'Actions'] : ['Item / SKU', 'Stock level', 'Available stock', 'Balances', 'Category / location', 'Supplier / reorder', 'Actions']).map(label => <th key={label} className="p-3.5">{label}</th>)}</tr></thead><tbody>{data.rows.map(item => <tr key={item._id} className={`border-b border-slate-200 last:border-0 ${['low', 'out'].includes(item.stockStatus || '') ? 'bg-rose-50/30' : item.stockStatus === 'high' ? 'bg-emerald-50/20' : 'bg-amber-50/20'}`}>
         <td data-label="Item / SKU" className="max-w-[240px] p-3.5"><div className="erp-mobile-value"><StockItemName item={item} />{item.importWarning && <p className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs font-semibold leading-5 text-red-800">{item.importWarning}</p>}</div></td>
         <td data-label="Stock level" className="p-3.5"><div className="erp-mobile-value"><StockBadge level={item.stockStatus} />{(item.expiredQuantity || 0) > 0 && <p className="mt-2 text-xs font-bold text-red-800">Expired: {item.expiredQuantity}</p>}{(item.damagedQuantity || 0) > 0 && <p className="mt-1 text-xs font-bold text-red-800">Damaged: {item.damagedQuantity}</p>}</div></td>
         <td data-label="Available stock" className="p-3.5"><div className="erp-mobile-value"><StockProgress item={item} /></div></td>

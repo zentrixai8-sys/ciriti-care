@@ -11,7 +11,7 @@ const roles = ['user', 'admin', 'superadmin'];
 const escape = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 router.use((req, res, next) => (['admin', 'superadmin'].includes(req.accountRole) || (req.accountRole === 'hr' && req.method === 'GET' && req.path === '/departments')) ? next() : res.status(403).json({ ok: false, error: 'Only administrators can manage users.' }));
 const departmentCollection = 'departments';
-const defaultDepartments = ['HR', 'Sales', 'Accounts', 'Store', 'Service'];
+const defaultDepartments = ['HR', 'Sales', 'Accounts', 'Store', 'Service', 'Delivery'];
 let departmentSetup;
 async function departmentsReady(db) {
   if (!departmentSetup) departmentSetup = db.collection(departmentCollection).bulkWrite(defaultDepartments.map((name) => ({ updateOne: { filter: { _id: name.toLowerCase() }, update: { $setOnInsert: { name, createdAt: new Date() } }, upsert: true } })))

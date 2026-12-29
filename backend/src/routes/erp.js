@@ -40,6 +40,7 @@ import amcManagementRoutes from './amcManagement.js';
 import orthopaedicImplantRoutes from './orthopaedicImplant.js';
 import contractCollectionRoutes from './contractCollection.js';
 import visitGpsRoutes from './visitGps.js';
+import { normalizeDepartmentDashboard, resolveDepartmentConfig } from '../departmentDashboard.js';
 import { Router } from 'express';
 import { departmentAccess } from '../access.js';
 import { ObjectId } from 'mongodb';
@@ -1900,6 +1901,9 @@ router.patch('/follow-ups/:id/depart', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
+  if (lat === '' || lon === '' || lat === null || lon === null) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
+  }
 
   try {
     const db = await getDb();
@@ -1931,6 +1935,9 @@ router.patch('/follow-ups/:id/arrive', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
+  if (lat === '' || lon === '' || lat === null || lon === null) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
+  }
 
   try {
     const db = await getDb();
@@ -2047,6 +2054,9 @@ router.patch('/visits/:id/depart', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
+  if (lat === '' || lon === '' || lat === null || lon === null) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
+  }
 
   try {
     const db = await getDb();
@@ -2084,6 +2094,9 @@ router.patch('/visits/:id/arrive', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
+  if (lat === '' || lon === '' || lat === null || lon === null) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
+  }
 
   try {
     const db = await getDb();
@@ -2234,6 +2247,9 @@ router.post('/visits/checkout', async (req, res) => {
   const latitude = toNum(b.latitude);
   const longitude = toNum(b.longitude);
   const address = String(b.address || '').trim();
+  if (latitude === '' || longitude === '' || latitude === null || longitude === null) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check Out. Please enable location and try again.' });
+  }
 
   if (!personName || !contactNumber || !purpose) {
     return res.status(400).json({ ok: false, error: 'Person name, contact number, and purpose are required' });
@@ -3674,20 +3690,26 @@ router.get('/dashboard', async (req, res) => {
       // A service call counts as "mine" once it is assigned to me, or while it is waiting
       // for me to accept it — the same scope the service calls page itself uses.
       const serviceCallsCol = process.env.MONGODB_SERVICE_CALLS_COLLECTION || 'servicecalls';
+      const workshopCallsCol = process.env.MONGODB_WORKSHOP_CALLS_COLLECTION || 'workshopcalls';
       const myOpenCalls = { $or: [own('assignedToId'), own('pendingAssigneeId')], status: { $ne: 'Resolved' } };
       const today = new Date().toISOString().slice(0, 10);
-      const [attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks,
-        serviceCalls, amcDue, paymentFollowUps] = await Promise.all([
+      const [attendance, leaves, visits, visitPlans, quotations, salesOrders, pendingTasks, completedTasks,
+        serviceCalls, workshopCalls, deliveries, storeItems, amcDue, paymentFollowUps, deptSettingsDoc] = await Promise.all([
         count(COL.attendanceLogs, own('employeeId')),
         count(COL.leaves, { ...own('employeeId'), deletedAt: { $exists: false } }),
         count(COL.visits, own('employeeId')),
+        count(COL.followUps, own('employeeId')),
         count(COL.quotations, own('employeeId')),
         count(COL.salesOrders, own('salesPersonId')),
         count(COL.tasks, { ...own('assignedToId'), status: 'pending' }),
         count(COL.tasks, { ...own('assignedToId'), status: 'completed' }),
         count(serviceCallsCol, myOpenCalls),
+        count(workshopCallsCol, myOpenCalls),
+        count(COL.deliveries, own('employeeId')),
+        count('storeitems', {}),
         count('customerequipments', { amcFollowUpOn: { $nin: ['', null], $lte: today } }),
         count(COL.billings, { 'followUp.nextDate': { $ne: null, $exists: true } }),
+        db.collection(COL.appSettings).findOne({ key: 'departmentDashboards' }),
       ]);
       const recentTasks = (await collectionExists(db, COL.tasks))
         ? (await db.collection(COL.tasks).find(own('assignedToId')).sort({ createdAt: -1 }).limit(5).toArray()).map(clean) : [];
@@ -3711,9 +3733,12 @@ router.get('/dashboard', async (req, res) => {
         needsAcceptance: row.assignmentStatus === 'pending_acceptance'
           && String(row.pendingAssigneeId || '') === String(req.accountUserId),
       }));
+      const dashboardConfig = resolveDepartmentConfig(deptSettingsDoc?.configs, req.accountDepartment);
       return res.json({
         ok: true, personal: true,
-        counts: { attendance, leaves, visits, quotations, salesOrders, pendingTasks, completedTasks, serviceCalls, amcDue, paymentFollowUps },
+        department: req.accountDepartment || '',
+        dashboardConfig,
+        counts: { attendance, leaves, visits, visitPlans, quotations, salesOrders, pendingTasks, completedTasks, serviceCalls, workshopCalls, deliveries, storeItems, amcDue, paymentFollowUps },
         recentTasks, myServiceCalls, myOngoingCalls,
       });
     }
@@ -4392,6 +4417,50 @@ router.patch('/settings/ui', async (req, res) => {
   } catch (err) {
     console.error('[erp ui settings save] error:', err);
     res.status(500).json({ ok: false, error: 'Failed to save settings' });
+  }
+});
+
+// ───────────────────────── DEPARTMENT DASHBOARD CUSTOMIZATION ─────────────────────────
+router.get('/settings/department-dashboards', async (_req, res) => {
+  try {
+    const db = await getDb();
+    const doc = await db.collection(COL.appSettings).findOne({ key: 'departmentDashboards' });
+    const rawConfigs = doc?.configs && typeof doc.configs === 'object' ? doc.configs : {};
+    const configs = Object.fromEntries(
+      Object.entries(rawConfigs).map(([dept, cfg]) => [dept, normalizeDepartmentDashboard(cfg, dept)]),
+    );
+    res.json({ ok: true, configs });
+  } catch (err) {
+    console.error('[erp department dashboards] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to load department dashboard settings' });
+  }
+});
+
+router.patch('/settings/department-dashboards', async (req, res) => {
+  if (!['admin', 'superadmin'].includes(req.accountRole)) {
+    return res.status(403).json({ ok: false, error: 'Only administrators can customise department dashboards.' });
+  }
+  const incoming = req.body?.configs;
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+    return res.status(400).json({ ok: false, error: 'Invalid department dashboard configuration.' });
+  }
+  const configs = {};
+  for (const [rawDept, cfg] of Object.entries(incoming)) {
+    const dept = String(rawDept || '').trim().slice(0, 150);
+    if (!dept) continue;
+    configs[dept] = normalizeDepartmentDashboard(cfg, dept);
+  }
+  try {
+    const db = await getDb();
+    await db.collection(COL.appSettings).updateOne(
+      { key: 'departmentDashboards' },
+      { $set: { key: 'departmentDashboards', configs, updatedAt: new Date() } },
+      { upsert: true },
+    );
+    res.json({ ok: true, configs });
+  } catch (err) {
+    console.error('[erp department dashboards save] error:', err);
+    res.status(500).json({ ok: false, error: 'Failed to save department dashboard settings' });
   }
 });
 

@@ -6,7 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search, Calendar, Download, X, ChevronLeft, ChevronRight,
   TrendingUp, CheckCircle, XCircle, Clock, AlertTriangle, ExternalLink, Plus, Edit3, Trash2,
-  List, Filter, Check, Loader2, Navigation, FileSpreadsheet, Coffee
+  List, Filter, Check, Loader2, MapPin, Navigation, FileSpreadsheet, Coffee
 } from 'lucide-react';
 import { erpApi, fmtDate, type ErpUser, type EmployeeOption } from './erpApi';
 import { MarkAttendanceModal } from './MarkAttendanceModal';
@@ -445,6 +445,7 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
   const [todayCheckIn, setTodayCheckIn] = useState<string>('');
   const [mobilePicker, setMobilePicker] = useState<'employee' | 'month' | 'year' | null>(null);
   const [mobileEmpQuery, setMobileEmpQuery] = useState('');
+  const [todaySummaryTab, setTodaySummaryTab] = useState<'present' | 'absent' | null>(null);
 
   // 1. Fetch Employees
   useEffect(() => {
@@ -581,6 +582,66 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       totalRecords: calendarRecords.length,
     };
   }, [calendarRecords, employees, currentEmp, selectedMonth, selectedYear]);
+
+  const todaySummary = useMemo(() => {
+    const today = todayISO();
+    const istDateISO = (v: unknown) => {
+      if (!v) return '';
+      const s = String(v).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return s.slice(0, 10);
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    };
+    const byEmp = new Map<string, AttendanceRecord>();
+    for (const r of records) {
+      const d = istDateISO(r.date || r.inDateTime || r.loginDateTime);
+      if (d !== today) continue;
+      const eid = String(r.employeeId || '');
+      if (eid && !byEmp.has(eid)) byEmp.set(eid, r);
+    }
+    const present: { id: string; name: string; empCode?: string; punchIn: string; location: string; mapLink?: string }[] = [];
+    const absent: { id: string; name: string; empCode?: string }[] = [];
+    const seen = new Set<string>();
+    for (const emp of employees) {
+      seen.add(emp._id);
+      const rec = byEmp.get(emp._id);
+      const punchInRaw = rec?.inDateTime || rec?.loginDateTime;
+      if (rec && rec.status !== 'absent' && (punchInRaw || ['present', 'half_day', 'completed'].includes(String(rec.status || '')))) {
+        const lat = rec.latitude !== undefined && rec.latitude !== '' ? Number(rec.latitude) : null;
+        const lng = rec.longitude !== undefined && rec.longitude !== '' ? Number(rec.longitude) : null;
+        const coords = lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : '';
+        present.push({
+          id: emp._id,
+          name: emp.name,
+          empCode: emp.empCode,
+          punchIn: fmtTime(punchInRaw),
+          location: rec.address || coords || 'Location not captured',
+          mapLink: rec.mapLink || (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) ? `https://maps.google.com/?q=${lat},${lng}` : undefined),
+        });
+      } else {
+        absent.push({ id: emp._id, name: emp.name, empCode: emp.empCode });
+      }
+    }
+    for (const [eid, rec] of byEmp.entries()) {
+      if (seen.has(eid)) continue;
+      const punchInRaw = rec.inDateTime || rec.loginDateTime;
+      if (rec.status !== 'absent' && (punchInRaw || ['present', 'half_day', 'completed'].includes(String(rec.status || '')))) {
+        const lat = rec.latitude !== undefined && rec.latitude !== '' ? Number(rec.latitude) : null;
+        const lng = rec.longitude !== undefined && rec.longitude !== '' ? Number(rec.longitude) : null;
+        const coords = lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : '';
+        present.push({
+          id: eid,
+          name: rec.employeeName || rec.salesPersonName || 'Employee',
+          empCode: rec.empCode,
+          punchIn: fmtTime(punchInRaw),
+          location: rec.address || coords || 'Location not captured',
+          mapLink: rec.mapLink || (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) ? `https://maps.google.com/?q=${lat},${lng}` : undefined),
+        });
+      }
+    }
+    return { present, absent };
+  }, [records, employees]);
 
   // Selected Day's Log Record
   const selectedDayLog = useMemo(() => {
@@ -1106,6 +1167,115 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
       </motion.div>
       )}
 
+      {admin && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">Today&apos;s Summary</h2>
+              <p className="text-[11px] text-slate-500">{fmtDate(todayISO())} · Tap Present or Absent to view details</p>
+            </div>
+            {todaySummaryTab && (
+              <button
+                type="button"
+                onClick={() => setTodaySummaryTab(null)}
+                className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-100 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                <X className="h-3.5 w-3.5" /> Close
+              </button>
+            )}
+          </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setTodaySummaryTab((t) => (t === 'present' ? null : 'present'))}
+              className={`flex items-center justify-between rounded-xl border p-3 text-left transition ${
+                todaySummaryTab === 'present'
+                  ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500/30'
+                  : 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50'
+              }`}
+            >
+              <div>
+                <span className="block text-[11px] font-bold text-emerald-800">Present Today</span>
+                <span className="mt-0.5 block text-xl font-black tabular-nums text-emerald-950">{todaySummary.present.length}</span>
+              </div>
+              <CheckCircle className="h-6 w-6 text-emerald-600" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTodaySummaryTab((t) => (t === 'absent' ? null : 'absent'))}
+              className={`flex items-center justify-between rounded-xl border p-3 text-left transition ${
+                todaySummaryTab === 'absent'
+                  ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-500/30'
+                  : 'border-rose-200 bg-rose-50/50 hover:bg-rose-50'
+              }`}
+            >
+              <div>
+                <span className="block text-[11px] font-bold text-rose-800">Absent Today</span>
+                <span className="mt-0.5 block text-xl font-black tabular-nums text-rose-950">{todaySummary.absent.length}</span>
+              </div>
+              <XCircle className="h-6 w-6 text-rose-600" />
+            </button>
+          </div>
+          {todaySummaryTab === 'present' && (
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto border-t border-slate-100 pt-3">
+              {todaySummary.present.length === 0 ? (
+                <p className="py-2 text-center text-xs text-slate-500">No employees punched in today yet.</p>
+              ) : (
+                todaySummary.present.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">
+                        {item.name} {item.empCode ? <span className="font-normal text-slate-500">({item.empCode})</span> : null}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                        <Clock className="h-3 w-3" /> {item.punchIn}
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="inline-flex items-start gap-1">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
+                        <span className="break-words">{item.location}</span>
+                      </span>
+                      {item.mapLink && (
+                        <a
+                          href={item.mapLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-0.5 font-bold text-blue-700 underline"
+                        >
+                          Map <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+          {todaySummaryTab === 'absent' && (
+            <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto border-t border-slate-100 pt-3">
+              {todaySummary.absent.length === 0 ? (
+                <p className="py-2 text-center text-xs text-slate-500">No absent employees today.</p>
+              ) : (
+                todaySummary.absent.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900">{item.name}</span>
+                      {item.empCode && (
+                        <span className="ml-1.5 text-[11px] text-slate-500">
+                          {item.empCode}
+                        </span>
+                      )}
+                    </div>
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">Absent</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ───────────────────────── 2. FILTERS CARD ───────────────────────── */}
       <div className="hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:block">
         <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700"><Filter className="h-4 w-4" />Filters</h2><span className="text-xs text-slate-500">{activeFiltersCount} active</span></div>
@@ -1390,17 +1560,79 @@ export const AttendancePage: React.FC<{ user: ErpUser; admin: boolean }> = ({ us
 
               <div className="mt-2.5 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
                 {[
-                  { label: 'Present', value: stats.present, icon: CheckCircle, tone: 'bg-emerald-50 text-emerald-700', badge: 'bg-emerald-500' },
-                  { label: 'Absent', value: stats.absent, icon: XCircle, tone: 'bg-rose-50 text-rose-700', badge: 'bg-rose-500' },
-                  { label: 'Half Day', value: stats.halfDay, icon: Clock, tone: 'bg-amber-50 text-amber-700', badge: 'bg-amber-500' },
-                  { label: 'Week Off', value: stats.weekOff, icon: Coffee, tone: 'bg-violet-50 text-violet-700', badge: 'bg-violet-500' },
-                  { label: 'Punch Miss', value: stats.punchMiss, icon: AlertTriangle, tone: 'bg-orange-50 text-orange-700', badge: 'bg-orange-500' },
-                  { label: 'Working Hours', value: `${stats.workingHours}h`, icon: Clock, tone: 'bg-cyan-50 text-cyan-700', badge: 'bg-cyan-500' },
-                ].map(({ label, value, icon: Icon, tone, badge }) => <div key={label} className={`flex min-w-0 flex-col items-center justify-center rounded-xl px-1.5 py-2 text-center sm:rounded-2xl sm:p-3 ${tone}`}>
-                  <span className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full sm:mb-2 sm:h-6 sm:w-6 text-white shadow-sm ${badge}`}><Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span>
-                  <div className="text-lg font-bold leading-6 tabular-nums sm:text-2xl">{value}</div><div className="mt-0.5 text-[8px] font-bold leading-3 uppercase tracking-wide sm:mt-1 sm:text-[10px]">{label}</div>
-                </div>)}
+                  { label: 'Present', value: admin && !currentEmp && dateFilter === todayISO() ? todaySummary.present.length : stats.present, icon: CheckCircle, tone: 'bg-emerald-50 text-emerald-700', badge: 'bg-emerald-500', key: 'present' as const },
+                  { label: 'Absent', value: admin && !currentEmp && dateFilter === todayISO() ? todaySummary.absent.length : stats.absent, icon: XCircle, tone: 'bg-rose-50 text-rose-700', badge: 'bg-rose-500', key: 'absent' as const },
+                  { label: 'Half Day', value: stats.halfDay, icon: Clock, tone: 'bg-amber-50 text-amber-700', badge: 'bg-amber-500', key: null },
+                  { label: 'Week Off', value: stats.weekOff, icon: Coffee, tone: 'bg-violet-50 text-violet-700', badge: 'bg-violet-500', key: null },
+                  { label: 'Punch Miss', value: stats.punchMiss, icon: AlertTriangle, tone: 'bg-orange-50 text-orange-700', badge: 'bg-orange-500', key: null },
+                  { label: 'Working Hours', value: `${stats.workingHours}h`, icon: Clock, tone: 'bg-cyan-50 text-cyan-700', badge: 'bg-cyan-500', key: null },
+                ].map(({ label, value, icon: Icon, tone, badge, key }) => key && admin ? (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setTodaySummaryTab((t) => (t === key ? null : key))}
+                    className={`flex min-w-0 flex-col items-center justify-center rounded-xl px-1.5 py-2 text-center transition sm:rounded-2xl sm:p-3 ${tone} ${todaySummaryTab === key ? 'ring-2 ring-slate-900/40' : 'hover:opacity-90'}`}
+                  >
+                    <span className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full sm:mb-2 sm:h-6 sm:w-6 text-white shadow-sm ${badge}`}><Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span>
+                    <div className="text-lg font-bold leading-6 tabular-nums sm:text-2xl">{value}</div><div className="mt-0.5 text-[8px] font-bold leading-3 uppercase tracking-wide sm:mt-1 sm:text-[10px]">{label}</div>
+                  </button>
+                ) : (
+                  <div key={label} className={`flex min-w-0 flex-col items-center justify-center rounded-xl px-1.5 py-2 text-center sm:rounded-2xl sm:p-3 ${tone}`}>
+                    <span className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full sm:mb-2 sm:h-6 sm:w-6 text-white shadow-sm ${badge}`}><Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span>
+                    <div className="text-lg font-bold leading-6 tabular-nums sm:text-2xl">{value}</div><div className="mt-0.5 text-[8px] font-bold leading-3 uppercase tracking-wide sm:mt-1 sm:text-[10px]">{label}</div>
+                  </div>
+                ))}
               </div>
+
+              {admin && todaySummaryTab && (
+                <div className="mt-3 max-h-64 space-y-2 overflow-y-auto border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span>{todaySummaryTab === 'present' ? `Present Today (${todaySummary.present.length})` : `Absent Today (${todaySummary.absent.length})`}</span>
+                    <button type="button" onClick={() => setTodaySummaryTab(null)} className="text-slate-500 underline">Close</button>
+                  </div>
+                  {todaySummaryTab === 'present' ? (
+                    todaySummary.present.length === 0 ? (
+                      <p className="py-2 text-center text-xs text-slate-500">No employees punched in today yet.</p>
+                    ) : (
+                      todaySummary.present.map((item) => (
+                        <div key={item.id} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">
+                              {item.name} {item.empCode ? <span className="font-normal text-slate-500">({item.empCode})</span> : null}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                              <Clock className="h-3 w-3" /> {item.punchIn}
+                            </span>
+                          </div>
+                          <div className="flex items-start justify-between gap-2 text-[11px] text-slate-600">
+                            <span className="inline-flex items-start gap-1">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
+                              <span className="break-words">{item.location}</span>
+                            </span>
+                            {item.mapLink && (
+                              <a href={item.mapLink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-0.5 font-bold text-blue-700 underline">
+                                Map <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )
+                  ) : todaySummary.absent.length === 0 ? (
+                    <p className="py-2 text-center text-xs text-slate-500">No absent employees today.</p>
+                  ) : (
+                    todaySummary.absent.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900">{item.name}</span>
+                          {item.empCode && <span className="ml-1.5 text-[11px] text-slate-500">{item.empCode}</span>}
+                        </div>
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">Absent</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
 
               <div className="mt-2 flex items-center justify-end text-[10px] sm:mt-3 sm:text-[11px] text-slate-400 font-medium">
                 <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> {stats.totalRecords} records

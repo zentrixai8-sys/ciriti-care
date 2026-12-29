@@ -1,6 +1,7 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { UserManagementPage } from './UserManagementPage';
 import { TermsSettingsSection } from './TermsSettingsSection';
+import { DepartmentDashboardBuilder } from './DepartmentDashboardBuilder';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings as SettingsIcon, Check, LayoutDashboard, Palette as PaletteIcon, Type, Save, RotateCcw, AlarmClock, Loader2, Bell, Users, FileText } from 'lucide-react';
@@ -219,21 +220,24 @@ export const SettingsPage: React.FC<{ canManageUsers?: boolean; activeSection?: 
           {section === 'users' && canManageUsers && <UserManagementPage />}
           {section === 'terms' && <TermsSettingsSection canEdit={canManageUsers} />}
           {section === 'dashboard' && (
-            <div className={`${GLASS} p-5`}>
-              <h3 className="text-sm font-semibold text-slate-800">Dashboard chart style</h3>
-              <p className="mb-4 text-xs text-slate-500">How the KPI tiles on your dashboard are drawn.</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {CHART_STYLE_OPTIONS.map((opt) => (
-                  <OptionCard key={opt.value} accent={accent} selected={draft.style === opt.value} onClick={() => setDraft((d) => ({ ...d, style: opt.value }))}>
-                    <div className="flex h-16 items-center justify-center"><ChartPreview style={opt.value} cols={cols} /></div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">{opt.label}</p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{opt.desc}</p>
-                    </div>
-                  </OptionCard>
-                ))}
+            <>
+              <div className={`${GLASS} p-5`}>
+                <h3 className="text-sm font-semibold text-slate-800">Dashboard chart style</h3>
+                <p className="mb-4 text-xs text-slate-500">How the KPI tiles on your dashboard are drawn.</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {CHART_STYLE_OPTIONS.map((opt) => (
+                    <OptionCard key={opt.value} accent={accent} selected={draft.style === opt.value} onClick={() => setDraft((d) => ({ ...d, style: opt.value }))}>
+                      <div className="flex h-16 items-center justify-center"><ChartPreview style={opt.value} cols={cols} /></div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">{opt.label}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{opt.desc}</p>
+                      </div>
+                    </OptionCard>
+                  ))}
+                </div>
               </div>
-            </div>
+              {canManageUsers && <DepartmentDashboardBuilder />}
+            </>
           )}
 
           {section === 'theme' && (

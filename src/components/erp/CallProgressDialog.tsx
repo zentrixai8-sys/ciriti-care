@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type CallRecord } from './erpApi';
 import { ModuleDialog, moduleField } from './ModuleDialog';
+import { AddSerialInline } from './AddSerialInline';
 import { CallLookup } from './CallLookup';
 import { ServiceSignatureDialog } from './ServiceSignatureDialog';
 import { CallEquipmentDetails } from './CallEquipmentDetails';
@@ -429,6 +430,17 @@ export function CallProgressDialog({ call, userId, inline = false, standalone = 
               {!inline && <>
                 <h3 className={standalone ? 'break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl' : 'text-sm font-bold text-slate-900'}>{call.customerName}</h3>
                 <p className="mt-0.5 font-semibold text-slate-700">{call.equipmentName} {call.serialNumber ? `· S/N: ${call.serialNumber}` : ''}</p>
+                {!call.serialNumber && canUpdate && call._id && (
+                  <div className="mt-1.5">
+                    <AddSerialInline
+                      label="Add missing S/N"
+                      onSave={async (sn) => {
+                        const { row } = await erpApi.updateServiceCallSerialNumber(call._id!, sn);
+                        onSaved(row);
+                      }}
+                    />
+                  </div>
+                )}
               </>}
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-slate-500">
                 {call.contactPerson && <span>{call.contactPerson}</span>}

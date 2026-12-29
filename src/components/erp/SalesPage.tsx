@@ -57,10 +57,14 @@ const gmap = (lat?: number | '', lon?: number | ''): string =>
 
 interface Person { key: string; employeeId: string; name: string; visits: Visit[] }
 
-// Capture browser geolocation + reverse-geocoded address (best-effort).
-function getLocation(): Promise<{ latitude: number | ''; longitude: number | ''; address: string }> {
-  return new Promise((resolve) => {
-    if (!('geolocation' in navigator)) return resolve({ latitude: '', longitude: '', address: '' });
+// Capture browser geolocation + reverse-geocoded address.
+// When required=true, rejects with a clear error if GPS is OFF or permission is denied.
+function getLocation(required = false): Promise<{ latitude: number | ''; longitude: number | ''; address: string }> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) {
+      if (required) return reject(new Error('GPS/Location is not supported on this device.'));
+      return resolve({ latitude: '', longitude: '', address: '' });
+    }
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
@@ -72,7 +76,15 @@ function getLocation(): Promise<{ latitude: number | ''; longitude: number | '';
         } catch { /* ignore */ }
         resolve({ latitude, longitude, address });
       },
-      () => resolve({ latitude: '', longitude: '', address: '' }),
+      (err) => {
+        if (required) {
+          const msg = err?.code === 1
+            ? 'Location permission is required. Please turn ON GPS/Location and allow access to Check In / Check Out.'
+            : 'Unable to fetch GPS location. Please turn ON location and try again.';
+          return reject(new Error(msg));
+        }
+        resolve({ latitude: '', longitude: '', address: '' });
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   });
@@ -261,7 +273,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
     try { await fn(); onChanged(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed'); } finally { setBusyId(''); }
   };
   const depart = (id: string) => act(id, async () => {
-    const loc = await getLocation();
+    const loc = await getLocation(true);
     return erpApi.departVisitPlan(id, loc);
   });
   const openCheckout = (id: string) => {
@@ -273,7 +285,7 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
     setCheckoutSaving(true);
     setBusyId(id); setMsg('');
     try {
-      const location = await getLocation();
+      const location = await getLocation(true);
       await erpApi.saveVisitCheckout({
         visitId: id,
         personName: data.personName,
@@ -375,11 +387,20 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    {v.arriveMapLink && (
-                      <a href={v.arriveMapLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">
-                        <MapIcon className="h-3 w-3" /> GPS Location
-                      </a>
-                    )}
+                    {(() => {
+                      const gpsUrl =
+                        v.arriveMapLink ||
+                        v.outMapLink ||
+                        v.departMapLink ||
+                        gmap(v.arriveLatitude, v.arriveLongitude) ||
+                        gmap(v.departLatitude, v.departLongitude) ||
+                        gmap(v.outLatitude, v.outLongitude);
+                      return gpsUrl ? (
+                        <a href={gpsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">
+                          <MapIcon className="h-3 w-3" /> GPS Location
+                        </a>
+                      ) : null;
+                    })()}
                     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-semibold ${v.status === 'completed' ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700' : v.status === 'planned' ? 'border-amber-200/70 bg-amber-50 text-amber-700' : 'border-sky-200/70 bg-sky-50 text-sky-700'}`}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />
                       {v.status === 'started' || v.status === 'arrived' ? 'In progress' : v.status === 'completed' ? 'Completed' : 'Planned'}
@@ -460,12 +481,12 @@ const DetailModal: React.FC<{ person: Person; shift: Shift; onClose: () => void;
                           {initialsOf(v.personName || '?')}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                             <div className="min-w-0">
-                              <div className="truncate text-sm font-bold text-slate-900">{v.personName || '—'}</div>
-                              {v.contactNumber && <a href={`tel:${v.contactNumber}`} className="text-[11px] font-medium text-cyan-700 hover:underline">{v.contactNumber}</a>}
+                              <div className="break-words text-sm font-bold text-slate-900">{v.personName || '—'}</div>
+                              {v.contactNumber && <a href={`tel:${v.contactNumber}`} className="break-words text-[11px] font-medium text-cyan-700 hover:underline">{v.contactNumber}</a>}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                               {(v.interested === 'yes' || v.interested === 'no') && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${v.interested === 'yes' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>{v.interested === 'yes' ? 'Interested' : 'Not interested'}</span>}
                               {v.purpose && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${purposeTone[v.purpose] || 'bg-slate-100 text-slate-700'}`}>{v.purpose}</span>}
                             </div>

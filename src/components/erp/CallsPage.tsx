@@ -1,11 +1,14 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import React, { useEffect, useState } from 'react';
-import { Bell, Package, Plus, Search, ChevronDown, CheckCircle2, Clock, Eye, FileText, Pencil, ListChecks, Trash2, UserRound, XCircle, Loader2, ExternalLink, CalendarDays, X } from 'lucide-react';
+import { ArrowRightLeft, Bell, Package, Plus, Search, ChevronDown, CheckCircle2, Clock, Eye, FileText, Pencil, ListChecks, Trash2, UserRound, XCircle, Loader2, ExternalLink, CalendarDays, X } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type CallRecord, type ErpUser } from './erpApi';
 import { resolveServerFileUrl } from '../../utils/cloudinary';
 import { DirectoryStat } from './DirectoryStat';
 import { CustomSelect } from './CustomSelect';
 import { CallForm } from './CallForm';
+import { CallLookup } from './CallLookup';
+import { ModuleDialog, moduleField } from './ModuleDialog';
+import type { CallAssignee } from './callTypes';
 import { CallProgressDialog } from './CallProgressDialog';
 import { WorkshopCallDialog, workshopStageLabel } from './WorkshopCallDialog';
 import { CallCoverageBadge } from './CallEquipmentDetails';
@@ -55,17 +58,36 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
   const [expandedCallId, setExpandedCallId] = useState<string | null>(null);
   const [inlineCallId, setInlineCallId] = useState<string | null>(null);
   const [closedDetails, setClosedDetails] = useState<CallRecord | null>(null);
+  const [editingWorkshopCall, setEditingWorkshopCall] = useState<CallRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  const [transferTarget, setTransferTarget] = useState<CallRecord | null>(null);
+  const [transferTo, setTransferTo] = useState<{ id: string; name: string }>({ id: '', name: '' });
+  const [transferNote, setTransferNote] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferError, setTransferError] = useState('');
+  const submitTransfer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!transferTarget?._id || transferBusy) return;
+    if (!transferTo.id) { setTransferError('Select a sales person from the list.'); return; }
+    setTransferBusy(true); setTransferError('');
+    try {
+      await erpApi.transferServiceCall(transferTarget._id, { targetUserId: transferTo.id, note: transferNote });
+      setTransferTarget(null); setTransferTo({ id: '', name: '' }); setTransferNote('');
+      setRevision(v => v + 1);
+    } catch (e) { setTransferError(e instanceof Error ? e.message : 'Could not transfer service call.'); }
+    finally { setTransferBusy(false); }
+  };
   const deleteCall = async (call: CallRecord) => {
-    if (!call._id || deletingId || !window.confirm(`Permanently delete the service call for ${call.customerName} (${call.equipmentName})?`)) return;
+    const label = service ? 'service call' : 'workshop call';
+    if (!call._id || deletingId || !window.confirm(`Permanently delete the ${label} for ${call.customerName} (${call.equipmentName})?`)) return;
     setDeletingId(call._id);
     setDeleteError('');
     try {
-      await erpApi.deleteServiceCall(call._id);
+      await erpApi.deleteCall(kind, call._id);
       setRevision(current => current + 1);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Could not delete the service call.');
+      setDeleteError(error instanceof Error ? error.message : `Could not delete the ${label}.`);
     } finally {
       setDeletingId(null);
     }
@@ -172,8 +194,8 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
       const updatesProgress = actionLabel === 'Update progress';
       const ActionIcon = manage ? Pencil : updatesProgress ? ListChecks : Eye;
       const actionClass = updatesProgress ? progressActionClass : manage ? editActionClass : viewActionClass;
-      const deleteLabel = `Delete service call for ${row.customerName}`;
-      const deleteButton = service && manage && row._id && (
+      const deleteLabel = `Delete ${service ? 'service' : 'workshop'} call for ${row.customerName}`;
+      const deleteButton = manage && row._id && (
         <button type="button" onClick={() => deleteCall(row)} disabled={deletingId !== null} aria-label={deleteLabel} title={deleteLabel} className={'inline-flex ' + deleteActionClass}>
           {deletingId === row._id ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Trash2 aria-hidden="true" className="h-4 w-4" />}
         </button>
@@ -238,6 +260,17 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
           <ActionIcon aria-hidden="true" className="h-4 w-4" />
           {updatesProgress && actionLabel}
         </button>}
+        {service && manage && !closedServiceCall && row._id && (
+          <button
+            type="button"
+            onClick={() => { setTransferTarget(row); setTransferTo({ id: '', name: '' }); setTransferNote(''); setTransferError(''); }}
+            aria-label={`Transfer service call for ${row.customerName}`}
+            title="Transfer to another person"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+          >
+            <ArrowRightLeft aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
         {!service && workshopInvoiceUrl && (
           <a
             href={workshopInvoiceUrl}
@@ -253,6 +286,12 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
         {!service && <button type="button" onClick={() => setForm({ ...row })} className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold hover:bg-slate-50 sm:w-auto">
           <ListChecks aria-hidden="true" className="h-4 w-4" />{actionLabel}
         </button>}
+        {!service && manage && (
+          <button type="button" onClick={() => setEditingWorkshopCall({ ...row })} aria-label={`Edit workshop call for ${row.customerName}`} title="Edit workshop call" className={'inline-flex ' + editActionClass}>
+            <Pencil aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
+        {!service && deleteButton}
         {deleteButton}
         {service && !manage && !closedServiceCall && (
           <button type="button" onClick={() => setInlineCallId(row._id ?? null)} aria-label={actionLabel} title={actionLabel} className={'inline-flex sm:hidden ' + actionClass}>
@@ -282,5 +321,70 @@ export function CallsPage({ kind, user, onBilling }: { kind: 'service' | 'worksh
     {form && (!service && form._id ? <WorkshopCallDialog call={form} user={user} onClose={() => setForm(null)} onUpdated={saved} onBilling={onBilling} />
       : service && !manage && form._id ? <CallProgressDialog call={form} userId={user.id} onClose={() => setForm(null)} onSaved={saved} />
         : <CallForm kind={kind} canManage={manage} initial={form} onClose={() => setForm(null)} onSaved={saved} />)}
+    {editingWorkshopCall && (
+      <CallForm
+        kind="workshop"
+        canManage={manage}
+        initial={editingWorkshopCall}
+        onClose={() => setEditingWorkshopCall(null)}
+        onSaved={() => { setEditingWorkshopCall(null); setRevision(v => v + 1); }}
+      />
+    )}
+    {transferTarget && (
+      <ModuleDialog
+        title="Transfer Service Call"
+        busy={transferBusy}
+        onClose={() => setTransferTarget(null)}
+        footer={
+          <>
+            {transferError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800">{transferError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={transferBusy} onClick={() => setTransferTarget(null)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-xs font-semibold">Cancel</button>
+              <button type="submit" form="transfer-service-call-form" disabled={transferBusy || !transferTo.id} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white disabled:opacity-50">
+                {transferBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRightLeft className="h-3.5 w-3.5" />}
+                Transfer Call
+              </button>
+            </div>
+          </>
+        }
+      >
+        <form id="transfer-service-call-form" onSubmit={submitTransfer} className="space-y-4 text-xs">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="font-bold text-slate-900">{transferTarget.customerName}</p>
+            <p className="mt-0.5 text-slate-700">{transferTarget.equipmentName}{transferTarget.serialNumber ? ` · S/N: ${transferTarget.serialNumber}` : ''}</p>
+            <p className="mt-1 text-slate-500">Current assignee: <strong className="text-slate-800">{transferTarget.assignedTo || transferTarget.pendingAssigneeName || 'Unassigned'}</strong></p>
+            <p className="mt-1 text-[11px] text-emerald-700 font-medium">All existing call observations, estimates, and timeline history will be preserved.</p>
+          </div>
+          <CallLookup<CallAssignee>
+            label="Transfer to sales person / engineer *"
+            value={transferTo.name}
+            onChange={(name) => setTransferTo({ id: '', name })}
+            onSelect={(person) => setTransferTo({ id: person._id, name: person.name })}
+            load={(q) => erpApi.callAssignees(q)}
+            disabled={transferBusy}
+            placeholder="Search active employee / sales person"
+            emptyText="No matching active employees."
+            optionLabel={(p) => p.name}
+            renderOption={(p) => (
+              <>
+                <span className="block text-sm font-semibold text-slate-900">{p.name}</span>
+                <span className="mt-0.5 block text-xs text-slate-600">{[p.empCode, p.department].filter(Boolean).join(' · ')}</span>
+              </>
+            )}
+          />
+          <label className="block text-xs font-semibold text-slate-800">
+            Transfer note / reason (optional)
+            <textarea
+              rows={2}
+              maxLength={300}
+              value={transferNote}
+              onChange={(e) => setTransferNote(e.target.value)}
+              placeholder="Reason for transfer or handover instructions..."
+              className={moduleField}
+            />
+          </label>
+        </form>
+      </ModuleDialog>
+    )}
   </section>;
 }

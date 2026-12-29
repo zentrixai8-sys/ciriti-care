@@ -19,6 +19,7 @@ export const REPORTS = {
   visits: { title: 'Visit plan & completion report', notes: ['Shows planned customer visits, completed visits, pending/in-progress visits and completion rate for the selected month.', 'Employees can download this PDF/Excel report and submit it directly to management.'], columns: [col('date', 'Date', 'date'), col('employee', 'Employee'), col('empCode', 'Employee code'), col('planned', 'Visits planned', 'number'), col('completed', 'Completed', 'number'), col('pending', 'Pending', 'number'), col('completionRate', 'Completion %', 'percent'), col('customers', 'Hospitals / clients')] },
   expenses: { title: 'Expense report', notes: ['Includes submitted claims, including rejected claims. Paid, awaiting payment and rejected amounts are shown separately.'], columns: [col('date', 'Date', 'date'), col('employee', 'Employee'), col('empCode', 'Employee code'), col('items', 'Expense items'), col('amount', 'Amount (INR)', 'money'), col('status', 'Status'), col('paymentMethod', 'Payment method'), col('location', 'Location')] },
   sales: { title: 'Monthly sales report', notes: ['Sales means booked order value, including GST; pending approval is included. Cancelled and rejected orders are excluded.', 'Orders without a salesperson appear as Unassigned in the admin report.'], columns: [col('employee', 'Salesperson'), col('empCode', 'Employee code'), col('orders', 'Orders', 'number'), col('sales', 'Order value (INR)', 'money'), col('pending', 'Pending approval', 'number'), col('delivered', 'Delivered orders', 'number')] },
+  'customer-sales': { title: 'Customer-wise product sales', notes: ['Detailed breakdown of what product went to which customer, quantity, order date, value (INR) and salesperson.', 'Cancelled and rejected orders are excluded.'], columns: [col('date', 'Order date', 'date'), col('customer', 'Customer / hospital'), col('phone', 'Phone'), col('city', 'City'), col('orderNumber', 'Order #'), col('product', 'Product'), col('qty', 'Qty', 'number'), col('amount', 'Amount (INR)', 'money'), col('employee', 'Salesperson'), col('deliveryStatus', 'Status')] },
   targets: { title: 'Target vs achievement', notes: ['Current assigned target settings are applied to the selected period. Historical target revisions are not stored.', 'Actuals cover the full labelled target period. Daily / weekly / monthly / yearly targets remain separate. Future periods and periods before assignment are omitted.'], columns: [col('employee', 'Employee / scope'), col('metric', 'Metric'), col('period', 'Frequency'), col('from', 'Period from', 'date'), col('to', 'Period to', 'date'), col('target', 'Target', 'decimal'), col('actual', 'Achievement', 'decimal'), col('remaining', 'Remaining', 'decimal'), col('progress', 'Progress (%)', 'percent'), col('status', 'Status')] },
   performance: { title: 'Employee performance', notes: ['Attendance counts distinct days with a punch or present / completed / half-day status.', 'Tasks assigned and tasks completed are separate monthly measures; completed tasks can have been assigned earlier. Sales excludes cancelled and rejected orders.'], columns: [col('employee', 'Employee'), col('empCode', 'Employee code'), col('attendance', 'Attendance days', 'number'), col('visits', 'Visits completed', 'number'), col('tasksAssigned', 'Tasks assigned', 'number'), col('tasksCompleted', 'Tasks completed', 'number'), col('quotations', 'Quotations', 'number'), col('orders', 'Orders', 'number'), col('sales', 'Order value (INR)', 'money'), col('distanceKm', 'Travel (straight-line km)', 'distance'), col('expenses', 'Expenses (INR)', 'money')] },
 };
@@ -78,6 +79,7 @@ const summarySpec = {
   visits: [['planned', 'Visits planned', 'number'], ['completed', 'Completed', 'number'], ['pending', 'Pending', 'number'], ['completionRate', 'Completion rate', 'percent']],
   expenses: [['amount', 'Total claimed', 'money'], ['paid', 'Paid', 'money'], ['pending', 'Awaiting payment', 'money'], ['rejected', 'Rejected', 'money']],
   sales: [['sales', 'Booked order value', 'money'], ['orders', 'Orders', 'number'], ['delivered', 'Delivered orders', 'number']],
+  'customer-sales': [['sales', 'Total value', 'money'], ['qty', 'Units sold', 'number'], ['orders', 'Orders', 'number'], ['customers', 'Customers', 'number']],
   performance: [['employees', 'Employees', 'number'], ['sales', 'Booked order value', 'money'], ['distanceKm', 'Travel (straight-line km)', 'distance']],
   targets: [['targets', 'Target periods', 'number'], ['met', 'Targets met', 'number'], ['progress', 'Average progress', 'percent']],
 };
@@ -225,8 +227,106 @@ export async function visitsReport(db, options, c = REPORT_COLLECTIONS) {
   return arrayReport('visits', rows, options, { planned, completed, pending, completionRate });
 }
 
+export async function customerSalesReport(db, options, c = REPORT_COLLECTIONS) {
+  const match = {
+    'approval.status': { $ne: 'rejected' },
+    workflowStage: { $ne: 'rejected' },
+    status: { $nin: ['cancelled', 'rejected', 'Cancelled', 'Rejected'] },
+    ...idMatch('salesPersonId', options),
+  };
+  const allRows = await aggregate(db, c.orders, [
+    { $match: match },
+    { $set: { _date: date({ $ifNull: ['$orderDate', '$createdAt'] }) } },
+    { $match: periodMatch('_date', options) },
+    {
+      $set: {
+        _items: {
+          $cond: [
+            { $gt: [{ $size: { $ifNull: ['$orderItems', []] } }, 0] },
+            '$orderItems',
+            [{ productName: 'Order item', quantity: 1, total: { $ifNull: ['$totalPrice', '$subtotal'] }, delivered: false }],
+          ],
+        },
+      },
+    },
+    { $unwind: '$_items' },
+    ...names('$salesPersonId', c),
+    {
+      $project: {
+        _id: 0,
+        orderId: { $toString: '$_id' },
+        date: day('$_date'),
+        customer: {
+          $ifNull: [
+            '$shippingAddress.name',
+            { $ifNull: ['$customerName', { $ifNull: ['$shippingAddress.fullName', 'Customer'] }] },
+          ],
+        },
+        phone: { $ifNull: ['$shippingAddress.phone', { $ifNull: ['$customerPhone', ''] }] },
+        city: { $ifNull: ['$shippingAddress.city', ''] },
+        orderNumber: { $ifNull: ['$orderNumber', ''] },
+        product: { $ifNull: ['$_items.productName', { $ifNull: ['$_items.name', 'Product'] }] },
+        qty: num('$_items.quantity', 1),
+        amount: { $round: [num({ $ifNull: ['$_items.total', { $ifNull: ['$_items.subtotal', 0] }] }), 2] },
+        employee: { $ifNull: ['$salesPersonName', '$employee'] },
+        deliveryStatus: {
+          $cond: [
+            {
+              $or: [
+                { $eq: ['$_items.delivered', true] },
+                { $in: [{ $toLower: str('$status') }, ['delivered', 'completed']] },
+                { $eq: ['$workflowStage', 'completed'] },
+              ],
+            },
+            'Delivered',
+            {
+              $cond: [
+                { $eq: ['$workflowStage', 'pending_installation'] },
+                'Pending Installation',
+                {
+                  $cond: [
+                    { $eq: ['$workflowStage', 'partially_delivered'] },
+                    'Partially Delivered',
+                    {
+                      $cond: [
+                        { $eq: ['$approval.status', 'pending'] },
+                        'Pending Approval',
+                        'Approved',
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    { $sort: { date: -1, customer: 1, orderNumber: 1, product: 1 } },
+    { $limit: 10001 },
+  ]);
+
+  const total = allRows.length;
+  const startIdx = options.export ? 0 : (options.page - 1) * 25;
+  const limit = options.export ? 10001 : 25;
+  const rows = allRows.slice(startIdx, startIdx + limit);
+  const sales = allRows.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+  const qty = allRows.reduce((n, r) => n + (Number(r.qty) || 0), 0);
+  const orders = new Set(allRows.map((r) => r.orderId)).size;
+  const customers = new Set(allRows.map((r) => String(r.customer || '').trim().toLowerCase()).filter(Boolean)).size;
+  return { rows, total, summary: summary('customer-sales', { sales, qty, orders, customers }) };
+}
+
 export async function buildReport(db, kind, options, collections = REPORT_COLLECTIONS) {
-  const result = kind === 'performance' ? await performanceReport(db, options, collections) : kind === 'targets' ? await targetReport(db, options, collections) : kind === 'visits' ? await visitsReport(db, options, collections) : await simpleReport(db, kind, options, collections);
+  const result = kind === 'performance'
+    ? await performanceReport(db, options, collections)
+    : kind === 'targets'
+      ? await targetReport(db, options, collections)
+      : kind === 'visits'
+        ? await visitsReport(db, options, collections)
+        : kind === 'customer-sales'
+          ? await customerSalesReport(db, options, collections)
+          : await simpleReport(db, kind, options, collections);
   if (options.export && result.total > 10000) fail('Export is limited to 10,000 rows. Select one employee.', 413);
   return { ok: true, kind, month: options.month, employeeId: options.employeeId, ...REPORTS[kind], ...result, page: options.page, limit: options.export ? 10000 : 25, generatedAt: new Date().toISOString() };
 }

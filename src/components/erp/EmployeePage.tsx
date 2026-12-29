@@ -88,23 +88,22 @@ const EmployeeModal: React.FC<{ e: Employee; onClose: () => void }> = ({ e, onCl
         className="erp-form-theme w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
         {/* header with avatar + identity */}
-        <div className="erp-form-header relative flex flex-col items-center bg-gradient-to-br from-[#2b2b2b] to-black px-5 pb-6 pt-5 text-center">
-          <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
+        <div className="erp-form-header relative flex flex-col items-center px-5 pb-6 pt-5 text-center">
           <div className="relative flex w-full items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/60">Employee</span>
-            <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/20 hover:text-white"><X className="h-5 w-5" /></button>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Employee</span>
+            <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-900/10 hover:text-slate-950"><X className="h-5 w-5" /></button>
           </div>
-          <div className="mt-2 rounded-full p-1 ring-4 ring-white/30">
+          <div className="mt-2 rounded-full p-1 ring-4 ring-white shadow-md">
             <Avatar e={e} size="h-24 w-24" text="text-3xl" />
           </div>
-          <h3 className="mt-3 text-xl font-bold text-white">{e.name}</h3>
+          <h3 className="mt-3 text-xl font-bold text-slate-950">{e.name}</h3>
           {(e.designation || e.department) && (
-            <p className="mt-0.5 text-sm font-medium text-white/60">{[e.designation, e.department].filter(Boolean).join(' · ')}</p>
+            <p className="mt-0.5 text-sm font-medium text-slate-600">{[e.designation, e.department].filter(Boolean).join(' · ')}</p>
           )}
-          <div className="mt-2.5 flex items-center gap-2">
-            <span className="rounded-md bg-white/20 px-2 py-0.5 font-mono text-xs font-bold text-white">{e.empCode || '—'}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold capitalize text-white">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> {e.status || 'active'}
+          <div className="mt-3 flex items-center gap-2">
+            <span className="rounded-md border border-amber-300/80 bg-white/90 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900 shadow-xs">{e.empCode || '—'}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold capitalize text-emerald-800 shadow-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {e.status || 'active'}
             </span>
           </div>
         </div>

@@ -1,4 +1,4 @@
-export type ReportKind = 'travel' | 'visits' | 'expenses' | 'performance' | 'sales' | 'targets';
+export type ReportKind = 'travel' | 'visits' | 'expenses' | 'performance' | 'sales' | 'customer-sales' | 'targets';
 export interface VisitReportSubmission {
   _id: string;
   month: string;

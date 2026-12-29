@@ -148,6 +148,11 @@ export function ReportCharts({ kind, rows, summary }: { kind: ReportKind; rows: 
       <BarChart title="Order value by salesperson" data={groupSum(rows, 'employee', 'sales')} format="money" />
       <BarChart title="Orders by salesperson" data={groupSum(rows, 'employee', 'orders')} format="number" />
     </>;
+  } else if (kind === 'customer-sales') {
+    charts = <>
+      <BarChart title="Order value by customer" data={groupSum(rows, 'customer', 'amount')} format="money" />
+      <BarChart title="Top products sold (qty)" data={groupSum(rows, 'product', 'qty')} format="number" />
+    </>;
   } else if (kind === 'targets') {
     charts = <ProgressChart rows={rows} />;
   } else {

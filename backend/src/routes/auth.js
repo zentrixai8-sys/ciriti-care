@@ -45,6 +45,7 @@ router.post('/login', async (req, res) => {
       name: user.fullName || user.username || user.name || '',
       phone: user.phone || '',
       role: user.role || defaultRole,
+      department: user.department || '',
       pageAccess: Array.isArray(user.pageAccess) ? user.pageAccess : DEFAULT_PAGE_ACCESS,
       profilePicture: user.profilePicture || '',
     };

@@ -5,6 +5,7 @@ import type { AmcList, AmcHistory, AmcActivityInput, AmcRenewalInput, AmcCreateI
 import type { StoreItem, StockMovement, StoreListResponse, StoreLookups, StoreReference, StoreHolderRow, StorePurchaseRow, StorePageResponse } from './storeTypes';
 import type { CallKind, CallCustomerOption, CallEquipmentOption, CallAssignee } from './callTypes';
 import type { ReportKind, ReportData, ReportChoices, VisitReportSubmission } from './reportTypes';
+import type { DepartmentDashboardConfig } from './departmentDashboard';
 export type { StoreItem, StockMovement } from './storeTypes';
 export interface GpsDistanceSummary { distanceKm: number; gpsPoints: number; legs: number; employees: number; days: number; skippedPoints: number }
 export interface GpsEmployeeDistance { _id: string; name: string; mobileNumber: string; distanceKm: number; gpsPoints: number }
@@ -43,6 +44,7 @@ export interface ErpUser {
   name: string;
   phone?: string | number;
   role: string;
+  department?: string;
   profilePicture?: string;
 }
 
@@ -618,6 +620,7 @@ export const erpApi = {
   saveCustomerEquipment: (data: CustomerEquipment) => data._id
     ? patchJson<{ ok: boolean }>(`/customer-equipment/${data._id}`, data)
     : postJson<{ ok: boolean }>('/customer-equipment', data),
+  updateEquipmentSerialNumber: (id: string, serialNumber: string) => patchJson<{ ok: boolean; serialNumber: string }>(`/customer-equipment/${id}/serial-number`, { serialNumber }),
   deleteCustomerEquipment: (id: string) => deleteJson<{ ok: boolean }>(`/customer-equipment/${id}`),
   calls: (kind: 'service' | 'workshop', params: Record<string, string>) => getJson<{ ok: boolean; rows: CallRecord[]; total: number; page: number; limit: number; unassigned?: number; breakdown: { parts: string[]; segments: number[] } }>(`/${kind}-calls?${new URLSearchParams(params)}`),
   callAssignees: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/service-calls/assignees?${new URLSearchParams({ q })}`),
@@ -628,12 +631,15 @@ export const erpApi = {
   callCustomers: (kind: CallKind, q: string) => getJson<{ ok: boolean; rows: CallCustomerOption[] }>(`/${kind}-calls/customers?${new URLSearchParams({ q })}`),
   callEquipment: (kind: CallKind, params: { serialNumber?: string; customerId?: string; equipmentId?: string }) => getJson<{ ok: boolean; rows: CallEquipmentOption[]; exactMatchId: string | null; hasMore: boolean }>(`/${kind}-calls/equipment?${new URLSearchParams(params)}`),
   saveCall: (kind: 'service' | 'workshop', data: CallRecord) => data._id ? patchJson<{ ok: boolean }>(`/${kind}-calls/${data._id}`, data) : postJson<{ ok: boolean }>(`/${kind}-calls`, data),
+  deleteCall: (kind: 'service' | 'workshop', id: string) => deleteJson<{ ok: boolean }>(`/${kind}-calls/${id}`),
   deleteServiceCall: (id: string) => deleteJson<{ ok: boolean }>(`/service-calls/${id}`),
   decideServiceAssignment: (id: string, decision: 'approved' | 'rejected') => patchJson<{ ok: boolean }>(`/service-calls/${id}/assign-decision`, { decision }),
   acceptServiceAssignment: (id: string, decision: 'accepted' | 'declined') => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/accept-assignment`, { decision }),
   storeServiceMaterialRequests: () => getJson<{ ok: boolean; rows: ServiceMaterialRequest[] }>('/store-management/service-material-requests'),
   issueServiceMaterialRequest: (id: string, dispatchKey: string) => patchJson<{ ok: boolean; row: ServiceMaterialRequest }>(`/store-management/service-material-requests/${id}/issue`, { dispatchKey }),
   updateServiceCallStage: (id: string, data: Record<string, unknown>) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/stage`, data),
+  transferServiceCall: (id: string, data: { targetUserId: string; note?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/transfer`, data),
+  updateServiceCallSerialNumber: (id: string, serialNumber: string) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/serial-number`, { serialNumber }),
   updateServiceReportMedia: (id: string, data: { photoProofUrl?: string; extraPhotoUrls?: string[]; signatureUrl?: string; signedByName?: string }) => patchJson<{ ok: boolean; row: CallRecord }>(`/service-calls/${id}/report-media`, data),
   pmsTasks: (params: Record<string, string>) => getJson<PmsListResponse>('/pms?' + new URLSearchParams(params)),
   pmsEngineers: (q: string) => getJson<{ ok: boolean; rows: CallAssignee[] }>(`/pms/engineers?${new URLSearchParams({ q })}`),
@@ -655,7 +661,8 @@ export const erpApi = {
   notificationSummary: (employeeId?: string) => getJson<{ ok: boolean; dismissedIds?: string[]; notices?: { _id: string; title: string; body: string; createdAt: string }[]; expenses?: Record<string, unknown>[]; leaveDecisions?: { _id: string; title: string; body: string; decision: string; createdAt: string }[]; serviceResults?: { _id: string; title: string; body: string; createdAt: string; page?: string }[]; serviceRequests?: { _id: string; customerName?: string; equipmentName?: string; requestedAssigneeName?: string; requestedAt?: string; createdAt?: string }[]; leaves: Record<string, unknown>[]; tasks: Record<string, unknown>[]; visits: Record<string, unknown>[]; enquiries: Record<string, unknown>[] }>(`/notification-summary${employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : ''}`),
   requestLeaveChange: (id: string, action: 'edit' | 'delete', details?: unknown) => postJson<{ ok: boolean }>(`/leaves/${id}/change-request`, { action, details }),
   myDashboard: () => getJson<{
-    ok: boolean; personal: boolean; counts: Record<string, number>;
+    ok: boolean; personal: boolean; department?: string; dashboardConfig?: DepartmentDashboardConfig;
+    counts: Record<string, number>;
     recentTasks: Task[]; myServiceCalls?: MyServiceCall[]; myOngoingCalls?: MyServiceCall[];
   }>('/dashboard'),
   dashboard: () => getJson<DashboardResponse>('/dashboard'),
@@ -1001,6 +1008,10 @@ export const erpApi = {
   uiSettings: () => getJson<{ ok: boolean; ui: { chartStyle: string; theme: string; font: string } }>('/settings/ui'),
   saveUiSettings: (ui: { chartStyle: string; theme: string; font: string }) =>
     patchJson<{ ok: boolean; ui: { chartStyle: string; theme: string; font: string } }>('/settings/ui', { ui }),
+  // ── Department mobile dashboard layouts ──
+  departmentDashboards: () => getJson<{ ok: boolean; configs: Record<string, DepartmentDashboardConfig> }>('/settings/department-dashboards'),
+  saveDepartmentDashboards: (configs: Record<string, DepartmentDashboardConfig>) =>
+    patchJson<{ ok: boolean; configs: Record<string, DepartmentDashboardConfig> }>('/settings/department-dashboards', { configs }),
   // ── Attendance settings (auto out-punch) ──
   attendanceSettings: () => getJson<{ ok: boolean; autoOutPunch: { enabled: boolean; time: string } }>('/settings/attendance'),
   saveAttendanceSettings: (autoOutPunch: { enabled: boolean; time: string }) =>

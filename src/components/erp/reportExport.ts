@@ -40,7 +40,7 @@ export async function downloadReport(
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: data.columns.length > 6 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
   const width = doc.internal.pageSize.getWidth(), height = doc.internal.pageSize.getHeight(), margin = 12, content = width - margin * 2, bottom = height - 14;
-  const weights = data.columns.map(c => ['employee', 'items', 'location'].includes(c.key) ? c.key === 'items' ? 3 : 2 : c.format === 'date' ? 1.4 : c.format === 'text' ? 1.5 : 1.2);
+  const weights = data.columns.map(c => ['employee', 'items', 'location', 'customer', 'product'].includes(c.key) ? (c.key === 'items' || c.key === 'product' ? 3 : 2) : c.format === 'date' ? 1.4 : c.format === 'text' ? 1.5 : 1.2);
   const total = weights.reduce((a, b) => a + b, 0), widths = weights.map(w => content * w / total);
   const clean = (text: string) => text.replace(/→/g, 'to').replace(/—/g, '-').replace(/₹/g, 'INR ');
   let y = margin, tableTop = 0;

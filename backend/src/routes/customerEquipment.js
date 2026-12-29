@@ -89,6 +89,19 @@ router.patch('/:id', async (req, res) => {
     res.json({ ok: true });
   } catch { res.status(500).json({ ok: false, error: 'Could not update equipment.' }); }
 });
+router.patch('/:id/serial-number', async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid equipment ID.' });
+  const serialNumber = String(req.body?.serialNumber ?? '').trim().slice(0, 160);
+  if (!serialNumber) return res.status(400).json({ ok: false, error: 'Serial number is required.' });
+  try {
+    const result = await (await getDb()).collection(collection).updateOne(
+      { _id: new ObjectId(req.params.id) },
+      { $set: { serialNumber, updatedAt: new Date() } }
+    );
+    if (!result.matchedCount) return res.status(404).json({ ok: false, error: 'Equipment not found.' });
+    res.json({ ok: true, serialNumber });
+  } catch { res.status(500).json({ ok: false, error: 'Could not update serial number.' }); }
+});
 router.delete('/:id', async (req, res) => {
   if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid equipment ID.' });
   try {

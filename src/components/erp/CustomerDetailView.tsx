@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { erpApi, fmtDate, fmtMoney, type Customer, type CustomerHistoryResponse } from './erpApi';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { AddSerialInline } from './AddSerialInline';
 
 type DetailTab = 'products' | 'billings' | 'orders' | 'visits' | 'quotations' | 'equipment';
 
@@ -348,7 +349,7 @@ export const CustomerDetailView: React.FC<{
                             <tr key={eq._id}>
                               <td className="px-3 py-2 font-bold text-slate-900">{eq.equipmentName}</td>
                               <td className="px-3 py-2">{eq.brand || '—'}</td>
-                              <td className="px-3 py-2 font-mono">{eq.serialNumber || '—'}</td>
+                              <td className="px-3 py-2 font-mono">{eq.serialNumber || (eq._id ? <AddSerialInline label="Add S/N" onSave={async (sn) => { await erpApi.updateEquipmentSerialNumber(eq._id!, sn); setData(prev => prev ? { ...prev, equipment: prev.equipment.map(x => x._id === eq._id ? { ...x, serialNumber: sn } : x) } : prev); }} /> : '—')}</td>
                               <td className="px-3 py-2">{eq.contractType || '—'}</td>
                               <td className="px-3 py-2 text-slate-600">{eq.startDate ? fmtDate(eq.startDate) : '—'} → {eq.endDate ? fmtDate(eq.endDate) : '—'}</td>
                             </tr>
@@ -380,7 +381,7 @@ export const CustomerDetailView: React.FC<{
                         <tbody className="divide-y divide-slate-100">
                           {data.calls.map((cl) => (
                             <tr key={cl._id}>
-                              <td className="px-3 py-2 font-bold text-slate-900">{cl.equipmentName || '—'} {cl.serialNumber ? `(${cl.serialNumber})` : ''}</td>
+                              <td className="px-3 py-2 font-bold text-slate-900">{cl.equipmentName || '—'} {cl.serialNumber ? `(${cl.serialNumber})` : cl._id ? <div className="mt-1 font-normal"><AddSerialInline label="Add S/N" onSave={async (sn) => { await erpApi.updateServiceCallSerialNumber(cl._id!, sn); setData(prev => prev ? { ...prev, calls: prev.calls.map(x => x._id === cl._id ? { ...x, serialNumber: sn } : x) } : prev); }} /></div> : null}</td>
                               <td className="px-3 py-2">{cl.assignedTo || 'Unassigned'}</td>
                               <td className="px-3 py-2 text-slate-600">{cl.date ? fmtDate(cl.date) : '—'}</td>
                               <td className="px-3 py-2 text-slate-600">{cl.description || '—'}</td>
