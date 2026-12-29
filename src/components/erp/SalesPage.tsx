@@ -68,6 +68,9 @@ function getLocation(required = false): Promise<{ latitude: number | ''; longitu
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
+        if (required && (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0))) {
+          return reject(new Error('Valid GPS location is required. Please turn ON GPS/Location and try again.'));
+        }
         let address = '';
         try {
           const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=${latitude}&lon=${longitude}`, { headers: { Accept: 'application/json' } });
@@ -85,7 +88,7 @@ function getLocation(required = false): Promise<{ latitude: number | ''; longitu
         }
         resolve({ latitude: '', longitude: '', address: '' });
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: required ? 0 : 60000 }
     );
   });
 }

@@ -1901,7 +1901,7 @@ router.patch('/follow-ups/:id/depart', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
-  if (lat === '' || lon === '' || lat === null || lon === null) {
+  if (lat === '' || lon === '' || lat === null || lon === null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) || (Number(lat) === 0 && Number(lon) === 0)) {
     return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
   }
 
@@ -1935,7 +1935,7 @@ router.patch('/follow-ups/:id/arrive', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
-  if (lat === '' || lon === '' || lat === null || lon === null) {
+  if (lat === '' || lon === '' || lat === null || lon === null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) || (Number(lat) === 0 && Number(lon) === 0)) {
     return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
   }
 
@@ -2054,7 +2054,7 @@ router.patch('/visits/:id/depart', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
-  if (lat === '' || lon === '' || lat === null || lon === null) {
+  if (lat === '' || lon === '' || lat === null || lon === null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) || (Number(lat) === 0 && Number(lon) === 0)) {
     return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
   }
 
@@ -2094,7 +2094,7 @@ router.patch('/visits/:id/arrive', async (req, res) => {
 
   const lat = toNum(req.body?.latitude);
   const lon = toNum(req.body?.longitude);
-  if (lat === '' || lon === '' || lat === null || lon === null) {
+  if (lat === '' || lon === '' || lat === null || lon === null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) || (Number(lat) === 0 && Number(lon) === 0)) {
     return res.status(400).json({ ok: false, error: 'GPS location is required to Check In. Please enable location and try again.' });
   }
 
@@ -2210,6 +2210,12 @@ router.patch('/visits/:id/complete', async (req, res) => {
   const { id } = req.params;
   if (!ObjectId.isValid(id)) return res.status(400).json({ ok: false, error: 'Invalid visit id' });
 
+  const latitude = toNum(req.body?.latitude);
+  const longitude = toNum(req.body?.longitude);
+  if (latitude === '' || longitude === '' || latitude === null || longitude === null || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude)) || (Number(latitude) === 0 && Number(longitude) === 0)) {
+    return res.status(400).json({ ok: false, error: 'GPS location is required to Check Out. Please enable location and try again.' });
+  }
+
   try {
     const db = await getDb();
     const _id = new ObjectId(id);
@@ -2218,6 +2224,11 @@ router.patch('/visits/:id/complete', async (req, res) => {
       $set: {
         status: 'completed',
         checkoutDateTime: now,
+        outDateTime: now,
+        outLatitude: latitude,
+        outLongitude: longitude,
+        outAddress: String(req.body?.address || '').trim(),
+        outMapLink: mapLinkOf(latitude, longitude),
         updatedAt: now
       }
     });
@@ -2247,7 +2258,7 @@ router.post('/visits/checkout', async (req, res) => {
   const latitude = toNum(b.latitude);
   const longitude = toNum(b.longitude);
   const address = String(b.address || '').trim();
-  if (latitude === '' || longitude === '' || latitude === null || longitude === null) {
+  if (latitude === '' || longitude === '' || latitude === null || longitude === null || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude)) || (Number(latitude) === 0 && Number(longitude) === 0)) {
     return res.status(400).json({ ok: false, error: 'GPS location is required to Check Out. Please enable location and try again.' });
   }
 
